@@ -101,6 +101,7 @@ func _ready() -> void:
 	_build_kitchen()
 	_build_laundry()
 	Upstairs.new().build(self)
+	preload("res://scripts/house_outside.gd").new().build(self)
 	_register_rooms()
 
 
@@ -368,8 +369,7 @@ func _build_living_room() -> void:
 	box(Vector3(-3.35, H / 2, 3.1), Vector3(1.7, H, T))
 	box(Vector3(1.35, H / 2, 3.1), Vector3(5.7, H, T))
 	box(Vector3(-2.0, 2.35, 3.1), Vector3(1.0, 0.5, T))
-	paint(C_DARKWOOD)
-	box(Vector3(-2.0, 1.05, 3.06), Vector3(0.95, 2.1, 0.05), HOLLOW, "FrontDoor")
+	door(Vector3(-2.475, 0, 3.06), 0.95, "FrontDoor", -1) # (opens into the room)
 	paint(C_WALL)
 	# West wall, east wall with opening to the hallway
 	box(Vector3(-4.1, H / 2, 0), Vector3(T, H, 6.4))
@@ -431,6 +431,8 @@ func _build_living_room() -> void:
 	var banana := food(cyl(Vector3(1.5, 0.87, -1.32), 0.018, 0.17, SOLID, "Banana"), Color(1.0, 0.9, 0.2))
 	banana.rotation_degrees = Vector3(0, 30, 80)
 
+	_records()
+
 	# Bookshelf against the south wall
 	shelf(Vector3(2.5, 0, 2.85), 0, 1.2, 1.9, 0.3, 4)
 
@@ -475,6 +477,45 @@ func _build_living_room() -> void:
 			box(Vector3(x, 0.2, 2.85), Vector3(0.085, 0.06, 0.14), SOLID, "Shoe")
 
 
+## Their mother's records, and the suitcase player on top of them (scripts/song.gd, story.gd).
+const RECORDS_Z := -2.7          # the spines
+const DISC_AT := Vector3(-1.78, 0.873, -2.84)
+
+func _records() -> void:
+	paint(C_DARKWOOD)
+	box(Vector3(-2.15, 0.17, -2.86), Vector3(1.5, 0.3, 0.34), HOLLOW, "RecordCabinet")
+	box(Vector3(-2.15, 0.75, -2.86), Vector3(1.5, 0.03, 0.36), SOLID, "RecordCabinetTop")
+	for s in [-1, 1]:
+		box(Vector3(-2.15 + s * 0.735, 0.53, -2.86), Vector3(0.03, 0.42, 0.34), SOLID, "RecordCabinetSide")
+	var x := -2.86
+	var n := 0
+	while x < -1.47:
+		var w := rng.randf_range(0.014, 0.034)
+		var tall := rng.randf_range(0.305, 0.322)
+		paint(Color.from_hsv(rng.randf(), 0.4, 0.6))
+		var r := box(Vector3(x + w / 2.0, 0.32 + tall / 2.0, RECORDS_Z - 0.157 + rng.randf_range(-0.012, 0.006)), Vector3(w - 0.002, tall, 0.314), SOLID, "Record")
+		r.set_meta("record", n)
+		x += w
+		n += 1
+	paint(C_BLUEGREY)
+	box(Vector3(-1.72, 0.815, -2.85), Vector3(0.42, 0.1, 0.34), HOLLOW, "RecordPlayer")
+	var lid := box(Vector3(-1.72, 1.02, -2.995), Vector3(0.42, 0.34, 0.04), HOLLOW, "RecordPlayerLid")
+	lid.rotation_degrees.x = -7.0
+	paint(C_BLACK)
+	interactive(cyl(DISC_AT + Vector3(0, -0.004, 0), 0.142, 0.012, SOLID, "Platter"))
+	var arm := Node3D.new()
+	arm.name = "ToneArm"
+	arm.position = Vector3(-1.575, 0.89, -2.95)
+	add_child(arm)
+	paint(C_METAL)
+	interactive(cyl(Vector3(0, 0.0, 0.1), 0.006, 0.21, SOLID, "ToneArmRod", arm)).rotation_degrees.x = 90
+	interactive(box(Vector3(0, -0.004, 0.21), Vector3(0.022, 0.014, 0.036), SOLID, "ToneArmHead", arm))
+	# the one that is taken out: its sleeve, and the disc (off the stage until then)
+	paint(C_BLACK)
+	for part in [interactive(cyl(Vector3(0, -30, 0), 0.15, 0.004, SOLID, "Disc")), interactive(box(Vector3(0, -30, 0), Vector3(0.314, 0.314, 0.012), SOLID, "Sleeve"))]:
+		part.collision_layer = 0
+
+
 func _build_hallway() -> void:
 	paint(C_WALL)
 	# North wall: bathroom door (x 5.0..5.9) and study door (x 8.2..9.1)
@@ -507,10 +548,23 @@ func _build_hallway() -> void:
 	# Shoe rack near the living room
 	paint(C_WOOD)
 	box(Vector3(4.8, 0.25, 0.45), Vector3(0.6, 0.5, 0.25), HOLLOW, "ShoeRack")
+	_phone()
 	# The fuse box: whoever stands here can turn the whole house off
 	paint(C_METAL)
 	box(Vector3(5.75, 1.55, 0.555), Vector3(0.34, 0.46, 0.09), SOLID, "FuseBox")
 	box(Vector3(5.75, 1.5, 0.5), Vector3(0.05, 0.14, 0.04), SOLID, "FuseLever")
+
+
+## The telephone, over the shoe rack, and its cord, which does not go where it should (story.gd).
+const PHONE_AT := Vector3(4.78, 1.2, 0.555)
+
+func _phone() -> void:
+	paint(C_BLACK)
+	interactive(box(PHONE_AT, Vector3(0.2, 0.26, 0.09), HOLLOW, "Phone"), "phone")
+	interactive(cyl(PHONE_AT + Vector3(0.025, -0.04, -0.053), 0.055, 0.016, SOLID, "PhoneDial"), "phone").rotation_degrees.x = 90
+	var receiver := interactive(box(PHONE_AT + Vector3(-0.07, 0.03, -0.075), Vector3(0.036, 0.2, 0.03), SOLID, "Receiver"), "phone")
+	for y in [-0.09, 0.09]:
+		interactive(box(Vector3(0, y, 0.02), Vector3(0.05, 0.05, 0.04), SOLID, "ReceiverEnd", receiver), "phone")
 
 
 func _build_bathroom() -> void:
@@ -837,6 +891,8 @@ func link(a: String, b: String, door_name := "", factor := 1.0) -> void:
 
 func _register_rooms() -> void:
 	add_room("living", -4.1, 4.1, -3.1, 3.1)
+	add_room("outside", -9.0, 4.2, 3.1, 14.6)
+	link("living", "outside", "FrontDoor")
 	add_room("hallway", 4.1, 10.1, -0.7, 0.7)
 	add_room("bathroom", 4.3, 6.9, -3.6, -0.7)
 	add_room("study", 6.9, 9.9, -3.6, -0.7)

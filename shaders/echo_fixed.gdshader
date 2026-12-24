@@ -35,6 +35,11 @@ uniform float amb_r[14];
 uniform vec3 amb_lo[14];
 uniform vec3 amb_hi[14];
 uniform float tremble = 0.0;         // fear: the dots shake (0..1)
+// Rain on the garden: every drop that hits something is a tiny sound, just there. So the rain
+// draws whatever faces the sky, as far out as `rain_reach` from you.
+uniform float rain_out = 0.0;
+uniform float rain_reach = 30.0;
+#include "res://shaders/song.gdshaderinc"
 
 const vec3 F_RIGHT[6] = vec3[](vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(1, 0, 0));
 const vec3 F_UP[6] = vec3[](vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
@@ -133,13 +138,32 @@ void vertex() {
 		heard = min(heard, 0.5) * (0.6 + 0.4 * sin(TIME * (1.2 + h * 2.6) + h * 50.0));
 		if (nrm.y < -0.5) heard *= 0.2;
 	}
-	// a surface facing away from you now (the far side of a wall): not seen from here
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
-	if (!edge && dot(nrm, to_cam) < 0.0) { best = 0.0; heard = 0.0; }
+	// (dry: under the porch, and indoors. The upper floor stands east of x 4.2, up to z 5.1)
+	bool sky = wpos.z > 5.42 ? (wpos.x < 4.75 || wpos.y > 2.62) : (wpos.y > 2.62 && (wpos.x < 4.24 || wpos.z > 5.1 || wpos.y > 5.28));
+	if (rain_out > 0.003 && sky) {
+		float dc = length(to_cam);
+		float open = max(max(nrm.y, 0.0), 0.1 + 0.25 * max(nrm.z, 0.0)); // the wind blows it at the front of the house
+		float drum = mat > 1.5 && mat < 2.5 ? 1.6 : 1.0;
+		float turn = TIME * (0.9 + h * 1.2) + h * 71.0;
+		float hit = step(1.0 - min((edge ? 0.8 : 0.34) * open * drum, 0.95), hash(vec2(floor(turn), h * 977.0))) * exp(-fract(turn) * 2.6);
+		float drops = (hit * (edge ? 0.75 : 0.95) + (edge ? 0.10 : 0.02) * open) * drum * exp(-dc * 0.12);
+		heard = max(heard, rain_out * drops * smoothstep(rain_reach, rain_reach - 2.0, dc));
+	}
+	// a surface facing away from you now (the far side of a wall): not seen from here
+	bool away = !edge && dot(nrm, to_cam) < 0.0;
+	if (away) { best = 0.0; heard = 0.0; }
 	float is_heard = heard / max(heard + best * 1.5, 1e-4);
 	v_light = max(best, heard);
 	v_edge = edge ? 1.0 : 0.0;
 	v_tint = mix(vec3(0.92, 0.95, 1.0), vec3(0.5, 0.66, 1.0), is_heard); // heard, not echoed: colder
+	if (song_k > 0.003 && !away) { // music: its colours lie over everything
+		vec3 sum = v_tint * v_light + song_at(wpos, nrm, TIME) * (edge ? 0.8 : 0.62);
+		float top = max(sum.r, max(sum.g, sum.b));
+		is_heard = max(is_heard, 1.6 * (1.0 - v_light / max(top, 1e-4))); // (wet paint: softer, and wider)
+		v_light = top;
+		v_tint = sum / max(top, 1e-4);
+	}
 	vec4 vc = VIEW_MATRIX * vec4(wpos, 1.0);
 	float cam_d = max(-vc.z, 0.05);
 	// Not a grid of equal dots: every dot has its own size (a few are much bigger and
@@ -148,7 +172,7 @@ void vertex() {
 	float ph = h * 6.2832;
 	float big = step(0.985, h2);
 	float size_k = edge ? (0.75 + 0.6 * h2) : (0.55 + 0.7 * h2 * h2 + big * 0.9);
-	v_soft = max(edge ? 0.0 : clamp(h2 * 0.5 + big * 0.5, 0.0, 1.0), is_heard * 0.9);
+	v_soft = max(edge ? 0.0 : clamp(h2 * 0.5 + big * 0.5, 0.0, 1.0), min(is_heard, 1.0) * 0.9);
 	size_k *= 1.0 + 0.5 * is_heard;
 	v_light *= (0.78 + 0.22 * sin(TIME * (0.8 + h2) + ph * 3.0)) * (1.0 - big * 0.35);
 	vec2 drift = vec2(sin(TIME * 0.7 + ph), cos(TIME * 0.55 + ph * 1.7)) * (edge ? 0.004 : 0.014);

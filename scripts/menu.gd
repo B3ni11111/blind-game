@@ -9,7 +9,7 @@ const Settings := preload("res://scripts/settings.gd")
 const SettingsScreen := preload("res://scripts/settings_screen.gd")
 const GAME := "res://scenes/main.tscn"
 const TEST_ARGS := ["--autotest=", "--model=", "--features=", "--tour=", "--perf", "--stalker=", "--story="]
-const CHAPTERS := ["Prologue", "One.  Hide and Seek", "Two.  Supper", "Three.  The House at Night", "Four.  The Knife"]
+const CHAPTERS := ["Prologue", "One.  The Guest", "Two.  Hide and Seek", "Three.  Supper", "Four.  The House at Night", "Five.  The Knife"]
 
 var _main_box: VBoxContainer
 var _chapter_box: VBoxContainer
@@ -19,7 +19,22 @@ var _settings_button: Button
 var _settings: Control = null
 
 
+## A test run (tools/test.mjs) shows itself small, in the corner of the screen, so that whoever
+## is there can see that it goes on. The pictures it takes stay full size.
+func _little_window() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--slot=") and DisplayServer.get_name() != "headless":
+			var w := get_window()
+			w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+			w.content_scale_size = Vector2i(1600, 900)
+			var room := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
+			w.size = Vector2i(16, 9) * int(room.size.x * 0.3 / 16.0)
+			w.position = room.end - Vector2i((w.size.x + 10) * (int(a.trim_prefix("--slot=")) % 3 + 1), w.size.y + 10)
+			w.title = "Echo: a check is running (no sound)"
+
+
 func _ready() -> void:
+	_little_window()
 	# test runs go straight into the game (the free hunt, or the story with --story=)
 	for a in OS.get_cmdline_user_args():
 		for t in TEST_ARGS:

@@ -5,6 +5,7 @@ extends Node3D
 ##  - drips (`add_drip`): water falling from something: a wet coat, the lintel over the front
 ##    door, someone's soaked clothes. For each drop you see the small part it falls from, the
 ##    drop on its way, and the place where it meets the floor, and hear a very quiet tick.
+##  - the garden (house_outside.gd): the rain falls on everything there, and so draws it.
 ##  - thunder: for a moment the whole house shows, as if it had been clicked from outside.
 ## `rain` (0..1) is how hard it rains; sound_sight.hush silences it with everything else.
 
@@ -22,6 +23,9 @@ var live: Control
 var player: Node3D
 var law: Node3D             # happen.gd
 var rain := 1.0
+var reach := 30.0           # out there: how far from you it draws things (m)
+var outside := 0.0          # how much of you is out in it (0..1)
+var _bed_out: AudioStreamPlayer
 
 var _panes: Array = []      # [ShaderMaterial, sound_sight source, position]
 var _bed: AudioStreamPlayer
@@ -36,8 +40,26 @@ func setup() -> void:
 	_bed.volume_db = -26.0
 	add_child(_bed)
 	_bed.play()
+	_bed_out = AudioStreamPlayer.new()
+	_bed_out.stream = _loop("res://audio/rain_out_loop.wav")
+	_bed_out.volume_db = -80.0
+	add_child(_bed_out)
+	_bed_out.play()
 	_thunder = AudioStreamPlayer.new()
 	add_child(_thunder)
+	# where the gutter empties, and what runs over the edge of the porch
+	var spout := AudioStreamPlayer3D.new()
+	spout.stream = _loop("res://audio/gutter_loop.wav")
+	spout.volume_db = -8.0
+	spout.unit_size = 1.3
+	spout.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	spout.max_distance = 14.0
+	add_child(spout)
+	spout.global_position = Vector3(-4.25, 0.1, 5.5)
+	spout.play()
+	sound_sight.add_light(spout, 1.5, 1.2)
+	for i in 7:
+		add_drip(house, Vector3(-3.4 + i * 0.85, 2.46, 5.47), [], 0.5, 0.1, 2.0)
 	for n in house.find_children("*Window", "StaticBody3D", true, false):
 		_pane(n)
 
@@ -124,7 +146,22 @@ func thunder(strength := 1.0) -> void:
 
 func _process(delta: float) -> void:
 	var loud := rain * (1.0 - sound_sight.hush)
-	_bed.volume_db = -22.0 + linear_to_db(maxf(loud, 0.0001))
+	var at := player.global_position
+	var out := 1.0 if house.room_at(at + Vector3(0, 0.5, 0)) == "outside" else 0.0
+	if out == 0.0 and sound_sight.occlusion(Vector3(-2.0, 1.0, 4.0)) > 0.9:
+		out = 0.4 # the door stands open
+	outside = move_toward(outside, out, delta * 1.6)
+	_bed_out.volume_db = -13.0 + linear_to_db(maxf(loud * outside, 0.0001))
+	_bed.volume_db = -22.0 + linear_to_db(maxf(loud * (1.0 - 0.7 * outside), 0.0001))
+	if scanner == null:
+		return # (the first moments: nothing is there yet to be drawn)
+	scanner.outdoors = outside > 0.0
+	scanner._fixed_mat.set_shader_parameter("rain_out", loud * outside)
+	scanner._fixed_mat.set_shader_parameter("rain_reach", reach)
+	for f in get_tree().get_nodes_in_group("figures"):
+		var p3: Vector3 = f.global_position
+		var wet: bool = p3.z > 5.4 and p3.z < 15.0 and p3.x < 4.6 and p3.y > -1.0
+		f.set_rain(loud * outside * clampf(reach - p3.distance_to(at), 0.0, 1.0) if wet else 0.0)
 	# rain on the roof: everywhere, so everywhere is a little less than black
 	sound_sight.extra = [0.24 * loud * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0011)), player.global_position + Vector3(0, 1.1, 0), 5.5]
 	for p in _panes:

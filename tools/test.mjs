@@ -1,4 +1,5 @@
-// Runs the game for a check without getting in anyone's way: no window, no sound, no mouse.
+// Runs the game for a check without getting in anyone's way: a small window in the corner of the
+// screen that makes no sound and never takes the keyboard or the mouse (several stand side by side).
 //   node tools/test.mjs <seconds> <the game's own flags...>
 //   node tools/test.mjs 100 --story=C:/shots --chapter=2 --speed=2 --only
 // With --headless it draws nothing at all: no pictures, but it shows whether everything runs, and
@@ -7,6 +8,7 @@
 // (124 = it ran out of time and was stopped).
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +20,14 @@ const [seconds, ...all] = process.argv.slice(2);
 const flags = all.filter((f) => f !== '--headless');
 const blind = all.includes('--headless') ? ['--headless'] : [];
 const noise = /Unreferenced static|string_name\.cpp|leaked at exit|paged_allocator|PagedAllocator|^Godot|^Vulkan|^\s*$|^t=|resources still in use/;
-// (windowsHide: Windows never shows the window, and it never takes the keyboard from anybody)
-const game = spawn(godot, [...blind, '--path', root, '--audio-driver', 'Dummy', '--max-fps', '60', '--position', '8000,8000', '--', ...flags],
-	{ windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+// Which place in the row of little windows is free: each run holds a port on this computer while it lasts.
+const place = (n) => new Promise((done) => {
+	const s = createServer().once('error', () => done(n < 8 ? place(n + 1) : 0)).listen(47810 + n, '127.0.0.1', () => { s.unref(); done(n); });
+});
+const slot = blind.length ? 0 : await place(0);
+// (it opens off the screen, without the focus, and then takes its place: menu.gd, `_little_window`)
+const game = spawn(godot, [...blind, '--path', root, '--audio-driver', 'Dummy', '--max-fps', '60', '--resolution', '640x360', '--position', '8000,8000', '--', ...flags, `--slot=${slot}`],
+	{ stdio: ['ignore', 'pipe', 'pipe'] });
 const said = new Set();
 for (const pipe of [game.stdout, game.stderr]) {
 	let rest = '';

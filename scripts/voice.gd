@@ -19,6 +19,24 @@ const LINES := {
 	"n_saw": ["narrator", "People ask me what I saw that night. I didn't see anything. I heard it. I smelled it. I had it on my hands."],
 	"n_road": ["narrator", "Ruth held my hand the whole way down the road. Neither of us let go until it was light."],
 	"n_listen": ["narrator", "I still click when I walk into a room. And I always listen for what doesn't click back."],
+	"r_tried": ["ruth", "Mom tried it once. She got as far as the front door."],
+	"r_phone": ["ruth", "There's a phone in the hall. Call your mom. Tell her you're sick. Tell her to come now."],
+	"n_tone": ["narrator", "There should have been a tone."],
+	"n_cord": ["narrator", "I followed the cord with my hand."],
+	"r_soaked": ["ruth", "Look at the two of you. You're soaked."],
+	"d_ruth": ["danny", "That's Ruth. She's my sister. She's okay."],
+	"r_finally": ["ruth", "So you're Mara. He hasn't talked about anything else all week."],
+	"d_hum": ["danny", "Dad's in the bathroom, fixing the tap. Hear him? When he hums, it's a good day."],
+	"r_comehere": ["ruth", "Come here. I want to show you something."],
+	"r_moms": ["ruth", "They were our mom's. Go on. Run your hand along them. Pick one."],
+	"r_thatone": ["ruth", "... That one's her."],
+	"r_booth": ["ruth", "She sang it in a booth at the fair, for fifty cents. It's the only one there is."],
+	"d_notallowed": ["danny", "Ruth. We're not allowed."],
+	"r_onesong": ["ruth", "He's busy with the tap. One song."],
+	"n_colour": ["narrator", "People ask me if I know what colours are. I do. They came out of a needle."],
+	"r_dance": ["ruth", "She used to dance with us. Right here."],
+	"f_famous": ["father", "There she is, the famous Mara."],
+	"d_okay": ["danny", "... He's humming. So it's okay."],
 	"d_came": ["danny", "You came! Dad, she's here!"],
 	"d_thing": ["danny", "Do the thing. The clicking thing. Can you tell where I am?"],
 	"d_hide": ["danny", "That is so cool. Okay, hide and seek! You hide, I'll count. There's a big wardrobe by the wall. Nobody ever finds me in there."],
@@ -53,6 +71,7 @@ signal speaking(who: String, id: String, on: bool) # someone starts or stops tal
 
 var cinema: Node
 var over := false        # you were caught: nobody says anything more
+var _named := {}         # who has been named: over the first words of each of them stands who it is
 var _narrator: AudioStreamPlayer
 var _mouths := {}        # person -> AudioStreamPlayer3D
 var _shapes := {}        # line -> how open the mouth is over time (audio/voice/mouths.json)
@@ -104,6 +123,9 @@ func say(id: String) -> void:
 		if over:
 			return
 		if stream == null or cinema.Settings.now.subtitles: # (what nobody has recorded yet is always written)
+			if who != "narrator" and int(_named.get(who, 0)) < 2:
+				_named[who] = int(_named.get(who, 0)) + 1
+				s = {"father": "DANNY'S FATHER"}.get(who, who.to_upper()) + "\n" + s
 			cinema.subtitle(s, who, t + 0.45)
 		await get_tree().create_timer(t, false).timeout
 	speaking.emit(who, id, false)

@@ -66,6 +66,7 @@ Godot is on the PATH as `godot` (winget install, 4.5.1).
 
 - `rules.md`: the game's logic. Read before changing any behaviour.
 - `README.md`: what the game is + how to play the prototype
+- `docs/story.md`: the story map: what every scene is for, and what is built
 - `docs/worklog.md`: decisions and gotchas
 - `docs/ideas.md`: brainstorming sandbox (don't act on it)
 - `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1

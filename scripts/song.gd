@@ -1,0 +1,165 @@
+extends Node3D
+## Their mother's record, and what music is to someone who sees sounds: colour. Every note has its
+## own (low ones deep, high ones warm), it leaves the needle with the note and travels through the
+## room over everything it meets (shaders/song.gdshaderinc: walls, things, people) and through the
+## air (shaders/song_cloud.gdshader). It is the only time the whole house has colour.
+##
+## `play()` puts the needle down, `tear_off()` lifts it: the colour is sucked back and it is black.
+## The notes come from audio/song.json (node tools/gen_song.mjs, after replacing audio/song.*).
+## `hue`: the colour of the record you chose turns the whole song.
+
+const PAST := 256                # how many moments back it remembers...
+const RATE := 10.0               # ...at this many a second
+const SPREAD := 0.25             # m/s: how fast the paint spreads, at first
+const Shader_ := preload("res://shaders/song_cloud.gdshader")
+const GRAINS := 1500
+const WISPS := 30
+
+var player: AudioStreamPlayer3D
+var hue := 0.62
+var on := false
+var shadow: Node3D               # whoever puts the colour out where they walk...
+var shadow_r := 0.0              # ...and how far round them
+var _mats: Array[ShaderMaterial] = []
+var _past := PackedFloat32Array()
+var _tex: ImageTexture
+var _i := 0                      # the newest moment in _past
+var _clock := 0.0
+var _far := 0.0
+var _k := 0.0
+var _torn := false
+var _notes: Array = []
+var _low := 50.0
+var _high := 64.0
+var _note_rate := 20.0
+var _cloud: MultiMeshInstance3D
+var _live := false
+
+
+func setup(at: Vector3) -> void:
+	global_position = at
+	player = AudioStreamPlayer3D.new()
+	for kind in ["ogg", "mp3", "wav"]:
+		if ResourceLoader.exists("res://audio/song.%s" % kind):
+			player.stream = load("res://audio/song.%s" % kind)
+			break
+	player.volume_db = 2.0
+	player.unit_size = 2.6
+	player.max_distance = 24.0
+	player.bus = &"Music"
+	add_child(player)
+	var j = JSON.parse_string(FileAccess.get_file_as_string("res://audio/song.json"))
+	if j:
+		_notes = j.notes
+		_low = j.low
+		_high = j.high
+		_note_rate = j.rate
+	_past.resize(PAST * 4)
+	_tex = ImageTexture.create_from_image(_image())
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	mm.mesh = quad
+	mm.instance_count = GRAINS + WISPS
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D())
+		var wisp := i >= GRAINS
+		mm.set_instance_custom_data(i, Color(float(i - GRAINS) / WISPS if wisp else randf(), randf(), 1.0 if wisp else 0.0, 0.0))
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader_
+	var smoke := Image.create(128, 128, false, Image.FORMAT_RGB8) # three noises in one picture
+	var layers: Array[Image] = []
+	for i in 3:
+		var noise := FastNoiseLite.new()
+		noise.seed = 3 + i
+		noise.frequency = 0.03
+		noise.fractal_octaves = 3
+		layers.append(noise.get_seamless_image(128, 128))
+	for y in 128:
+		for x in 128:
+			smoke.set_pixel(x, y, Color(layers[0].get_pixel(x, y).r, layers[1].get_pixel(x, y).r, layers[2].get_pixel(x, y).r))
+	mat.set_shader_parameter("noise", ImageTexture.create_from_image(smoke))
+	_cloud = MultiMeshInstance3D.new()
+	_cloud.multimesh = mm
+	_cloud.material_override = mat
+	_cloud.layers = 1 << 11
+	_cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cloud.custom_aabb = AABB(Vector3(-9, -3, -9), Vector3(18, 6, 18))
+	_cloud.visible = false
+	add_child(_cloud)
+	paints(mat)
+
+
+## Something the colour falls on.
+func paints(mat: ShaderMaterial) -> void:
+	_mats.append(mat)
+	mat.set_shader_parameter("song_past", _tex)
+	mat.set_shader_parameter("song_span", PAST / RATE)
+
+
+func _image() -> Image:
+	return Image.create_from_data(PAST, 1, false, Image.FORMAT_RGBAF, _past.to_byte_array())
+
+
+## The colour of a note, 0 (the lowest) .. 1: from the hue of the record round to the warm side.
+func colour(note: float) -> Color:
+	var n := clampf((note - _low) / maxf(_high - _low, 1.0), 0.0, 1.0)
+	return Color.from_hsv(fposmod(hue + 0.46 * n, 1.0), lerpf(0.86, 0.68, n), 1.0)
+
+
+func play(from := 0.0) -> void:
+	_past.fill(0.0)
+	_far = 0.0
+	_torn = false
+	shadow = null
+	on = true
+	_live = true
+	_cloud.visible = true
+	player.play(from)
+
+
+## The needle is lifted: all of it goes back where it came from.
+func tear_off() -> void:
+	player.stop()
+	_torn = true
+	on = false
+
+
+func note_now() -> Array:
+	var i := int(player.get_playback_position() * _note_rate)
+	return _notes[i] if player.playing and i >= 0 and i < _notes.size() else [_low, 0.0]
+
+
+func _process(delta: float) -> void:
+	if not _live:
+		return
+	_clock += delta
+	while _clock > 1.0 / RATE:
+		_clock -= 1.0 / RATE
+		_i = (_i + 1) % PAST
+		var now := note_now()
+		var c := colour(now[0]).srgb_to_linear()
+		for k in 3:
+			_past[_i * 4 + k] = c[k]
+		_past[_i * 4 + 3] = pow(float(now[1]), 0.7)
+		_tex.update(_image())
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(global_position) if cam else 0.0
+	if _torn:
+		_far = move_toward(_far, 0.0, delta * maxf(9.0, _far * 6.0))
+		if _far <= 0.0:
+			_live = false
+			_cloud.visible = false
+	else:
+		_far += SPREAD * delta * (1.0 + 0.5 * minf(_far, 4.0))
+	_k = 1.0 / (1.0 + d * d * 0.02)
+	var dark := Vector4()
+	if is_instance_valid(shadow):
+		dark = Vector4(shadow.global_position.x, shadow.global_position.y, shadow.global_position.z, shadow_r)
+	for m in _mats:
+		m.set_shader_parameter("song_dark", dark)
+		m.set_shader_parameter("song_src", Vector4(global_position.x, global_position.y, global_position.z, (_i + 0.5 + _clock * RATE) / PAST))
+		m.set_shader_parameter("song_far", _far)
+		m.set_shader_parameter("song_k", _k if _live else 0.0)

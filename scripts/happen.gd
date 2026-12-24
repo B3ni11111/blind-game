@@ -31,6 +31,7 @@ const KINDS := {
 	"door_open": [-6.0, 2.0, 2.4], "door_close": [-3.0, 2.0, 2.8], "door_creak": [0.0, 2.4, 3.0], "door_locked": [-3.0, 2.0, 1.8],
 	"unlock": [0.0, 2.2, 1.5], "knock": [-1.0, 2.0, 2.0], "wardrobe": [-6.0, 2.0, 1.8],
 	# things
+	"phone_lift": [-9.0, 1.4, 0.8], "flick": [-20.0, 1.0, 0.0], "sleeve": [-13.0, 1.2, 0.6], "needle_down": [-8.0, 1.2, 0.7], "needle_off": [4.0, 2.4, 3.0],
 	"keys_jingle": [-4.0, 2.6, 1.6], "power_cut": [3.0, 2.6, 5.0], "swing": [-3.0, 3.0, 2.0],
 	"land_mug": [0.0, 1.8, 1.8], "land_glass": [0.0, 1.8, 1.8], "land_metal": [3.0, 2.0, 2.2], "land_keys": [0.0, 1.8, 1.6],
 	"land_plastic": [-4.0, 1.6, 1.4], "land_soft": [-10.0, 1.4, 1.0], "land_ball": [-5.0, 1.6, 1.4],

@@ -20,6 +20,7 @@ var held_tint := Color.WHITE   # red once there is blood on it
 var held_edges: Array = [] # each: [a, b, n1, n2 or null] in the object's own space
 var _touched: Array = []   # each: {obj, edges, until}
 
+var _wires: Array = []     # a line you follow with your hand: {pts, until}
 var _drops: Array = []     # falling water: {from, to, time, t}
 var _chips: Array = []     # splinters of something that broke: {pos, v, floor, t, seed}
 var _ripples: Array = [] # each: {pos, t, seed, peg, tint, strength}
@@ -53,14 +54,19 @@ func set_held(obj: Node3D) -> void:
 
 
 ## You touch something (a door, the TV, a clock): it shows as an outline for `seconds`.
-func touch(obj: Node3D, seconds: float) -> void:
+func touch(obj: Node3D, seconds: float, tint := Color.WHITE) -> void:
 	if obj == null:
 		return
 	for t in _touched:
 		if t.obj == obj:
 			t.until = maxf(t.until, _time + seconds)
 			return
-	_touched.append({"obj": obj, "edges": _edges_for(obj), "until": _time + seconds})
+	_touched.append({"obj": obj, "edges": _edges_for(obj), "until": _time + seconds, "tint": tint})
+
+
+## A cord, a wire, a rope: this bit of it is under your fingers.
+func feel_line(pts: PackedVector3Array, seconds: float) -> void:
+	_wires.append({"pts": pts, "until": _time + seconds})
 
 
 func _edges_for(obj: Node3D) -> Array:
@@ -83,6 +89,7 @@ func _process(delta: float) -> void:
 			c.pos.y = c.floor + 0.006
 			c.v = Vector3(c.v.x * 0.45, -c.v.y * 0.3 if c.v.y < -0.6 else 0.0, c.v.z * 0.45)
 	_chips = _chips.filter(func(c): return c.t < 1.9)
+	_wires = _wires.filter(func(w): return w.until > _time)
 	_touched = _touched.filter(func(t): return t.until > _time and is_instance_valid(t.obj))
 	queue_redraw()
 
@@ -92,6 +99,13 @@ func _draw() -> void:
 		return
 	_draw_ripples()
 	_draw_drops()
+	for w in _wires:
+		var on_screen := PackedVector2Array()
+		for p in w.pts:
+			if not camera.is_position_behind(p):
+				on_screen.append(camera.unproject_position(p))
+		if on_screen.size() > 1:
+			draw_polyline(on_screen, Color(1, 1, 1, clampf((w.until - _time) / 1.2, 0.0, 1.0)), 1.6, true)
 	for c in _chips: # each a small sharp sliver, turning as it flies
 		var px := clampf(4.0 / maxf(camera.global_position.distance_to(c.pos), 0.6), 1.0, 5.0)
 		var a: float = c.seed * TAU + (c.t * 14.0 if absf(c.v.y) > 0.01 else 0.0)
@@ -162,7 +176,7 @@ func _draw_held() -> void:
 	if held != null:
 		_draw_outline(held, held_edges, 1.0, held_tint)
 	for t in _touched:
-		_draw_outline(t.obj, t.edges, clampf((t.until - _time) / 0.3, 0.0, 1.0))
+		_draw_outline(t.obj, t.edges, clampf((t.until - _time) / 0.3, 0.0, 1.0), t.tint)
 
 
 func _draw_outline(obj: Node3D, edges: Array, alpha: float, tint := Color.WHITE) -> void:

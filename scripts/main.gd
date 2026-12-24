@@ -14,6 +14,7 @@ const Fear := preload("res://scripts/fear.gd")
 const LiveLayer := preload("res://scripts/live_layer.gd")
 const SoundSight := preload("res://scripts/sound_sight.gd")
 const Weather := preload("res://scripts/weather.gd")
+const Song := preload("res://scripts/song.gd")
 const Happen := preload("res://scripts/happen.gd")
 const Alive := preload("res://scripts/alive.gd")
 const Cinema := preload("res://scripts/cinema.gd")
@@ -50,6 +51,7 @@ const SAVE := "user://story.cfg"
 static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
 var story: Story = null
 var weather: Weather
+var song: Song                   # their mother's record: music, and its colours
 var cinema: Cinema
 var voice: Voice
 var keys: StaticBody3D
@@ -157,6 +159,9 @@ func _start_story() -> void:
 	story.ruth = people[2]
 	story.bot = _story_shots != ""
 	story.only = "--only" in OS.get_cmdline_user_args()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--from="):
+			story.from = a.trim_prefix("--from=")
 	story.shots = _story_shots
 	for who in [["father", npc], ["danny", people[1]], ["ruth", people[2]]]:
 		var mouth := _speaker(5.0, 3.0)
@@ -643,6 +648,10 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 
 ## Your own footstep: heard, and seen as a faint ripple at your feet (running: louder, wider).
 func _on_own_step(pos: Vector3, running: bool) -> void:
+	if pos.z > 3.2 and house.room_at(pos + Vector3(0, 0.5, 0)) == "outside": # the wet path
+		law.happen("step_out", pos, {"db": -2.0 if running else -7.0})
+		live.add_ripple(pos, false, Color.WHITE, 0.6)
+		return
 	law.happen("step_own", pos, {"db": 10.0 if running else 0.0, "noise": 9.0 if running else 2.5})
 	live.add_ripple(pos, false, Color.WHITE, 1.0 if running else 0.75)
 	if running and randf() < 0.25:
@@ -747,6 +756,11 @@ func _build_audio() -> void:
 	sound_sight.add_source(_parts(["FanHead", "FanPole"]), fan, 1.0)
 	sound_sight.add_source(_parts(["BathTap", "BathSpout", "BathTapPipe"]), drip, 1.0)
 	sound_sight.add_source(_parts(["Washer", "WasherDoor"]), washer, 1.0)
+	song = Song.new()
+	add_child(song)
+	song.setup(house.DISC_AT + Vector3(0.03, 0.02, 0.05))
+	for p in people:
+		song.paints(p.figure._mat.live)
 	weather = Weather.new()
 	weather.house = house
 	weather.sound_sight = sound_sight
@@ -959,6 +973,8 @@ func _build_ui() -> void:
 	var excl: Array[RID] = [player.get_rid()]
 	scanner.setup(player.camera, excl, house)
 	sound_sight.scanner = scanner
+	weather.scanner = scanner
+	song.paints(scanner._fixed_mat)
 	Scanner.build_occluders(house)
 
 
@@ -1098,6 +1114,10 @@ func _toggle_grab() -> void:
 		house.toggle_door(body)
 		live.touch(body, House.DOOR_TIME + 0.5) # you touch it: you see it swing, then it is gone
 		_tell("door")
+		return
+	if body is Node and body.has_meta("phone"):
+		live.touch(house.find_child("Phone", true, false), 2.0)
+		_tell("phone")
 		return
 	if body is Node and body.has_meta("alarm"):
 		_arm_alarm()

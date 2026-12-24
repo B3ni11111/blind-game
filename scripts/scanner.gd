@@ -69,7 +69,8 @@ var reach := MAX_RANGE           # (the menu's corridor is seen from further awa
 var exclude: Array[RID] = []
 var clock := 0.0
 
-var _fixed: MultiMeshInstance3D                  # the house's fixed dots
+var _fixed: Array = []                           # the house's fixed dots, in blocks: [where (Vector3i), instance]
+var outdoors := false                            # the rain is drawing the garden (weather.gd)
 var _fixed_mat: ShaderMaterial
 var _imgs: Array[Image] = []                     # per slot: the depth cube map
 var _texs: Array[ImageTexture] = []
@@ -149,12 +150,6 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	# the fixed dots of the house
 	var dots := WorldDots.build(house, func(b: Node) -> bool:
 		return b.is_in_group("interactive") or _is_person(b))
-	var fmm := MultiMesh.new()
-	fmm.transform_format = MultiMesh.TRANSFORM_3D
-	fmm.use_custom_data = true
-	fmm.mesh = quad
-	fmm.instance_count = dots.count
-	fmm.buffer = dots.buffer
 	_fixed_mat = ShaderMaterial.new()
 	_fixed_mat.shader = FixedShader
 	for k in SLOTS:
@@ -164,7 +159,16 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	_fixed_mat.set_shader_parameter("max_dist", reach)
 	_fixed_mat.set_shader_parameter("texel_angle", deg_to_rad(90.0 / FACE_RES))
 	_push_slots()
-	_fixed = _instance(fmm, _fixed_mat)
+	for part: Vector3i in dots.parts:
+		var fmm := MultiMesh.new()
+		fmm.transform_format = MultiMesh.TRANSFORM_3D
+		fmm.use_custom_data = true
+		fmm.mesh = quad
+		fmm.instance_count = dots.parts[part].size() / 16
+		fmm.buffer = dots.parts[part]
+		var block := _instance(fmm, _fixed_mat)
+		block.custom_aabb = AABB(Vector3(part.x * WorldDots.BLOCK, -0.3 if part.y == 0 else 2.5, part.z * WorldDots.BLOCK), Vector3(WorldDots.BLOCK, 3.2, WorldDots.BLOCK)).grow(0.25)
+		_fixed.append([part, block])
 	print("echo: %d fixed dots" % dots.count)
 
 	_query.collision_mask = RAY_MASK
@@ -513,8 +517,25 @@ func start_fade(only_finished := false) -> void:
 		_slot_fade[k] = clock
 
 
+## Only the blocks that could be in view are drawn: another floor only from the stairs (or its
+## walls from the garden), the garden only when you can be in it.
+func _choose_blocks() -> void:
+	var at := camera.global_position
+	var out := at.z > 3.2
+	for f in _fixed:
+		var part: Vector3i = f[0]
+		var garden := part.y == 0 and part.z >= 2 # (z 7.2 and on: nothing of the house reaches there)
+		var show := outdoors or out or at.z > 2.0 if garden else true
+		if part.y == 1 and at.y < 2.6:
+			show = outdoors or out or at.x > 9.5
+		elif part.y == 0 and at.y > 3.0:
+			show = at.x > 9.5 and part.x >= 2
+		f[1].visible = show
+
+
 func _process(delta: float) -> void:
 	clock += delta
+	_choose_blocks()
 	for i in range(1, TOUCHES):
 		_touches[i].w = maxf(0.0, _touches[i].w - delta * _touch_fall[i])
 	_fixed_mat.set_shader_parameter("touches", _touches)

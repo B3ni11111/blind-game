@@ -13,14 +13,17 @@ extends RefCounted
 ## Each dot: position, outward normal, echo material, edge flag. Packed for a MultiMesh:
 ## transform (identity basis + position) and custom data (normal xyz, material + 0.5 if edge).
 
+const BLOCK := 3.6          # m
+const UPPER := 2.655        # higher than this: the upper floor, and the roof
 const EDGE_SPACING := 0.03
 const FILL_SPACING := 0.082
 const SHARP_DOT := 0.8      # faces meeting at more than ~37 degrees make a sharp edge
 
 
-## Returns {"buffer": PackedFloat32Array (16 floats per dot), "count": int}.
+## Returns {"parts": {where: PackedFloat32Array (16 floats per dot)}, "count": int}. The house is cut
+## into blocks (`block_of`), so that only those in view are drawn.
 static func build(root: Node, skip: Callable) -> Dictionary:
-	var buf := PackedFloat32Array()
+	var buf := {}
 	var seen := {}
 	var count := 0
 	for c in root.find_children("*", "StaticBody3D", true, false):
@@ -40,20 +43,23 @@ static func build(root: Node, skip: Callable) -> Dictionary:
 				tris[i] = xf * faces[i]
 			count = _edges(tris, mat, buf, seen, count)
 			count = _fill(tris, mat, buf, seen, count)
-	return {"buffer": buf, "count": count}
+	return {"parts": buf, "count": count}
 
 
 static func _key(p: Vector3) -> int:
 	return (roundi(p.x * 60.0) * 73856093) ^ (roundi(p.y * 60.0) * 19349663) ^ (roundi(p.z * 60.0) * 83492791)
 
 
-static func _add(buf: PackedFloat32Array, p: Vector3, n: Vector3, mat: float, edge: bool) -> void:
-	buf.append_array([1.0, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, 1.0, p.z,
+static func _add(buf: Dictionary, p: Vector3, n: Vector3, mat: float, edge: bool) -> void:
+	var part := Vector3i(floori(p.x / BLOCK), 1 if p.y > UPPER else 0, floori(p.z / BLOCK))
+	if not buf.has(part):
+		buf[part] = PackedFloat32Array()
+	buf[part].append_array([1.0, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, 1.0, p.z,
 		n.x, n.y, n.z, mat + (0.5 if edge else 0.0)])
 
 
 ## Dots along the sharp edges of a mesh (and its open borders).
-static func _edges(tris: PackedVector3Array, mat: float, buf: PackedFloat32Array, seen: Dictionary, count: int) -> int:
+static func _edges(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: Dictionary, count: int) -> int:
 	var found := {}
 	for t in range(0, tris.size(), 3):
 		var a := tris[t]
@@ -96,7 +102,7 @@ static func _edges(tris: PackedVector3Array, mat: float, buf: PackedFloat32Array
 
 
 ## Scattered dots over each triangle (in the triangle's plane).
-static func _fill(tris: PackedVector3Array, mat: float, buf: PackedFloat32Array, seen: Dictionary, count: int) -> int:
+static func _fill(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: Dictionary, count: int) -> int:
 	var s := FILL_SPACING
 	for t in range(0, tris.size(), 3):
 		var a := tris[t]

@@ -61,6 +61,10 @@ var nav_path := PackedVector3Array()
 var pace := 1.0          # speed multiplier (the stalker hurries when he has heard you)
 var _nav_i := 0
 
+## Where their hands are, if the story says so: {right?: the place}. They get there in a moment.
+var hold_at := {}
+var _held := {true: [0.0, Vector3.ZERO], false: [0.0, Vector3.ZERO]}
+var partner: Node3D              # whoever they are dancing with (act "dance")
 var foe: Node3D                  # whoever they are fighting on the floor
 var hand_to: Node3D              # whoever they are leading by the hand
 var _i := 0
@@ -184,7 +188,9 @@ func _process(delta: float) -> void:
 	else:
 		var on_path := not nav_path.is_empty()
 		if not on_path and waypoints.is_empty(): # nowhere to go: he comes to rest
-			_walk = move_toward(_walk, 0.0, delta * 3.0)
+			_walk = move_toward(_walk, 0.32 if act == "dance" else 0.0, delta * 3.0)
+			if act == "dance":
+				_phase += delta * 2.6
 			_pose()
 			return
 		var target := nav_path[_nav_i] if on_path else waypoints[_i]
@@ -290,6 +296,19 @@ func _pose() -> void:
 			elbow_r.rotation = Vector3(1.0, 0, -0.35)
 			spine.rotation.x = -0.08
 			face = Vector3(-0.26, 0.1 * sin(_t * 0.3), 0) # looking down at the plate
+		"swing":
+			hips.position.y = 0.55
+			var kick := sin(_t * 2.15 + 0.6)
+			for h in [hip_l, hip_r]:
+				h.rotation = Vector3(PI * 0.45 + 0.12 * kick, 0, 0.07 if h == hip_r else -0.07)
+			knee_l.rotation.x = -PI * 0.38 + 0.4 * kick
+			knee_r.rotation.x = -PI * 0.38 + 0.36 * kick
+			spine.rotation.x = 0.1
+			face = Vector3(-0.3, 0.1 * sin(_t * 0.3), 0) # he looks at his shoes
+		"dance":
+			spine.rotation = Vector3(-0.04, 0.0, 0.07 * s)
+			hips.rotation.z = -0.05 * s
+			face = Vector3(0.06, 0.0, 0.1 * s)
 		"still":
 			spine.rotation.x = 0.0
 			face = Vector3(-0.1, 0.0, 0.3) # his head on one side: listening
@@ -360,6 +379,17 @@ func _pose() -> void:
 		life.pose(get_process_delta_time())
 		face += life.face
 		mouth = maxf(mouth, life.jaw())
+	if act == "dance" and is_instance_valid(partner): # both hands in both of theirs
+		var mid := (global_position + partner.global_position) * 0.5 + Vector3(0, 0.8 + 0.03 * sin(_phase * 2.0), 0)
+		for right in [true, false]:
+			reach(right, mid + global_basis.x * (0.2 if right else -0.2) + global_basis.z * 0.05, 1.0, 0.7)
+	for right in _held:
+		var h: Array = _held[right]
+		if hold_at.has(right):
+			h[1] = hold_at[right] if h[0] < 0.01 else (h[1] as Vector3).lerp(hold_at[right], minf(1.0, get_process_delta_time() * 9.0))
+		h[0] = move_toward(h[0], 1.0 if hold_at.has(right) else 0.0, get_process_delta_time() * 2.6)
+		if h[0] > 0.0:
+			reach(right, h[1], smoothstep(0.0, 1.0, h[0]), 0.5)
 	if not low:
 		face = _turned(face)
 	neck.rotation = face * 0.4
