@@ -16,9 +16,11 @@ const FEEL_RANGE := 8.0
 
 var camera: Camera3D
 var held: Node3D = null
+var held_tint := Color.WHITE   # red once there is blood on it
 var held_edges: Array = [] # each: [a, b, n1, n2 or null] in the object's own space
 var _touched: Array = []   # each: {obj, edges, until}
 
+var _drops: Array = []     # falling water: {from, to, time, t}
 var _ripples: Array = [] # each: {pos, t, seed, peg, tint, strength}
 var _time := 0.0
 
@@ -28,6 +30,12 @@ var _time := 0.0
 func add_ripple(world_pos: Vector3, peg := false, tint := Color.WHITE, strength := 1.0) -> void:
 	_ripples.append({"pos": world_pos + Vector3(0, 0.01, 0), "t": 0.0, "seed": randf() * 10.0,
 		"peg": peg, "tint": tint, "strength": strength})
+
+
+## A drop of water falling from `from` to `to` (it lands after `time` seconds): the drop on its
+## way down, then a small crown and one thin ring where it meets the floor.
+func add_drop(from: Vector3, to: Vector3, time: float) -> void:
+	_drops.append({"from": from, "to": to, "time": time, "t": -0.35})
 
 
 func set_held(obj: Node3D) -> void:
@@ -55,6 +63,9 @@ func _process(delta: float) -> void:
 	for r in _ripples:
 		r.t += delta
 	_ripples = _ripples.filter(func(r): return r.t < RIPPLE_LIFE)
+	for d in _drops:
+		d.t += delta
+	_drops = _drops.filter(func(d): return d.t < d.time + 0.55)
 	_touched = _touched.filter(func(t): return t.until > _time and is_instance_valid(t.obj))
 	queue_redraw()
 
@@ -63,6 +74,7 @@ func _draw() -> void:
 	if camera == null:
 		return
 	_draw_ripples()
+	_draw_drops()
 	_draw_held()
 
 
@@ -97,16 +109,39 @@ func _draw_ripples() -> void:
 				_draw_world_dot(p, 2.0, strength * 0.8, tint)
 
 
+func _draw_drops() -> void:
+	var water := Color(0.72, 0.85, 1.0)
+	for d in _drops:
+		var near := clampf(1.25 - camera.global_position.distance_to(d.to) / 5.0, 0.0, 1.0)
+		var px := clampf(5.0 / maxf(camera.global_position.distance_to(d.to), 0.6), 1.2, 5.0)
+		if d.t < 0.0: # it swells before it lets go
+			_draw_world_dot(d.from, px * (0.4 + 0.6 * (1.0 + d.t / 0.35)), near * 0.8, water)
+		elif d.t < d.time:
+			for k in 5: # the drop, stretched by its own speed
+				var tt := maxf(d.t - k * 0.012, 0.0)
+				_draw_world_dot(d.from + Vector3.DOWN * 4.9 * tt * tt, px * (1.0 - k * 0.15), near * (0.95 - k * 0.18), water)
+		else:
+			var k: float = (d.t - d.time) / 0.55
+			for i in 14: # the ring spreading on the floor
+				var a: float = TAU * i / 14.0
+				_draw_world_dot(d.to + Vector3(cos(a), 0.0, sin(a)) * (0.02 + 0.16 * sqrt(k)), px * 0.4, near * (1.0 - k) * 0.7, water)
+			if k < 0.6:
+				for i in 6: # the crown thrown up
+					var a: float = TAU * i / 6.0 + d.to.x * 9.0
+					var u := k / 0.6
+					_draw_world_dot(d.to + Vector3(cos(a) * 0.09 * u, 0.28 * u * (1.0 - u), sin(a) * 0.09 * u), px * 0.45, near * (1.0 - u), water)
+
+
 ## What you hold or touch, drawn as a clean white outline: its silhouette and its sharp
 ## edges, only the side facing you. You are touching it, so you know exactly what it is.
 func _draw_held() -> void:
 	if held != null:
-		_draw_outline(held, held_edges, 1.0)
+		_draw_outline(held, held_edges, 1.0, held_tint)
 	for t in _touched:
 		_draw_outline(t.obj, t.edges, clampf((t.until - _time) / 0.3, 0.0, 1.0))
 
 
-func _draw_outline(obj: Node3D, edges: Array, alpha: float) -> void:
+func _draw_outline(obj: Node3D, edges: Array, alpha: float, tint := Color.WHITE) -> void:
 	var xf := obj.global_transform
 	var cam_pos := camera.global_position
 	for e in edges:
@@ -128,7 +163,7 @@ func _draw_outline(obj: Node3D, edges: Array, alpha: float) -> void:
 			elif front1 and n1.dot(n2) < 0.8:
 				show = true # a sharp edge on the visible side
 		if show:
-			draw_line(camera.unproject_position(a), camera.unproject_position(b), Color(1, 1, 1, 0.95 * alpha), 2.0, true)
+			draw_line(camera.unproject_position(a), camera.unproject_position(b), Color(tint.r, tint.g, tint.b, 0.95 * alpha), 2.0, true)
 
 
 func _draw_world_dot(p: Vector3, size: float, alpha: float, tint := Color(0.92, 0.95, 1.0)) -> void:

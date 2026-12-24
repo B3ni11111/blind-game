@@ -25,8 +25,15 @@ uniform float max_dist = 14.0;
 uniform float texel_angle = 0.026;
 // Touch: places your body is on right now (xyz, w = strength 0..1) and how wide each patch
 // is. 0 is your reaching hand; the rest are footfalls and things you bumped into, dying away.
-uniform vec4 touches[8];
-uniform float touch_r[8];
+uniform vec4 touches[12];
+uniform float touch_r[12];
+// Sound lights its surroundings: what is making noise right now throws a weak, soft light on
+// the dots near it (xyz + how loud it is to you), only inside its own room (lo..hi). When the
+// house goes quiet, this is what goes dark.
+uniform vec4 amb[14];
+uniform float amb_r[14];
+uniform vec3 amb_lo[14];
+uniform vec3 amb_hi[14];
 uniform float tremble = 0.0;         // fear: the dots shake (0..1)
 
 const vec3 F_RIGHT[6] = vec3[](vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(1, 0, 0));
@@ -99,34 +106,52 @@ void vertex() {
 			if (!edge && h < 0.5) b = 0.0;                                  // glass: patchy
 			b *= mix(0.4, 1.2, step(0.45, hash(wpos.xy + floor(TIME * 22.0)))); // and shimmering
 		}
+		if (!edge && nrm.y < -0.5) b *= 0.16; // the ceiling: barely there, it says nothing about where you are
 		b *= 1.0 + 0.7 * exp(-age * 18.0); // the ring: a little brighter as the wave passes
 		best = max(best, b * fade[k]);
 	}
 	// Touch: the patch of surface under your hand shows, whether or not an echo reached it.
-	for (int k = 0; k < 8; k++) {
+	for (int k = 0; k < 12; k++) {
 		if (touches[k].w <= 0.001) continue;
 		float td = distance(wpos, touches[k].xyz);
 		best = max(best, touches[k].w * smoothstep(touch_r[k], touch_r[k] * 0.1, td) * (edge ? 1.3 : 0.85));
 	}
+	// Background noise: a dim, low-resolution light round whatever makes it (fewer, softer dots).
+	float heard = 0.0;
+	if (edge || h < 0.62) {
+		for (int k = 0; k < 14; k++) {
+			if (amb[k].w <= 0.004) continue;
+			vec3 av = amb[k].xyz - wpos;
+			float ad = length(av);
+			if (ad > amb_r[k] || any(lessThan(wpos, amb_lo[k])) || any(greaterThan(wpos, amb_hi[k]))) continue;
+			float fall = 1.0 - ad / amb_r[k];
+			float fc = edge ? 1.0 : (0.2 + 0.8 * max(dot(nrm, av / max(ad, 0.01)), 0.0));
+			heard += amb[k].w * fall * fall * fc * (edge ? 1.0 : 0.62);
+		}
+		heard = min(heard, 0.5) * (0.6 + 0.4 * sin(TIME * (1.2 + h * 2.6) + h * 50.0));
+		if (nrm.y < -0.5) heard *= 0.2;
+	}
 	// a surface facing away from you now (the far side of a wall): not seen from here
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
-	if (!edge && dot(nrm, to_cam) < 0.0) best = 0.0;
-	v_light = best;
+	if (!edge && dot(nrm, to_cam) < 0.0) { best = 0.0; heard = 0.0; }
+	float is_heard = heard / max(heard + best * 1.5, 1e-4);
+	v_light = max(best, heard);
 	v_edge = edge ? 1.0 : 0.0;
-	v_tint = vec3(0.92, 0.95, 1.0);
+	v_tint = mix(vec3(0.92, 0.95, 1.0), vec3(0.5, 0.66, 1.0), is_heard); // heard, not echoed: colder
 	vec4 vc = VIEW_MATRIX * vec4(wpos, 1.0);
 	float cam_d = max(-vc.z, 0.05);
 	// Not a grid of equal dots: every dot has its own size (a few are much bigger and
 	// softer), drifts a little around its place, and breathes in brightness.
 	float h2 = hash(wpos.xy * 5.3 + wpos.z * 2.9);
 	float ph = h * 6.2832;
-	float big = step(0.94, h2);
-	float size_k = edge ? (0.75 + 0.6 * h2) : (0.5 + 1.1 * h2 * h2 + big * 1.0);
-	v_soft = edge ? 0.0 : clamp(h2 * 0.5 + big * 0.5, 0.0, 1.0);
+	float big = step(0.985, h2);
+	float size_k = edge ? (0.75 + 0.6 * h2) : (0.55 + 0.7 * h2 * h2 + big * 0.9);
+	v_soft = max(edge ? 0.0 : clamp(h2 * 0.5 + big * 0.5, 0.0, 1.0), is_heard * 0.9);
+	size_k *= 1.0 + 0.5 * is_heard;
 	v_light *= (0.78 + 0.22 * sin(TIME * (0.8 + h2) + ph * 3.0)) * (1.0 - big * 0.35);
 	vec2 drift = vec2(sin(TIME * 0.7 + ph), cos(TIME * 0.55 + ph * 1.7)) * (edge ? 0.004 : 0.014);
-	float size = max(edge ? 0.016 : 0.02, cam_d * 0.0022) * size_k;
-	size = min(size, cam_d * (0.011 + big * 0.007)); // right in front of your face they don't balloon
+	float size = max(edge ? 0.0085 : 0.0095, cam_d * 0.00185) * size_k;
+	size = min(size, cam_d * (0.007 + big * 0.005)); // right in front of your face they don't balloon
 	float tk = floor(TIME * 22.0);
 	vec2 shake = (vec2(hash(wpos.xy + tk), hash(wpos.zy - tk)) - 0.5) * tremble * 0.05;
 	vc.xy += drift + shake + VERTEX.xy * size;

@@ -75,8 +75,8 @@ void vertex() {
 	v_tint = vec3(0.92, 0.95, 1.0);
 	if (person) {
 		// a person: a bright, unbroken outline of the body seen from where you stood
-		base *= outline ? 1.25 : 0.55;
-		size_k = outline ? 1.5 : 1.15;
+		base *= outline ? 1.35 : 0.3;
+		size_k = outline ? 1.25 : 0.95;
 	}
 	if (mat > 4.5 && mat < 5.5) {
 		v_tint = vec3(1.0, 0.05, 0.03); // the wooden leg: deep red
@@ -87,7 +87,7 @@ void vertex() {
 	}
 	vec4 vc = VIEW_MATRIX * vec4(wpos, 1.0);
 	float cam_d = max(-vc.z, 0.05);
-	float size = max(dot_size, cam_d * 0.004) * size_mul * size_k; // a crisp dot: a few pixels at any distance
+	float size = max(dot_size, cam_d * 0.0026) * size_mul * size_k; // a crisp dot: a few pixels at any distance
 	float tk = floor(TIME * 22.0);
 	vec2 shake = (fract(sin(vec2(dot(wpos.xy, vec2(12.9898, 78.233)) + tk, dot(wpos.zy, vec2(39.346, 11.135)) - tk)) * 43758.5453) - 0.5) * tremble * 0.035;
 	vc.xy += shake + VERTEX.xy * size;

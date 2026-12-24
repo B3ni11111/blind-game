@@ -13,8 +13,8 @@ extends RefCounted
 ## Each dot: position, outward normal, echo material, edge flag. Packed for a MultiMesh:
 ## transform (identity basis + position) and custom data (normal xyz, material + 0.5 if edge).
 
-const EDGE_SPACING := 0.045
-const FILL_SPACING := 0.11
+const EDGE_SPACING := 0.03
+const FILL_SPACING := 0.082
 const SHARP_DOT := 0.8      # faces meeting at more than ~37 degrees make a sharp edge
 
 

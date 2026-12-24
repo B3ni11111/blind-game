@@ -9,6 +9,9 @@ extends Node3D
 ## speakers too. Only very loud sounds still show through. Short sounds (footsteps, doors)
 ## leave a brief flash of whatever made them, tinted by who made it.
 ##
+## Sound also lights its surroundings: whatever makes noise throws a weak light on the house's
+## dots round it (`light`), so a noisy house is never quite black. `hush` takes it all away.
+##
 ## Smell: food shows in its own colour (broccoli green, apple red, fried chicken orange),
 ## clearer than sound but only up close, and not out of a sealed room.
 
@@ -36,7 +39,28 @@ class Source:
 	var occ := 1.0
 	var smell := false
 	var steam := false
+	var reach := HEAR_RANGE    # how far it can be heard at all (m)
+	var light := 0.0           # how far (m) it lights the dots round it; 0 = not at all
+	var follow: Node3D = null  # a source that moves (a voice): its shape goes with this node
+	var inst: MultiMeshInstance3D
+	var breath: ShaderMaterial = null # the smell of someone's mouth, thick while they speak
+	var breath_level := 0.0
+	var hushes := true         # goes quiet when the house does (`hush`)
+	var on := true
 
+const LIGHTS := 14          # sounds that light the dots round them at once (echo_fixed.gdshader)
+const BREATH := Color(0.72, 0.78, 0.2)  # sour, sickly: a mouth nobody looks after
+
+## 0 = the house as it is .. 1 = dead silent: every background noise dies away, and with it
+## everything it let you see. (The story uses it for the moments that should frighten.)
+var hush := 0.0
+var scanner: Node             # its fixed dots are what the sounds light
+var extra: Array = []         # one more light [level, pos, radius] (weather.gd: rain on the roof)
+var _pulses: Array = []       # short sounds that light a patch: [pos, level, radius, left, seconds]
+var _l_pos: Array[Vector4] = []
+var _l_r := PackedFloat32Array()
+var _l_lo := PackedVector3Array()
+var _l_hi := PackedVector3Array()
 var _sources: Array[Source] = []
 var _flash_mm: MultiMesh
 var _flash_buf := PackedFloat32Array()
@@ -65,15 +89,94 @@ func _ready() -> void:
 
 ## A continuous sound source: `bodies` are the parts that make it (their surfaces are
 ## what you "see"), `player` is the sound. `gain` scales how visible it is.
-func add_source(bodies: Array, player: AudioStreamPlayer3D, gain := 1.0) -> void:
+## `light` = how many metres round it the sound shows the room.
+func add_source(bodies: Array, player: AudioStreamPlayer3D, gain := 1.0, light := 3.0) -> Source:
 	var s := _new_source(bodies, 0)
 	if s == null:
-		return
+		return null
+	s.light = light
 	s.player = player
 	s.env = _envelope(player.stream)
 	s.gain = gain
 	s.base_db = player.volume_db
 	s.pos = player.global_position
+	return s
+
+
+## A sound with no shape of its own (rain on the house, a gutter): it only lights the room.
+func add_light(player: AudioStreamPlayer3D, light: float, gain := 1.0) -> Source:
+	var s := Source.new()
+	s.player = player
+	s.env = _envelope(player.stream)
+	s.gain = gain
+	s.light = light
+	s.base_db = player.volume_db
+	s.pos = player.global_position
+	_sources.append(s)
+	return s
+
+
+## Someone's voice (or humming): a soft cloud round their head that goes where they go, and
+## a weak light on whatever is near them. `breath`: their mouth smells, and smell is colour.
+func add_voice(head: Node3D, player: AudioStreamPlayer3D, breath := false, light := 2.6) -> Source:
+	var s := Source.new()
+	s.player = player
+	s.env = _envelope(player.stream)
+	s.gain = 1.0
+	s.light = light
+	s.base_db = player.volume_db
+	s.follow = head
+	s.hushes = false
+	s.mat = _make_mat()
+	s.mat.set_shader_parameter("blob_min", 0.03)
+	s.mat.set_shader_parameter("blob_k", 0.009)
+	s.mat.set_shader_parameter("wobble", 0.03)
+	s.mat.set_shader_parameter("brightness", 0.075)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _quad
+	# a voice comes out of a chest: the head, the shoulders and the bulk under them, faintly
+	var pts := PackedVector3Array()
+	var inv := head.global_transform.affine_inverse()
+	for mi in _meshes(head.get_parent()):
+		var xf: Transform3D = inv * mi.global_transform
+		for p in _sample(mi, 1):
+			pts.append(xf * p)
+	mm.instance_count = pts.size()
+	for i in pts.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), pts[i]))
+		# strongest at the mouth, fading down the body
+		mm.set_instance_custom_data(i, Color(-1.0, clampf(1.15 + minf(pts[i].y, 0.0) * 1.5, 0.12, 1.0), randf(), 0.0))
+	s.inst = _add_instance(mm, s.mat)
+	_sources.append(s)
+	if breath:
+		var bm := MultiMesh.new()
+		bm.transform_format = MultiMesh.TRANSFORM_3D
+		bm.use_custom_data = true
+		bm.mesh = _quad
+		bm.instance_count = 54
+		for i in 54:
+			bm.set_instance_transform(i, Transform3D(Basis(), Vector3(randf_range(-0.03, 0.03), randf_range(0.055, 0.085), -0.13)))
+			bm.set_instance_custom_data(i, Color(-1.0, 1.0, randf(), 0.0))
+		s.breath = _make_mat()
+		s.breath.set_shader_parameter("steam", true)
+		s.breath.set_shader_parameter("tint", Vector3(BREATH.r, BREATH.g, BREATH.b))
+		s.breath.set_shader_parameter("wobble", 0.025)
+		s.breath.set_shader_parameter("blob_min", 0.022)
+		s.breath.set_shader_parameter("blob_k", 0.006)
+		s.breath.set_shader_parameter("brightness", 0.3)
+		s.breath.set_shader_parameter("fill_base", 1.0)
+		var bi := _add_instance(bm, s.breath)
+		bi.set_meta("breath_of", s)
+		s.set_meta("inst", bi)
+	return s
+
+
+## A short sound that lights the dots round it for a moment (a step, a thump, a plate).
+func pulse(at: Vector3, level: float, radius := 1.6, seconds := 0.5) -> void:
+	if level > 0.02:
+		_pulses.append([at, minf(level, 1.6), radius, seconds, seconds])
 
 
 ## Food you can smell: shown in its smell colour, fairly clear, only up close.
@@ -141,12 +244,12 @@ func flash(parts: Array, loudness: float, tint := Color.WHITE) -> void:
 ## How loud a sound (at its normal volume) is at the listener, before walls (0..~1).
 ## You only hear things well when you are close: the level falls with the square of the
 ## distance, and past HEAR_RANGE there is nothing.
-func loudness_at(base_db: float, unit_size: float, at: Vector3) -> float:
+func loudness_at(base_db: float, unit_size: float, at: Vector3, reach := HEAR_RANGE) -> float:
 	if listener == null:
 		return 0.0
 	var d := listener.global_position.distance_to(at)
 	var k := minf(1.0, unit_size / maxf(d, 0.01))
-	return db_to_linear(base_db) * k * k * (1.0 - smoothstep(HEAR_RANGE - 4.0, HEAR_RANGE, d))
+	return db_to_linear(base_db) * k * k * (1.0 - smoothstep(reach - 4.0, reach, d))
 
 
 ## The fraction of a sound that reaches the listener from `at`, after the best route
@@ -189,8 +292,12 @@ func _process(delta: float) -> void:
 			_listener_room = r
 	_flash_mat.set_shader_parameter("now", _clock)
 	var k := minf(1.0, delta * 6.0)
+	var lights: Array = [] # [level, pos, radius]
 	for s in _sources:
-		s.mat.set_shader_parameter("now", _clock)
+		if s.mat:
+			s.mat.set_shader_parameter("now", _clock)
+		if s.follow:
+			_follow(s)
 		if s.smell:
 			var d := listener.global_position.distance_to(s.pos)
 			var near := clampf(1.0 - d / SMELL_RANGE, 0.0, 1.0)
@@ -200,7 +307,8 @@ func _process(delta: float) -> void:
 			continue
 		s.occ = lerpf(s.occ, occlusion(s.pos), k)
 		# what you hear: much quieter and duller through a wall or a floor
-		s.player.volume_db = s.base_db + linear_to_db(maxf(s.occ, 0.001))
+		var quiet := 1.0 - hush if s.hushes else 1.0
+		s.player.volume_db = s.base_db + linear_to_db(maxf(s.occ * quiet, 0.0001))
 		s.player.attenuation_filter_cutoff_hz = lerpf(450.0, 20500.0, pow(clampf(s.occ, 0.0, 1.0), 0.5))
 		var level := 0.0
 		if s.player.playing:
@@ -208,8 +316,63 @@ func _process(delta: float) -> void:
 			if not s.env.is_empty():
 				var idx := int(s.player.get_playback_position() * ENV_RATE)
 				e = s.env[clampi(idx, 0, s.env.size() - 1)]
-			level = loudness_at(s.base_db, s.player.unit_size, s.pos) * e * s.gain * s.occ
-		s.mat.set_shader_parameter("level", visibility(level))
+			else: # a recording we can't read ahead: the rise and fall of someone talking
+				e = 0.55 + 0.45 * absf(sin(_clock * 8.3) * sin(_clock * 3.1 + 1.0))
+			level = loudness_at(s.base_db, s.player.unit_size, s.pos, s.reach) * e * s.gain * s.occ * quiet
+		var seen := visibility(level)
+		if s.mat:
+			s.mat.set_shader_parameter("level", seen)
+		if s.breath:
+			s.breath.set_shader_parameter("now", _clock)
+			var bd := listener.global_position.distance_to(s.pos)
+			var reach := clampf(1.0 - bd / SMELL_RANGE, 0.0, 1.0) * (1.0 if s.occ > 0.9 else 0.0)
+			s.breath_level = move_toward(s.breath_level, (1.0 if s.player.playing else 0.22) * reach, delta * 1.5)
+			s.breath.set_shader_parameter("level", s.breath_level)
+		if s.light > 0.0 and seen > 0.01:
+			lights.append([seen, s.pos, s.light])
+	for p in _pulses:
+		p[3] -= delta
+		lights.append([p[1] * pow(clampf(p[3] / p[4], 0.0, 1.0), 1.5), p[0], p[2]])
+	_pulses = _pulses.filter(func(p): return p[3] > 0.0)
+	if not extra.is_empty() and extra[0] > 0.01:
+		lights.append(extra)
+	_push_lights(lights)
+
+
+func _follow(s: Source) -> void:
+	if not is_instance_valid(s.follow) or not s.follow.is_inside_tree():
+		return
+	var xf := s.follow.global_transform
+	s.pos = xf.origin
+	s.player.global_position = xf * Vector3(0, 0.07, -0.1)
+	s.inst.global_transform = xf
+	if s.breath:
+		(s.get_meta("inst") as Node3D).global_transform = xf
+		s.breath.set_shader_parameter("blow", -xf.basis.z * 0.55 + Vector3(0, -0.2, 0))
+
+
+## The loudest things right now light the dots round them, each inside its own room.
+func _push_lights(lights: Array) -> void:
+	if scanner == null or house == null:
+		return
+	if lights.size() > LIGHTS:
+		lights.sort_custom(func(a, b): return a[0] > b[0])
+	_l_pos.resize(LIGHTS)
+	_l_r.resize(LIGHTS)
+	_l_lo.resize(LIGHTS)
+	_l_hi.resize(LIGHTS)
+	for i in LIGHTS:
+		if i >= lights.size():
+			_l_pos[i] = Vector4.ZERO
+			continue
+		var p: Vector3 = lights[i][1]
+		_l_pos[i] = Vector4(p.x, p.y, p.z, lights[i][0])
+		_l_r[i] = lights[i][2]
+		var r: String = house.room_at(p)
+		var box: AABB = house.rooms[r].grow(0.12) if r != "" else AABB(p - Vector3.ONE * 6.0, Vector3.ONE * 12.0)
+		_l_lo[i] = box.position
+		_l_hi[i] = box.end
+	scanner.set_ambient(_l_pos, _l_r, _l_lo, _l_hi)
 
 
 # --- helpers ----------------------------------------------------------------
@@ -265,7 +428,7 @@ func _make_mat() -> ShaderMaterial:
 	return m
 
 
-func _add_instance(mm: MultiMesh, mat: ShaderMaterial) -> void:
+func _add_instance(mm: MultiMesh, mat: ShaderMaterial) -> MultiMeshInstance3D:
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
 	inst.material_override = mat
@@ -274,6 +437,7 @@ func _add_instance(mm: MultiMesh, mat: ShaderMaterial) -> void:
 	inst.top_level = true
 	inst.custom_aabb = AABB(Vector3(-200, -200, -200), Vector3(400, 400, 400))
 	add_child(inst)
+	return inst
 
 
 func _meshes(n: Node) -> Array:

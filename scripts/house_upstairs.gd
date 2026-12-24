@@ -266,6 +266,7 @@ func _upstairs_walls() -> void:
 
 func _guest_room() -> void:
 	h.ceiling_light(Vector3(6.4, F, -2.7), 4.0, 0.6)
+	h.box(Vector3(6.6, F + 1.45, -4.685), Vector3(1.3, 1.1, 0.03), House.GLASS, "GuestWindow")
 	bed(Vector3(5.45, F, -3.6), 1.9, 1.3, 180, House.C_GREEN) # head against the west wall
 	h.paint(House.C_WOOD)
 	h.box(Vector3(4.65, F + 0.3, -2.3), Vector3(0.4, 0.6, 0.4), House.HOLLOW, "Nightstand")

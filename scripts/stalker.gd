@@ -21,10 +21,12 @@ extends Node
 ## walks round furniture, through doorways and up the stairs.
 
 signal caught
+signal heard    # he heard something and is going to see
+signal gave_up  # nothing there: back to his round
 
 enum { PATROL, INVESTIGATE, LISTEN }
 
-const CATCH_DIST := 0.85        # within this (and nothing between you): he has you
+const CATCH_DIST := 0.95        # within this (and nothing between you): he has you
 const LISTEN_TIME := 4.0        # how long he stands at the place he heard something
 const PACE_INVESTIGATE := 1.2
 const PACE_HUNT := 1.65         # heard you close by: he hurries (you walk at 1.45 m/s)
@@ -107,7 +109,20 @@ func hear(pos: Vector3, radius: float) -> bool:
 	npc.pace = PACE_HUNT if close else maxf(npc.pace, PACE_INVESTIGATE)
 	if _go_to(pos):
 		state = INVESTIGATE
+	heard.emit()
 	return true
+
+
+## Start (or start again) walking this round, from place `first`, after `wait` seconds.
+func start_round(round: Array, wait: float, first := 0) -> void:
+	patrol = round
+	_patrol_i = first
+	_wait = wait
+	state = PATROL
+	enabled = true
+	npc.pace = 1.0
+	npc._pause = 0.0
+	npc.nav_path = PackedVector3Array()
 
 
 func _go_to(pos: Vector3) -> bool:
@@ -147,6 +162,7 @@ func _process(delta: float) -> void:
 			npc.pace = 1.0
 			state = PATROL
 			_wait = 0.0
+			gave_up.emit()
 			if patrol.is_empty() and not npc.waypoints.is_empty():
 				_go_to(npc.waypoints[npc._i])
 	elif state == PATROL and not patrol.is_empty() and npc.nav_path.is_empty():
@@ -159,19 +175,30 @@ func _process(delta: float) -> void:
 
 ## He opens a closed door that is right in front of him (you hear it).
 func _open_doors() -> void:
-	if state == PATROL or state == LISTEN:
+	if state == LISTEN or npc.nav_path.is_empty():
 		return
 	var at: Vector3 = npc.global_position
-	var fwd: Vector3 = -npc.global_transform.basis.z
 	for name in house._doors:
 		var panel: StaticBody3D = house._doors[name]
 		if panel.get_meta("open") or panel.has_meta("locked"):
 			continue
 		var to := panel.global_position - at
 		to.y = 0.0
-		if absf(panel.global_position.y - 1.04 - at.y) < 1.0 and to.length() < DOOR_REACH and to.normalized().dot(fwd) > 0.1:
+		if absf(panel.global_position.y - 1.04 - at.y) < 1.0 and to.length() < DOOR_REACH and _through(panel.global_position):
 			house.toggle_door(panel)
 			npc._pause = 0.7
+
+
+## Does the way he is walking go through this doorway? (He leaves the doors he only passes.)
+func _through(door: Vector3) -> bool:
+	var a := Vector2(npc.global_position.x, npc.global_position.z)
+	var d := Vector2(door.x, door.z)
+	for i in range(npc._nav_i, mini(npc._nav_i + 4, npc.nav_path.size())):
+		var b := Vector2(npc.nav_path[i].x, npc.nav_path[i].z)
+		if Geometry2D.get_closest_point_to_segment(d, a, b).distance_to(d) < 0.32:
+			return true
+		a = b
+	return false
 
 
 func _try_catch() -> void:

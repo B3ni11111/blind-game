@@ -21,6 +21,8 @@ var autopilot := Vector3.ZERO # test runs only: walk in this local direction
 var running := false
 var frozen := false      # caught, or the level is over: no more input
 var hidden := false      # in a closet or under a bed: you can look, not move
+var seated := false      # held where you are (at a table, listening to someone): look, not move
+var stand_height := EYE_HEIGHT # your eyes when you stand (in the story you are a child: lower)
 var eye_height := EYE_HEIGHT
 
 var _step_phase := 0.0   # steps taken (fraction): a footfall each time it passes a whole number
@@ -66,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if hidden:
+	if hidden or seated:
 		velocity = Vector3.ZERO
 		running = false
 		_move_head(delta)

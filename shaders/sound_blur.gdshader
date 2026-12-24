@@ -9,6 +9,7 @@ uniform float now = 0.0;
 uniform float level = 0.0;        // continuous sources: how strong it is right now (0..1)
 uniform bool transient = false;   // flashes: each dot fades on its own, tint per instance
 uniform bool steam = false;       // puffs that rise from the source, grow and fade
+uniform vec3 blow = vec3(0.0);    // puffs that are breathed out: how far they travel (m)
 uniform float flash_life = 0.7;
 uniform float seed = 0.0;
 uniform vec3 tint = vec3(0.85, 0.9, 1.0);
@@ -40,7 +41,8 @@ void vertex() {
 		v_tint = COLOR.rgb;
 	} else if (steam) {
 		ph = fract(now * 0.2 + r * 5.17);       // each puff has its own phase of rising
-		wpos.y += ph * 0.34;
+		wpos.y += ph * (length(blow) > 0.0 ? 0.08 : 0.34);
+		wpos += blow * ph;
 		wpos.x += sin(now * 1.3 + r * 40.0 + ph * 6.0) * 0.04 * ph;
 		wpos.z += cos(now * 1.1 + r * 31.0 + ph * 5.0) * 0.04 * ph;
 		lv = level * cd.y * sin(ph * 3.14159);  // fade in, then out

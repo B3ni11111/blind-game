@@ -361,6 +361,8 @@ func _build_living_room() -> void:
 	box(Vector3(0, 0.45, -3.1), Vector3(2.0, 0.9, T))
 	box(Vector3(0, 2.3, -3.1), Vector3(2.0, 0.6, T))
 	box(Vector3(0, 1.45, -3.1), Vector3(2.0, 1.1, 0.03), GLASS, "Window")
+	# A pane beside the front door, set on the wall
+	box(Vector3(0.35, 1.5, 2.985), Vector3(1.0, 1.0, 0.03), GLASS, "EntryWindow")
 	# South wall with the front door
 	box(Vector3(-3.35, H / 2, 3.1), Vector3(1.7, H, T))
 	box(Vector3(1.35, H / 2, 3.1), Vector3(5.7, H, T))
@@ -694,6 +696,7 @@ func _build_kitchen() -> void:
 	box(Vector3(10.8, 2.35, 2.6), Vector3(0.9, 0.5, T))
 	box(Vector3(14.1, H / 2, 0), Vector3(T, H, 5.4))
 
+	box(Vector3(13.0, 1.5, 2.485), Vector3(1.0, 0.9, 0.03), GLASS, "KitchenWindow")
 	ceiling_light(Vector3(12.0, 0, 0), 5.0, 0.9)
 	paint(C_TILE)
 	box(Vector3(12.05, 0.004, 0), Vector3(3.9, 0.008, 5.0), SOLID, "Tiles")
