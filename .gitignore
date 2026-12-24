@@ -1,5 +1,7 @@
 # Godot 4 cache (rebuilt on first open)
 .godot/
+# What play.bat runs (tools/release.mjs)
+.play/
 /android/
 
 # Exports and local screenshots

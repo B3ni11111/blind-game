@@ -11,7 +11,8 @@ const WALK_SPEED := 1.45
 const RUN_SPEED := 3.3
 const STEP_WALK := 0.62         # metres per step
 const STEP_RUN := 0.95
-const EYE_HEIGHT := 1.62
+const EYE_HEIGHT := 1.2          # you are a child: your eyes are level with Danny's, and grown men tower over you
+const Settings := preload("res://scripts/settings.gd")
 const MOUSE_SENS := 0.0022
 const GRAVITY := 9.8
 
@@ -22,7 +23,8 @@ var running := false
 var frozen := false      # caught, or the level is over: no more input
 var hidden := false      # in a closet or under a bed: you can look, not move
 var seated := false      # held where you are (at a table, listening to someone): look, not move
-var stand_height := EYE_HEIGHT # your eyes when you stand (in the story you are a child: lower)
+var led := PackedVector3Array() # someone leads you, or your legs do it: along these points. You can still look
+var led_speed := 1.0
 var eye_height := EYE_HEIGHT
 
 var _step_phase := 0.0   # steps taken (fraction): a footfall each time it passes a whole number
@@ -40,9 +42,9 @@ func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.28
-	cap.height = 1.75
+	cap.height = 1.36
 	shape.shape = cap
-	shape.position.y = 0.875
+	shape.position.y = 0.68
 	add_child(shape)
 
 	camera = Camera3D.new()
@@ -61,13 +63,17 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
-		rotate_y(-event.relative.x * MOUSE_SENS)
-		_turn += -event.relative.x * MOUSE_SENS
-		camera.rotate_x(-event.relative.y * MOUSE_SENS)
+		var turn: Vector2 = -event.relative * MOUSE_SENS * float(Settings.now.mouse)
+		rotate_y(turn.x)
+		_turn += turn.x
+		camera.rotate_x(-turn.y if Settings.now.invert else turn.y)
 		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-85), deg_to_rad(85))
 
 
 func _physics_process(delta: float) -> void:
+	if not led.is_empty():
+		_be_led(delta)
+		return
 	if hidden or seated:
 		velocity = Vector3.ZERO
 		running = false
@@ -101,6 +107,22 @@ func _physics_process(delta: float) -> void:
 	_move_head(delta)
 
 
+## Walking where you are taken: your own steps, your own head, not your own will.
+func _be_led(delta: float) -> void:
+	var to := led[0] - global_position
+	to.y = 0.0
+	var move := to.normalized() * led_speed * delta
+	velocity = to.normalized() * led_speed
+	running = false
+	if move.length() >= to.length():
+		move = to
+		led.remove_at(0)
+		if led.is_empty():
+			velocity = Vector3.ZERO
+	global_position += move
+	_move_head(delta)
+
+
 ## Walking into something: you feel it where your body met it.
 func _feel_bumps(delta: float, want: Vector3) -> void:
 	_bump_wait -= delta
@@ -118,7 +140,7 @@ func _feel_bumps(delta: float, want: Vector3) -> void:
 ## Head bob, sway and lean, and the footfalls.
 func _move_head(delta: float) -> void:
 	var v := Vector2(velocity.x, velocity.z).length()
-	var moving := v > 0.25 and is_on_floor()
+	var moving := v > 0.25 and (is_on_floor() or not led.is_empty())
 	_bob = move_toward(_bob, 1.0 if moving else 0.0, delta * (4.0 if moving else 3.0))
 	if moving:
 		var before := floori(_step_phase)
@@ -129,7 +151,7 @@ func _move_head(delta: float) -> void:
 		_step_phase = roundf(_step_phase) # the next step starts from a planted foot
 	var s := sin(PI * _step_phase)          # one swing left, the next right
 	var dip := absf(s)                       # the head dips between footfalls
-	var amp := 1.7 if running else 1.0
+	var amp := (1.7 if running else 1.0) * float(Settings.now.shake)
 	camera.position.y = eye_height - dip * 0.035 * amp * _bob
 	camera.position.x = s * 0.022 * amp * _bob
 	# lean into turns, and roll a little with each step

@@ -73,6 +73,7 @@ var _paint := C_WALL
 var _mats := {}
 var _glass_mat: StandardMaterial3D
 var _screen_mat: StandardMaterial3D
+var door_chair: StaticBody3D          # the guest room's chair: it goes under the door handle (story.gd)
 var tv_screen_mat: StandardMaterial3D # the TV's own screen (the study monitor shares _screen_mat)
 var rng := RandomNumberGenerator.new()
 
@@ -506,6 +507,10 @@ func _build_hallway() -> void:
 	# Shoe rack near the living room
 	paint(C_WOOD)
 	box(Vector3(4.8, 0.25, 0.45), Vector3(0.6, 0.5, 0.25), HOLLOW, "ShoeRack")
+	# The fuse box: whoever stands here can turn the whole house off
+	paint(C_METAL)
+	box(Vector3(5.75, 1.55, 0.555), Vector3(0.34, 0.46, 0.09), SOLID, "FuseBox")
+	box(Vector3(5.75, 1.5, 0.5), Vector3(0.05, 0.14, 0.04), SOLID, "FuseLever")
 
 
 func _build_bathroom() -> void:

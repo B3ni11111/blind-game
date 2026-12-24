@@ -3,6 +3,7 @@ extends CanvasLayer
 ## chapter cards, one-line prompts, the fade to black, and a little film grain over it all.
 ## There is no permanent interface: a prompt comes when you need it and goes when you did it.
 
+const Settings := preload("res://scripts/settings.gd")
 const GRAIN := "shader_type canvas_item;
 uniform float amount = 0.05;
 float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -40,6 +41,34 @@ static func serif(spacing := 1, italic := false) -> Font:
 	return v
 
 
+## A place for menu buttons, and a button: words that light up when you are on them.
+static func menu_box(parent: Node) -> VBoxContainer:
+	var b := VBoxContainer.new()
+	b.add_theme_constant_override("separation", 6)
+	b.position = Vector2(100, 290)
+	parent.add_child(b)
+	return b
+
+
+static func menu_button(text: String, parent: Node) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(420, 46)
+	b.add_theme_font_override("font", serif(2))
+	b.add_theme_font_size_override("font_size", 25)
+	for s in ["normal", "pressed", "hover", "focus", "disabled"]:
+		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.42))
+	for s in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(s, Color(1, 1, 1, 1))
+	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	b.add_theme_constant_override("shadow_outline_size", 12)
+	b.mouse_entered.connect(b.grab_focus)
+	parent.add_child(b)
+	return b
+
+
 func _ready() -> void:
 	layer = 5
 	var grain := ColorRect.new()
@@ -58,7 +87,7 @@ func _ready() -> void:
 		b.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
 		add_child(b)
 		_bars.append(b)
-	_sub = _label(27, serif(1), Control.PRESET_BOTTOM_WIDE, -176, -66)
+	_sub = _label(27, serif(1), Control.PRESET_BOTTOM_WIDE, -220, -92) # clear of the black bar
 	_sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_prompt = _label(17, serif(4), Control.PRESET_BOTTOM_WIDE, -52, -20)
 	_small = _label(17, serif(9), Control.PRESET_HCENTER_WIDE, -84, -50)
@@ -108,6 +137,7 @@ func black(to: float, seconds := 1.0) -> void:
 
 func subtitle(text: String, who := "narrator", seconds := 3.0) -> void:
 	_sub.text = text
+	_sub.add_theme_font_size_override("font_size", roundi(27 * float(Settings.now.text)))
 	_sub.add_theme_font_override("font", serif(1, who == "narrator"))
 	_sub.add_theme_color_override("font_color", WHO.get(who, Color.WHITE))
 	if _sub_tw:
@@ -130,6 +160,7 @@ func prompt(text: String) -> void:
 	_prompt_text = text
 	if _prompt_tw:
 		_prompt_tw.kill()
+	_prompt.add_theme_font_size_override("font_size", roundi(17 * lerpf(1.0, Settings.now.text, 0.6)))
 	_prompt_tw = create_tween()
 	_prompt_tw.tween_property(_prompt, "modulate:a", 0.0, 0.25)
 	if text != "":

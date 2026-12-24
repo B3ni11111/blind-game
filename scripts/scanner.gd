@@ -19,8 +19,8 @@ extends Node3D
 ## walking person shows in one pose even though the rays take a few ticks to cast.
 ##
 ## Things you can interact with (doors, the TV, the clock, anything you can pick up) get a
-## detail pass (dots along their edges, rims and corners), and people a silhouette pass
-## (outline dots as seen from where you stood). Both go through the same depth test, so
+## detail pass (dots along their edges, rims and corners), and people show their own dots
+## (figure.gd), in the pose they had at the click. Both go through the same depth test, so
 ## only what the wave reached shows. People show only from the latest scan.
 ##
 ## Shadows: surfaces hidden behind things (from where you stood) are not left black. The
@@ -37,20 +37,19 @@ const BUDGET_USEC := 6000       # raycasting time per physics tick (all rays don
 const WAVE_SPEED := 12.0        # metres per second: fast like sound (the 4 m edge in about 0.35 s)
 const WAVE_DELAY := 0.05        # the click leaves you; the first rays are ahead of the ring by then
 const COOLDOWN := 0.45
-const MAX_RANGE := 4.0          # how far the echo reaches (3.5 m + 15%)
+const MAX_RANGE := 4.0          # how far your echo reaches (3.5 m + 15%)
 const FADE_TIME := 0.6          # seconds from the first movement key press until a scan is gone
 const NEVER := 1.0e9
 const TOUCHES := 12             # touch patches at once (0 = the reaching hand)
 const HAND_RADIUS := 0.75       # how wide the patch under your hand is
 const SLOTS := 4                # scans kept at once (they add up)
 const DOT_LAYER := 11           # visual layer the dots live on (blind mode renders only these)
+const OCCLUDER_LAYER := 13      # visual layer of the black house that hides what is behind it
 const LIVE_MASK := 0b11         # world (1) and people (2); not the player-only stair ramps (3)
 const SNAP_LAYER := 4           # the frozen copies of people and doors
 const RAY_MASK := 0b1001        # what the scan rays hit: the world and the frozen copies
-const PERSON_PTS := 260         # silhouette sample pool per body part (most are not used)
 const DETAIL_PER_OBJECT := 540
 const DETAIL_MAX := 9000
-const PEOPLE_MAX := 14000
 const SHADOW_ORIGINS := 6       # extra vantage points that see round the things in the way
 const SHADOW_RAYS := 2025       # rays from each
 const SHADOW_MAX := 12150
@@ -66,6 +65,7 @@ const FACES := [
 ]
 
 var camera: Camera3D
+var reach := MAX_RANGE           # (the menu's corridor is seen from further away)
 var exclude: Array[RID] = []
 var clock := 0.0
 
@@ -77,15 +77,11 @@ var _d_clouds: Array[MultiMeshInstance3D] = []   # per slot: detail dots of inte
 var _d_mats: Array[ShaderMaterial] = []
 var _s_clouds: Array[MultiMeshInstance3D] = []   # per slot: the dim dots that fill shadows
 var _s_mats: Array[ShaderMaterial] = []
-var _p_cloud: MultiMeshInstance3D                # people, from the latest scan only
-var _p_mat: ShaderMaterial
-var _f_cloud: MultiMeshInstance3D                # someone you are touching (`feel`)
-var _f_mat: ShaderMaterial
-var _f_until := -1.0
+var _tremble := 0.0
 var _dbuf := PackedFloat32Array()
-var _pbuf := PackedFloat32Array()
 var _sbuf := PackedFloat32Array()
 var _detail_pts := {}                            # instance id -> points in the object's own space
+var _d_ranges: Array[Dictionary] = []            # per slot: instance id -> [its first dot, how many]
 var _s_origins: Array[Vector3] = []
 var _s_k := 0
 var _s_r := 0
@@ -115,7 +111,6 @@ var _frozen: Array[RID] = []
 var _touches: Array[Vector4] = []
 var _touch_r := PackedFloat32Array()
 var _touch_fall := PackedFloat32Array()
-var _person_pts := {}   # body part instance id -> [points, normals] in the part's own space
 
 
 ## `house` is the root of the level: its static bodies get the fixed dots.
@@ -131,7 +126,6 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	_dbuf = _identity_buffer(DETAIL_MAX)
-	_pbuf = _identity_buffer(PEOPLE_MAX)
 	_sbuf = _identity_buffer(SHADOW_MAX)
 	for k in SLOTS:
 		var img := Image.create(FACE_RES * 6, FACE_RES, false, Image.FORMAT_RGBAH)
@@ -148,14 +142,10 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		var dmat := _detail_mat(k, 1.0, 1.0, true)
 		_d_clouds.append(_instance(_cloud(quad, DETAIL_MAX), dmat))
 		_d_mats.append(dmat)
+		_d_ranges.append({})
 		var smat := _detail_mat(k, 0.2, 0.7, false)
 		_s_clouds.append(_instance(_cloud(quad, SHADOW_MAX), smat))
 		_s_mats.append(smat)
-	_p_mat = _detail_mat(0, 1.0, 1.0, true)
-	_p_cloud = _instance(_cloud(quad, PEOPLE_MAX), _p_mat)
-	_f_mat = _detail_mat(0, 1.0, 1.0, false)
-	_f_cloud = _instance(_cloud(quad, PEOPLE_MAX), _f_mat)
-
 	# the fixed dots of the house
 	var dots := WorldDots.build(house, func(b: Node) -> bool:
 		return b.is_in_group("interactive") or _is_person(b))
@@ -171,7 +161,7 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_fixed_mat.set_shader_parameter("scan%d" % k, _texs[k])
 	_fixed_mat.set_shader_parameter("face_res", FACE_RES)
 	_fixed_mat.set_shader_parameter("wave_speed", WAVE_SPEED)
-	_fixed_mat.set_shader_parameter("max_dist", MAX_RANGE)
+	_fixed_mat.set_shader_parameter("max_dist", reach)
 	_fixed_mat.set_shader_parameter("texel_angle", deg_to_rad(90.0 / FACE_RES))
 	_push_slots()
 	_fixed = _instance(fmm, _fixed_mat)
@@ -225,7 +215,7 @@ func _detail_mat(k: int, strength: float, size_mul: float, depth_test: bool) -> 
 	m.set_shader_parameter("scan_data", _texs[k])
 	m.set_shader_parameter("face_res", FACE_RES)
 	m.set_shader_parameter("texel_angle", deg_to_rad(90.0 / FACE_RES))
-	m.set_shader_parameter("max_dist", MAX_RANGE)
+	m.set_shader_parameter("max_dist", reach)
 	return m
 
 
@@ -327,11 +317,13 @@ func scan() -> bool:
 	_slot_used[_cur] = true
 	_fades[_cur] = 1.0
 	_push_slots()
-	for m in [_d_mats[_cur], _s_mats[_cur], _p_mat]:
+	for m in [_d_mats[_cur], _s_mats[_cur]]:
 		m.set_shader_parameter("origin", _origin)
 		m.set_shader_parameter("basis_x", _basis.x)
 		m.set_shader_parameter("basis_z", _basis.z)
-	_p_mat.set_shader_parameter("scan_data", _texs[_cur])
+	for fig in get_tree().get_nodes_in_group("figures"):
+		fig.capture(_origin, _basis, _texs[_cur], _wave_t0(), {"max_dist": reach, "wave_speed": WAVE_SPEED,
+			"face_res": FACE_RES, "texel_angle": deg_to_rad(90.0 / FACE_RES)})
 	_build_detail()
 	_build_shadow_origins()
 	_s_k = 0
@@ -351,42 +343,52 @@ func _build_shadow_origins() -> void:
 	var offsets: Array[Vector3] = [right * 1.1, -right * 1.1, fwd * 1.1, -fwd * 1.1,
 		(right + fwd) * 1.3, -(right + fwd) * 1.3]
 	for off in offsets:
-		var reach := off.length()
+		var arm := off.length()
 		_live.to = _origin + off
 		var hit := space.intersect_ray(_live)
 		if not hit.is_empty():
-			reach = maxf(_origin.distance_to(hit.position) - 0.25, 0.2)
-		_s_origins.append(_origin + off.normalized() * reach)
+			arm = maxf(_origin.distance_to(hit.position) - 0.25, 0.2)
+		_s_origins.append(_origin + off.normalized() * arm)
 
 
-## Detail pass: dots along the structure of each interactive thing in range, and the
-## silhouettes of people. The shader keeps only the dots the wave actually reached.
+## Detail pass: dots along the structure of each interactive thing in range. The shader
+## keeps only the dots the wave actually reached.
 func _build_detail() -> void:
 	var n := 0
+	_d_ranges[_cur].clear()
 	for node in get_tree().get_nodes_in_group("interactive"):
 		var body := node as CollisionObject3D
 		if body == null or body.collision_layer == 0: # (held things have no layer)
 			continue
 		var xf := body.global_transform
-		if xf.origin.distance_to(_origin) > MAX_RANGE + 1.0:
+		if xf.origin.distance_to(_origin) > reach + 1.0:
 			continue
 		var pts := _object_points(body)
 		var mat_id := float(body.get_meta("echo_material", 1))
+		var first := n
 		for p in pts:
 			if n >= DETAIL_MAX:
 				break
 			var w: Vector3 = xf * p
 			var dist := _origin.distance_to(w)
-			if dist > MAX_RANGE:
+			if dist > reach:
 				continue
 			_put(_dbuf, n, w, dist, mat_id)
 			n += 1
+		_d_ranges[_cur][body.get_instance_id()] = [first, n - first]
 	var mm := _d_clouds[_cur].multimesh
 	mm.buffer = _dbuf
 	mm.visible_instance_count = n
-	var np := _build_people_detail()
-	_p_cloud.multimesh.buffer = _pbuf
-	_p_cloud.multimesh.visible_instance_count = np
+
+
+## This thing is not where the echo found it any more (a door that swings, something you picked
+## up): what the echo showed of it goes out. You feel or hear where it went.
+func forget(body: Node) -> void:
+	for k in SLOTS:
+		var r: Array = _d_ranges[k].get(body.get_instance_id(), [0, 0])
+		for i in r[1]:
+			_d_clouds[k].multimesh.set_instance_custom_data(r[0] + i, Color(NEVER, 1, 0, 0))
+		_d_ranges[k].erase(body.get_instance_id())
 
 
 func _put(buf: PackedFloat32Array, n: int, w: Vector3, dist: float, mat_id: float) -> void:
@@ -400,115 +402,11 @@ func _put(buf: PackedFloat32Array, n: int, w: Vector3, dist: float, mat_id: floa
 	buf[o + 15] = dist
 
 
-## People: for each body part in range, dots on its outline as seen from where you stood
-## (surface points side-on to you) and a thinner fill of the side facing you.
-func _build_people_detail() -> int:
-	var n := 0
-	for person in get_tree().get_nodes_in_group("people"):
-		var root := person as Node3D
-		if root.visible and root.global_position.distance_to(_origin) <= MAX_RANGE + 1.0:
-			n = _person_dots(root, _origin, _pbuf, n, func(_w: Vector3, dist: float) -> float: return _wave_t0() + dist / WAVE_SPEED)
-	return n
-
-
 ## You are touching this person (or they are touching you): touch is visual, so for `seconds`
 ## you have all of them, in dots, spreading over the body from where the touch is.
-func feel(person: Node3D, touch_at: Vector3, seconds: float) -> void:
-	var n := _person_dots(person, camera.global_position, _pbuf, 0,
-		func(w: Vector3, _d: float) -> float: return clock + w.distance_to(touch_at) / 5.0)
-	_f_cloud.multimesh.buffer = _pbuf
-	_f_cloud.multimesh.visible_instance_count = n
-	_f_until = clock + seconds
-
-
-## The dots of one person as seen from `from`, into `buf` from place `n`; `when` says when each lights.
-func _person_dots(root: Node3D, from: Vector3, buf: PackedFloat32Array, n: int, when: Callable) -> int:
-	var space := get_world_3d().direct_space_state
-	var past := PhysicsRayQueryParameters3D.new()
-	past.collision_mask = 0b10 # people only
-	past.from = from
-	for c in root.find_children("*", "StaticBody3D", true, false):
-		var part := c as StaticBody3D
-		var xf := part.global_transform
-		var pn: Array = _part_points(part)
-		var pts: PackedVector3Array = pn[0]
-		var nrm: PackedVector3Array = pn[1]
-		var mat_id := float(part.get_meta("echo_material", 4))
-		for k in pts.size():
-			if n >= PEOPLE_MAX:
-				return n
-			var w: Vector3 = xf * pts[k]
-			var nw: Vector3 = (xf.basis * nrm[k]).normalized()
-			var f := nw.dot((from - w).normalized())
-			if f < -0.05:
-				continue # the far side of the body part
-			var dist := from.distance_to(w)
-			if dist > MAX_RANGE:
-				continue
-			var rim := f < 0.4
-			if rim:
-				# only the outline of the whole body: a rim with more body behind it is a
-				# seam between two parts, not an outline (that made people look like dolls)
-				var edge := w + nw * 0.03
-				past.to = from + (edge - from) * (1.0 + 0.5 / maxf(dist, 0.1))
-				rim = space.intersect_ray(past).is_empty()
-			if not rim and randf() > 0.5 * clampf(f * 1.4, 0.0, 1.0):
-				continue # a thin, even fill of the side facing you (even as you see it: less where it turns away)
-			_put(buf, n, w, dist, mat_id + (0.5 if rim else 0.0)) # +.5: an outline dot
-			buf[n * 16 + 12] = when.call(w, dist)
-			n += 1
-	return n
-
-
-## Points spread evenly over a body part's surface, with their outward normals (cached).
-func _part_points(part: StaticBody3D) -> Array:
-	var key := part.get_instance_id()
-	if _person_pts.has(key):
-		return _person_pts[key]
-	var tris := PackedVector3Array()
-	var inv := part.global_transform.affine_inverse()
-	for c in part.find_children("*", "MeshInstance3D", true, false):
-		var mi := c as MeshInstance3D
-		var to_part := inv * mi.global_transform
-		for v in mi.mesh.get_faces():
-			tris.append(to_part * v)
-	var center := Vector3.ZERO
-	for v in tris:
-		center += v
-	center /= maxf(tris.size(), 1)
-	var areas := PackedFloat32Array()
-	var total := 0.0
-	for t in range(0, tris.size(), 3):
-		total += (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t]).length() * 0.5
-		areas.append(total)
-	var pts := PackedVector3Array()
-	var nrm := PackedVector3Array()
-	var count := clampi(int(total * 2600.0), 24, PERSON_PTS)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = key
-	for k in count:
-		var pick := rng.randf() * total
-		var lo := 0
-		var hi := areas.size() - 1
-		while lo < hi:
-			var mid := (lo + hi) / 2
-			if areas[mid] < pick:
-				lo = mid + 1
-			else:
-				hi = mid
-		var a := tris[lo * 3]
-		var b := tris[lo * 3 + 1]
-		var c := tris[lo * 3 + 2]
-		var r1 := sqrt(rng.randf())
-		var r2 := rng.randf()
-		var p := a * (1.0 - r1) + b * (r1 * (1.0 - r2)) + c * (r1 * r2)
-		var nn := (b - a).cross(c - a).normalized()
-		if nn.dot(p - center) < 0.0:
-			nn = -nn # outward (the parts are convex)
-		pts.append(p)
-		nrm.append(nn)
-	_person_pts[key] = [pts, nrm]
-	return _person_pts[key]
+func feel(person: Node3D, touch_at: Vector3, seconds: float, at_once := false) -> void:
+	person.figure.feel(touch_at, clock - (2.0 if at_once else 0.0), seconds)
+	person.figure._touch_until = clock + seconds
 
 
 # --- The frozen moment ------------------------------------------------------
@@ -561,9 +459,8 @@ func _thaw() -> void:
 
 ## Fear: every dot shakes (0 = still .. 1 = terror).
 func set_tremble(v: float) -> void:
+	_tremble = v
 	_fixed_mat.set_shader_parameter("tremble", v)
-	_p_mat.set_shader_parameter("tremble", v)
-	_f_mat.set_shader_parameter("tremble", v)
 	for k in SLOTS:
 		_d_mats[k].set_shader_parameter("tremble", v)
 		_s_mats[k].set_shader_parameter("tremble", v)
@@ -575,6 +472,8 @@ func set_ambient(pos: Array[Vector4], radius: PackedFloat32Array, lo: PackedVect
 	_fixed_mat.set_shader_parameter("amb_r", radius)
 	_fixed_mat.set_shader_parameter("amb_lo", lo)
 	_fixed_mat.set_shader_parameter("amb_hi", hi)
+	for fig in get_tree().get_nodes_in_group("figures"):
+		fig.set_ambient(pos, radius, lo, hi)
 
 
 ## Your reaching hand: the patch of surface around `pos` shows (strength 0..1).
@@ -609,7 +508,7 @@ func start_fade(only_finished := false) -> void:
 	for k in SLOTS:
 		if not _slot_used[k] or _slot_fade[k] < NEVER:
 			continue
-		if only_finished and clock < _t0s[k] + MAX_RANGE / WAVE_SPEED:
+		if only_finished and clock < _t0s[k] + reach / WAVE_SPEED:
 			continue
 		_slot_fade[k] = clock
 
@@ -631,10 +530,8 @@ func _process(delta: float) -> void:
 		_s_mats[k].set_shader_parameter("fade", f)
 		_d_mats[k].set_shader_parameter("now", clock)
 		_s_mats[k].set_shader_parameter("now", clock)
-	_p_mat.set_shader_parameter("fade", _fades[_cur])
-	_p_mat.set_shader_parameter("now", clock)
-	_f_mat.set_shader_parameter("now", clock)
-	_f_mat.set_shader_parameter("fade", clampf((_f_until - clock) / 0.5, 0.0, 1.0))
+	for fig in get_tree().get_nodes_in_group("figures"):
+		fig.tick(clock, _fades[_cur], _tremble)
 	_fixed_mat.set_shader_parameter("fade", _fades)
 	_fixed_mat.set_shader_parameter("now", clock)
 
@@ -651,7 +548,7 @@ func _physics_process(_delta: float) -> void:
 		var id := _order[_next]
 		_next += 1
 		var dir := _basis * _dirs[id]
-		_query.to = _origin + dir * MAX_RANGE
+		_query.to = _origin + dir * reach
 		var hit := space.intersect_ray(_query)
 		var f := id / (r * r)
 		var rem := id % (r * r)
@@ -685,9 +582,9 @@ func _cast_shadow(space: PhysicsDirectSpaceState3D, t0: int) -> void:
 			_s_r += 1
 			var slot := p1_start + _s_k * slice1 + r if r < slice1 else p2_start + _s_k * 1350 + (r - slice1)
 			var dir := _basis * _dirs[_order[slot]]
-			_query.to = o + dir * MAX_RANGE
+			_query.to = o + dir * reach
 			var hit := space.intersect_ray(_query)
-			if not hit.is_empty() and _s_count < SHADOW_MAX:
+			if not hit.is_empty() and _s_count < SHADOW_MAX and hit.collider.get_meta("echo_material", 1) != 4:
 				var p: Vector3 = hit.position
 				var w := _s_count * 16
 				_sbuf[w + 3] = p.x
@@ -713,6 +610,27 @@ func _cast_shadow(space: PhysicsDirectSpaceState3D, t0: int) -> void:
 	_query.from = _origin
 	_scanning = false
 	_thaw()
+
+
+## The blind view draws the house in plain black (depth only, in effect), so echo dots
+## behind a wall from where you are now are hidden: once you walk into another room you no
+## longer see the room you scanned through the wall. Not for things you can pick up (you
+## carry them). People hide what is behind them too, with their own black body (figure.gd):
+## in front of a wall the rain or the TV lights, a silent man is a hole in the light.
+static func build_occluders(root: Node) -> void:
+	var black := ShaderMaterial.new()
+	black.shader = preload("res://shaders/occluder.gdshader")
+	for c in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		var body := mi.get_parent()
+		if body.is_in_group("grabbable") or body.get_parent().is_in_group("grabbable"):
+			continue
+		var occ := MeshInstance3D.new()
+		occ.mesh = mi.mesh
+		occ.material_override = black
+		occ.layers = 1 << (OCCLUDER_LAYER - 1)
+		occ.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(occ)
 
 
 ## The structure dots of a thing, in its own space, cached (see outline.gd).

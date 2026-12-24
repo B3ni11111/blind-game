@@ -14,10 +14,14 @@ const Fear := preload("res://scripts/fear.gd")
 const LiveLayer := preload("res://scripts/live_layer.gd")
 const SoundSight := preload("res://scripts/sound_sight.gd")
 const Weather := preload("res://scripts/weather.gd")
+const Happen := preload("res://scripts/happen.gd")
+const Alive := preload("res://scripts/alive.gd")
 const Cinema := preload("res://scripts/cinema.gd")
 const Voice := preload("res://scripts/voice.gd")
 const Story := preload("res://scripts/story.gd")
-const ScareFace := preload("res://scripts/scare_face.gd")
+const Caught := preload("res://scripts/caught.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Pause := preload("res://scripts/pause.gd")
 
 const GRAB_RANGE := 2.0
 
@@ -28,6 +32,7 @@ var npc: Npc            # the bad person
 var people: Array[Npc] = []
 var live: LiveLayer
 var sound_sight: SoundSight
+var law: Happen          # everything that happens is heard, seen and overheard through this
 var world_env: WorldEnvironment
 var env_sighted: Environment
 var env_blind: Environment
@@ -39,12 +44,14 @@ var held: StaticBody3D = null
 ## What to play: "story", or "level1" (free hunt: just you, him and the keys). Set by the menu.
 static var level := "story"
 static var chapter := 0          # the story's chapter to start from (also where you go when caught)
+static var again := false        # you were caught here: this time without the chapter's opening
+static var had_keys := false     # ...and you already had his keys
 const SAVE := "user://story.cfg"
+static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
 var story: Story = null
 var weather: Weather
 var cinema: Cinema
 var voice: Voice
-var face: ScareFace
 var keys: StaticBody3D
 var stalker: Stalker = null      # the bad person's mind (Level 1)
 var front_door: StaticBody3D     # the way out: locked until you bring the key
@@ -101,9 +108,13 @@ func _ready() -> void:
 			chapter = int(a.substr("--chapter=".length()))
 		if a.begins_with("--speed="):
 			Engine.time_scale = float(a.substr("--speed=".length()))
+		if a == "--again": # as if he had caught you in this chapter before
+			again = true
+		if a == "--pause":
+			_test_pause()
 		if a == "--caught":
 			get_tree().create_timer(3.0).timeout.connect(_caught)
-	if _autotest == "":
+	if not testing:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	AudioServer.set_bus_volume_db(0, 0.0)
 	_setup_goal()
@@ -145,21 +156,26 @@ func _start_story() -> void:
 	story.danny = people[1]
 	story.ruth = people[2]
 	story.bot = _story_shots != ""
+	story.only = "--only" in OS.get_cmdline_user_args()
 	story.shots = _story_shots
-	for who in [["father", npc, true], ["danny", people[1], false], ["ruth", people[2], false]]:
+	for who in [["father", npc], ["danny", people[1]], ["ruth", people[2]]]:
 		var mouth := _speaker(5.0, 3.0)
 		voice.add_mouth(who[0], mouth)
-		sound_sight.add_voice(who[1].neck, mouth, who[2])
+		sound_sight.add_voice(who[1], mouth)
 	story.hum = _speaker(-3.0, 3.2)
 	story.hum.stream = Weather._loop("res://audio/hum_loop.wav")
-	sound_sight.add_voice(npc.neck, story.hum, false, 3.4)
-	story.breath = _speaker(-5.0, 1.3)
-	story.breath.stream = Weather._loop("res://audio/breath_loop.wav")
-	sound_sight.add_voice(npc.neck, story.breath, false, 1.4)
+	sound_sight.add_voice(npc, story.hum, 3.4, 0.12) # (you hum with your mouth shut)
+	story.breath = _speaker(Story.BREATH_DB, 0.9)
+	sound_sight.add_voice(npc, story.breath, 1.0, 0.32)
+	var chew := _speaker(-10.0, 1.0) # he eats with his mouth open
+	chew.stream = Weather._loop("res://audio/chew_loop.wav")
+	sound_sight.add_voice(npc, chew, 0.9, 0.42)
+	npc.life.chew = chew
+	people[1].life.wrung.connect(func(): weather.squeeze(story._drip_danny))
 	# what drips: Danny's soaked clothes, your coat on the rack, the frame of the front door
-	story._drip_danny = weather.add_drip(people[1].hips, Vector3(0.0, -0.13, -0.09), people[1].drip_parts, 0.8, 0.1)
+	story._drip_danny = weather.add_drip(people[1], Vector3.ZERO, [], 0.45, 0.02)
 	weather.add_drip(house.find_child("Coat", true, false), Vector3(0, -0.36, 0), [house.find_child("Coat", true, false)], 1.1, 0.12)
-	weather.add_drip(house, Vector3(-2.62, 2.05, 2.93), [], 0.7, 0.03, -17.0)
+	weather.add_drip(house, Vector3(-2.62, 2.05, 2.93), [], 0.7, 0.03, 3.0)
 	add_child(story)
 	stalker.heard.connect(story.he_heard)
 	stalker.gave_up.connect(story.he_gave_up)
@@ -178,6 +194,9 @@ func _speaker(db: float, unit: float) -> AudioStreamPlayer3D:
 
 ## Chapter `c` has begun: being caught, or Continue in the menu, starts from here.
 func checkpoint(c: int) -> void:
+	if c != chapter: # you got further
+		again = false
+		had_keys = false
 	chapter = c
 	if _story_shots == "":
 		var f := ConfigFile.new()
@@ -186,21 +205,23 @@ func checkpoint(c: int) -> void:
 
 
 ## Puts you somewhere, looking at `at`. `held_still`: you can look and listen, not walk.
-func place_player(pos: Vector3, at: Vector3, held_still := false, eyes := 1.36) -> void:
+func place_player(pos: Vector3, at: Vector3, held_still := false, eyes := Player.EYE_HEIGHT) -> void:
 	force_out_of_hiding()
+	if _rise:
+		_rise.kill() # (you may still be getting up from the last place)
 	player.global_position = pos
 	player.velocity = Vector3.ZERO
 	player.look_at(Vector3(at.x, pos.y, at.z), Vector3.UP)
 	player.camera.rotation.x = 0.0
 	player.seated = held_still
-	player.stand_height = 1.36 # you are eleven
 	player.eye_height = eyes
 
 
 func release_player() -> void:
 	player.seated = false
 	player.frozen = false
-	create_tween().tween_property(player, "eye_height", player.stand_height, 0.8)
+	_rise = create_tween()
+	_rise.tween_property(player, "eye_height", Player.EYE_HEIGHT, 0.8)
 
 
 func force_out_of_hiding() -> void:
@@ -257,14 +278,8 @@ func _try_exit() -> void:
 		else:
 			_escape()
 		return
-	var dp := door_players[0]
-	dp.stream = load("res://audio/door_locked.wav")
-	dp.global_position = front_door.global_position
-	dp.pitch_scale = 1.0
-	dp.play()
-	sound_sight.flash([front_door], 0.8)
+	law.happen("door_locked", front_door.global_position, {"parts": [front_door], "noise": 9.0})
 	_say("Locked.", 2.5)
-	_noise(front_door.global_position, 9.0)
 
 
 # --- Hiding ------------------------------------------------------------------
@@ -275,6 +290,7 @@ var _hide: Node3D = null          # the wardrobe or bed frame you are hiding in 
 var _hide_back := Vector3.ZERO    # where you stood before
 var _hide_mask: ShaderMaterial
 var _hide_busy := false
+var _rise: Tween            # getting up (release_player)
 
 ## Wardrobes and bed frames become hiding places (and show in detail in an echo).
 func _setup_hiding() -> void:
@@ -315,7 +331,7 @@ func _enter_hide(spot: Node3D) -> void:
 	_hide_mask.set_shader_parameter("mode", 1 if bed else 0)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(player, "global_position", to, 0.5)
-	tw.tween_property(player, "eye_height", 0.17 if bed else minf(1.5, player.stand_height), 0.5)
+	tw.tween_property(player, "eye_height", 0.17 if bed else Player.EYE_HEIGHT, 0.5)
 	tw.tween_method(func(v: float): _hide_mask.set_shader_parameter("amount", v), 0.0, 1.0, 0.5)
 	tw.chain().tween_callback(func(): _hide_busy = false)
 	_hide_sound(bed)
@@ -337,7 +353,7 @@ func _leave_hide() -> void:
 	_noise(_hide.global_position, 2.0 if bed else 4.0)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(player, "global_position", _hide_back, 0.5)
-	tw.tween_property(player, "eye_height", player.stand_height, 0.5)
+	tw.tween_property(player, "eye_height", Player.EYE_HEIGHT, 0.5)
 	tw.tween_method(func(v: float): _hide_mask.set_shader_parameter("amount", v), 1.0, 0.0, 0.5)
 	tw.chain().tween_callback(func():
 		_hide = null
@@ -350,78 +366,75 @@ func _leave_hide() -> void:
 
 
 func _hide_sound(bed: bool) -> void:
-	if bed: # cloth and a knee on the floor
-		own_step.volume_db = -14.0
-		own_step.pitch_scale = 0.7
-		own_step.play()
-	else: # the wardrobe door
-		var dp := door_players[1]
-		dp.stream = load("res://audio/door_close.wav")
-		dp.global_position = _hide.global_position
-		dp.pitch_scale = 1.25
-		dp.play()
+	if bed: # cloth, and a knee on the floor
+		law.happen("cloth", player.global_position, {"db": 1.0})
+		law.happen("bump", player.global_position, {"db": -5.0})
+	else:
+		law.happen("wardrobe", _hide.global_position, {"parts": [_hide]})
 
 
 ## A sound you made, for the bad person's ears: `radius` = how far it carries in open air.
 func _noise(pos: Vector3, radius: float) -> void:
+	if story:
+		story.noise(pos, radius)
 	if stalker and stalker.hear(pos, radius) and _hide:
 		stalker.knows_hide = true # it came from your hiding place
 
 
 func _say(text: String, seconds := 3.0) -> void:
 	cinema.prompt(text)
-	get_tree().create_timer(seconds).timeout.connect(func():
+	get_tree().create_timer(seconds, false).timeout.connect(func():
 		if cinema._prompt_text == text:
 			cinema.prompt(""))
 	if _autotest != "":
 		print("say: ", text)
 
 
-## He has you. First everything stops: no sound, so nothing to see. Then his face, a hand's
-## breadth from yours, for less than a second. Then black, and his breath.
+## He has you (caught.gd). Then black, and his breath, and the chapter begins again, without
+## its opening: you know why you are here.
 func _caught() -> void:
 	if _ending != "":
 		return
 	_ending = "caught"
 	player.frozen = true
-	stalker.enabled = false
-	npc.nav_path = PackedVector3Array()
-	npc.act = "still"
+	if stalker:
+		stalker.enabled = false
 	print("caught at t=%.1f" % _t)
 	if story:
 		voice.over = true
 		voice.quiet()
 		cinema.hush_subtitle()
 		story.hum.stop()
+		story.breath.stop()
 		story._fight.stop()
 	cinema.prompt("")
+	if story and _hide:
+		voice.over = false
+		await story.found_you()
+		voice.over = true
 	force_out_of_hiding()
-	scanner.start_fade()
-	sound_sight.hush = 1.0
-	fear.forced = 0.0
+	_catch = Caught.new()
+	_catch.main = self
+	add_child(_catch)
+	await _catch.run()
+	_catch = null
+	await get_tree().create_timer(1.1, false).timeout
 	var ears := AudioStreamPlayer.new()
 	add_child(ears)
-	await get_tree().create_timer(randf_range(0.7, 1.15)).timeout
-	ears.stream = load("res://audio/sting_hit.wav")
-	ears.volume_db = 5.0
+	ears.stream = load("res://audio/breath_2.wav") # once, in the black
+	ears.volume_db = -13.0
 	ears.play()
-	_shock = 1.0
-	var folder := _story_shots if _story_shots != "" else _autotest
-	if folder != "":
-		get_tree().create_timer(0.4).timeout.connect(func():
-			get_viewport().get_texture().get_image().save_png(folder.path_join("s02_caught.png")))
-	await face.lunge()
-	cinema._black.color.a = 1.0 # cut, not fade
-	ears.stop()
-	await get_tree().create_timer(0.5).timeout
-	ears.stream = load("res://audio/breath_loop.wav")
-	ears.volume_db = -8.0
-	ears.play()
-	await get_tree().create_timer(3.6).timeout
-	if folder != "":
+	await get_tree().create_timer(2.6, false).timeout
+	again = true
+	if shot_folder() != "":
 		get_tree().quit()
 	else:
 		get_tree().reload_current_scene()
+
+
+## Where test pictures go ("" when someone is playing).
+func shot_folder() -> String:
+	return _story_shots if _story_shots != "" else _autotest
 
 
 func _escape() -> void:
@@ -475,6 +488,8 @@ func _build_world() -> void:
 	env_blind.glow_bloom = 0.05
 	world_env.environment = env_blind
 	add_child(world_env)
+	Settings.env = env_blind
+	env_blind.tonemap_exposure = Settings.now.bright
 
 	# The sighted view is a debug view only: one flat light, no shadows, no lamps.
 	var sun := DirectionalLight3D.new()
@@ -500,7 +515,13 @@ func _build_world() -> void:
 	add_child(player)
 	player.look_at(Vector3(4.0, 0.05, 0.6), Vector3.UP)
 
+	law = Happen.new()
+	law.name = "Law"
+	law.his_ears = _noise
+	add_child(law)
 	_build_people()
+	if level == "story":
+		_seat_everyone()
 
 	sound_sight = SoundSight.new()
 	sound_sight.name = "SoundSight"
@@ -508,8 +529,10 @@ func _build_world() -> void:
 	sound_sight.listener = player.camera
 	sound_sight.listener_body = player
 	sound_sight.house = house
+	law.sound_sight = sound_sight
 
 	_build_audio()
+	sound_sight.add_stench(npc)
 
 
 # --- People -----------------------------------------------------------------
@@ -547,21 +570,31 @@ func _lay_the_table() -> void:
 		house._dinner(Vector3(p[1], 0.783, p[2]))
 		var plates := house.find_children("DinnerPlate*", "StaticBody3D", true, false)
 		plates[-1].name = p[0]
+		# and something to drink, on their left
+		var left := -1.0 if p[2] > -1.4 else 1.0
+		House.Props.mug(house, String(p[0]).replace("Plate", "Mug"), Vector3(p[1] + 0.21 * left, 0.782, p[2] + 0.09 * left), Color(0.8, 0.78, 0.7))
 
 
-## Who he is: a big man gone to seed. The cardigan, the belly, the beard, the leg.
+## Everyone knows their place at the table (alive.gd: what they do there).
+func _seat_everyone() -> void:
+	npc.life.seat(house.find_child("FatherPlate", true, false), house.find_child("FatherMug", true, false))
+	people[1].life.seat(house.find_child("DannyPlate", true, false), house.find_child("DannyMug", true, false))
+	people[2].life.seat(house.find_child("RuthPlate", true, false), house.find_child("RuthMug", true, false))
+
+
+## Who he is: a huge man gone to seed (models/father.body). The belly, the beard, the leg, the smell.
 const FATHER := {"who": "father", "look": "father", "peg_leg": true, "limp": 0.27, "step_interval": 0.74,
-	"height": 1.06, "girth": 1.4, "stoop": 0.34, "foot_sound": "res://audio/step_bad.wav", "foot_db": -1.0, "peg_db": 1.0}
+	"stoop": 0.3, "foot_sound": "step_bad"}
 
 func _build_people() -> void:
 	if level == "story":
 		var f := FATHER.duplicate()
 		f["waypoints"] = []
 		npc = _person("BadPerson", f)
-		_person("Danny", {"who": "friend", "look": "danny", "height": 0.8, "girth": 0.84, "speed": 1.2, "step_interval": 0.4,
-			"foot_sound": "res://audio/step_friend.wav", "foot_db": -7.0, "step_color": Color(0.55, 1.0, 0.55), "waypoints": []})
-		_person("Ruth", {"who": "sister", "look": "ruth", "height": 0.93, "girth": 0.9, "speed": 1.15, "step_interval": 0.5,
-			"foot_db": -11.0, "step_color": Color(0.6, 0.78, 1.0), "waypoints": []})
+		_person("Danny", {"who": "friend", "look": "danny", "speed": 1.2, "step_interval": 0.4,
+			"foot_sound": "step_wet", "step_color": Color(0.55, 1.0, 0.55), "waypoints": []})
+		_person("Ruth", {"who": "sister", "look": "ruth", "speed": 1.15, "step_interval": 0.5,
+			"step_color": Color(0.6, 0.78, 1.0), "waypoints": []})
 		return
 	if _solo():
 		var solo := FATHER.duplicate()
@@ -572,18 +605,17 @@ func _build_people() -> void:
 	walker["waypoints"] = [Vector3(12.6, 0, -1.2), Vector3(10.8, 0, -0.1), Vector3(7.0, 0, 0.1),
 		Vector3(4.6, 0, 0.0), Vector3(2.8, 0, 0.8), Vector3(0.6, 0, 0.3)]
 	npc = _person("BadPerson", walker)
-	# A stranger upstairs: heavier, slower, ordinary shoes. White steps.
-	_person("Stranger", {
-		"who": "stranger", "girth": 1.3, "height": 0.97, "speed": 0.85, "step_interval": 0.68,
-		"foot_db": -2.0, "pause_at_ends": 5.0,
+	# Ruth upstairs: slow, soft steps. (Test runs only: everyone at once.)
+	_person("Ruth", {
+		"who": "sister", "look": "ruth", "speed": 0.85, "step_interval": 0.68,
+		"foot_db": 8.0, "pause_at_ends": 5.0, "step_color": Color(0.6, 0.78, 1.0),
 		"waypoints": [Vector3(5.0, House.FLOOR2, 0.05), Vector3(9.0, House.FLOOR2, -0.05),
 			Vector3(14.6, House.FLOOR2, 0.0), Vector3(16.6, House.FLOOR2, 0.2)]})
-	# The friend: slim, tall, quick, squeaky sneakers. Light green steps. Comes down the
-	# stairs, through the back hall and kitchen to the living room, and back up.
-	_person("Friend", {
-		"who": "friend", "girth": 0.92, "height": 1.03, "speed": 1.35, "step_interval": 0.45,
-		"foot_sound": "res://audio/step_friend.wav", "foot_db": -7.0,
-		"step_color": Color(0.55, 1.0, 0.55), "pause_at_ends": 3.0,
+	# Danny: thin and quick. Light green steps. Comes down the stairs, through the back hall
+	# and kitchen to the living room, and back up.
+	_person("Danny", {
+		"who": "friend", "look": "danny", "speed": 1.35, "step_interval": 0.45,
+		"foot_sound": "step_wet", "step_color": Color(0.55, 1.0, 0.55), "pause_at_ends": 3.0,
 		"waypoints": [Vector3(16.7, House.FLOOR2, 0.3), Vector3(16.7, House.FLOOR2, 0.75),
 			Vector3(16.7, 0.0, 4.4), Vector3(16.3, 0.0, 4.75), Vector3(14.6, 0.0, 3.8),
 			Vector3(12.0, 0.0, 3.8), Vector3(10.8, 0.0, 3.3), Vector3(10.8, 0.0, 2.2),
@@ -601,16 +633,20 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 	p.add_to_group("people") # the scanner freezes them at the click and outlines them
 	add_child(p)
 	people.append(p)
+	var life := Alive.new()
+	life.p = p
+	life.law = law
+	add_child(life)
+	p.life = life
 	return p
 
 
 ## Your own footstep: heard, and seen as a faint ripple at your feet (running: louder, wider).
 func _on_own_step(pos: Vector3, running: bool) -> void:
-	own_step.volume_db = -9.0 if running else -19.0
-	own_step.pitch_scale = randf_range(0.95, 1.1) * (1.0 if running else 1.12)
-	own_step.play()
+	law.happen("step_own", pos, {"db": 10.0 if running else 0.0, "noise": 9.0 if running else 2.5})
 	live.add_ripple(pos, false, Color.WHITE, 1.0 if running else 0.75)
-	_noise(pos, 9.0 if running else 2.5)
+	if running and randf() < 0.25:
+		law.happen("creak", pos, {"db": -4.0})
 	scanner.add_touch(pos, 0.75 if running else 0.6, 1.3) # you feel the floor where you step
 
 
@@ -619,10 +655,7 @@ func _on_bump(pos: Vector3, into: Node) -> void:
 	scanner.add_touch(pos, 0.85, 1.8)
 	if into and into.is_in_group("interactive"):
 		live.touch(into, 1.0)
-	own_step.volume_db = -15.0
-	own_step.pitch_scale = 0.75
-	own_step.play()
-	_noise(pos, 3.0)
+	law.happen("bump", pos, {"parts": [into] if into and into.is_in_group("interactive") else [], "noise": 3.0})
 
 
 ## The reaching hand: within arm's reach of a wall or furniture (where you face), your hand
@@ -654,21 +687,26 @@ func _update_reach(delta: float) -> void:
 ## A footstep: heard (quieter and duller from a sealed room), felt as a floor ripple, and
 ## the leg that made it shows for a moment as a blurry shape in the person's colour.
 func _on_step(pos: Vector3, right: bool, who: Npc) -> void:
-	var sp := who.step_player(right)
-	var base: float = sp.get_meta("base_db")
-	var occ := sound_sight.step_occlusion(pos)
-	sp.volume_db = base + linear_to_db(maxf(occ, 0.001))
-	# open air: clear. Through the floor: dull, but a knock still carries. Through a wall: muffled.
-	sp.attenuation_filter_cutoff_hz = 20500.0 if occ >= 0.99 else (1800.0 if occ > 0.15 else 600.0)
-	var loud := sound_sight.loudness_at(base, sp.unit_size, pos) * occ
+	var peg := right and who.peg_leg
 	var tint := who.step_tint(right)
-	sound_sight.flash(who.step_parts(right), SoundSight.visibility(loud), tint)
-	live.add_ripple(pos, right and who.peg_leg, tint, maxf(occ, 0.3))
-	sound_sight.pulse(pos, SoundSight.visibility(loud) * 0.7, 1.3, 0.45) # it lights the floor round it
+	var seen := law.happen(who.peg_sound if peg else who.foot_sound, pos + Vector3(0, 0.03, 0), {"floor": true, "tint": tint,
+		"ring": "hard" if peg else "soft", "db": (who.peg_db if peg else who.foot_db) + linear_to_db(who.step_scale)})
+	who.figure.flash_leg(right, seen, tint)
+	var occ := sound_sight.step_occlusion(pos)
 	if who == npc:
+		if randf() < 0.14: # a board that has had enough of him
+			law.happen("creak", pos, {"floor": true, "db": -1.0})
 		# his weight comes through the floor: the dots jump with each of his steps, more the closer he is
 		var near := clampf(1.0 - pos.distance_to(player.global_position) / 8.0, 0.0, 1.0)
 		_shock = maxf(_shock, near * maxf(occ, 0.35) * (1.0 if right else 0.75))
+
+
+## Two people fight on the floor: a fist or a heel hits it.
+func _on_struck(pos: Vector3, fist: bool, who: Npc) -> void:
+	law.happen("slam" if fist else "bump", pos + Vector3(0, 0.03, 0), {"floor": true, "tint": who.step_color,
+		"ring": "hard" if fist else "soft", "db": -7.0 if fist else 3.0})
+	if fist:
+		_shock = maxf(_shock, 0.8 * clampf(1.0 - pos.distance_to(player.global_position) / 7.0, 0.0, 1.0))
 
 
 # --- Sound ----------------------------------------------------------------
@@ -676,18 +714,12 @@ func _on_step(pos: Vector3, right: bool, who: Npc) -> void:
 # by closed doors let almost nothing through (sound_sight.gd handles that every frame).
 
 var click_player: AudioStreamPlayer
-var own_step: AudioStreamPlayer
 var _shock := 0.0               # the jolt of the bad person's last step (0..1), dies away quickly
 var _touch := 0.0               # how firmly the reaching hand is on a surface (0..1)
 var _touch_pos := Vector3.ZERO
 var tv_player: AudioStreamPlayer3D
-var door_players: Array[AudioStreamPlayer3D] = []
 
 func _build_audio() -> void:
-	# your own footsteps: heard in your head (not placed in the room), soft when you walk
-	own_step = AudioStreamPlayer.new()
-	own_step.stream = load("res://audio/step_foot.wav")
-	add_child(own_step)
 	player.stepped.connect(_on_own_step)
 	player.bumped.connect(_on_bump)
 
@@ -698,21 +730,14 @@ func _build_audio() -> void:
 
 	# Each source has its own loudness (dB) and carry (unit size). The TV is by far the
 	# loudest thing in the house, the washer next, the clock barely a whisper.
-	tv_player = _ambient("res://audio/tv_ad.wav", House.TV_POS, -2.0, 3.5, false)
-	tv_player.finished.connect(func(): get_tree().create_timer(randf_range(2.5, 6.0)).timeout.connect(_tv_replay))
+	tv_player = _ambient("res://audio/tv_ad.wav", House.TV_POS, -2.0 if level != "story" else -13.0, 3.5, false)
+	tv_player.finished.connect(func(): get_tree().create_timer(randf_range(2.5, 6.0), false).timeout.connect(_tv_replay))
 	var fridge := _ambient("res://audio/fridge_loop.wav", House.FRIDGE_POS, -16.0, 1.2, true)
 	var clock := _ambient("res://audio/clock_loop.wav", House.CLOCK_POS, -20.0, 1.0, true)
 	var fan := _ambient("res://audio/fan_loop.wav", House.FAN_POS, -14.0, 1.5, true)
 	var drip := _ambient("res://audio/drip_loop.wav", House.DRIP_POS, -11.0, 1.0, true)
 	var washer := _ambient("res://audio/washer_loop.wav", House.WASHER_POS, -7.0, 2.5, true)
-	for i in 3:
-		var dp := AudioStreamPlayer3D.new()
-		dp.volume_db = -4.0
-		dp.unit_size = 2.0
-		dp.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
-		dp.max_distance = 14.0
-		add_child(dp)
-		door_players.append(dp)
+	_electric = [fridge, fan, washer]
 	house.door_toggled.connect(_on_door)
 
 	# Everything you hear, you also see (faintly): the parts that make each sound.
@@ -726,10 +751,12 @@ func _build_audio() -> void:
 	weather.house = house
 	weather.sound_sight = sound_sight
 	weather.player = player
+	weather.law = law
 	add_child(weather)
 	weather.setup()
 	for p in people:
 		p.stepped.connect(_on_step.bind(p))
+		p.struck.connect(_on_struck.bind(p))
 
 	# The alarm clock: E winds it, it ticks for a few seconds, then rings very loudly.
 	alarm_body = house.find_child("AlarmClock", true, false)
@@ -753,13 +780,28 @@ var tv_on := true
 ## E on the TV (or its stand): turn it off, or on again. Off, it makes no sound, so it
 ## also stops being seen as a sound.
 func _toggle_tv() -> void:
-	tv_on = not tv_on
+	set_tv(not tv_on)
+
+
+func set_tv(on: bool) -> void:
+	tv_on = on
 	if tv_on:
 		tv_player.play()
 	else:
 		tv_player.stop()
 	house.tv_screen_mat.emission_enabled = tv_on
 	house.tv_screen_mat.albedo_color = Color(0.05, 0.08, 0.12) if tv_on else Color(0.02, 0.02, 0.025)
+
+
+## The electricity. Off, everything that ran on it stops, and so does everything it let you see.
+var _electric: Array[AudioStreamPlayer3D] = []
+
+func power(on: bool) -> void:
+	for p in _electric:
+		if on != p.playing:
+			p.playing = on
+	if not on and tv_on:
+		set_tv(false)
 
 
 func _tv_replay() -> void:
@@ -791,22 +833,14 @@ func _update_alarm(delta: float) -> void:
 		_noise(alarm_body.global_position, 16.0) # a lure: he comes to see what is ringing
 
 
-## Doors thump (one sound for opening and closing), and the door shows for a moment as you hear it.
-func _on_door(panel: StaticBody3D, _open: bool) -> void:
-	var dp := door_players[0]
-	for d in door_players:
-		if not d.playing:
-			dp = d
-			break
-	dp.stream = load("res://audio/door_close.wav")
-	dp.global_position = panel.global_position
-	dp.pitch_scale = randf_range(0.92, 1.06)
-	dp.play()
-	var loud := sound_sight.loudness_at(dp.volume_db, dp.unit_size, panel.global_position)
-	# the thump comes 0.3 s into the sound
-	get_tree().create_timer(0.3).timeout.connect(func():
-		sound_sight.flash([panel], SoundSight.visibility(loud))
-		sound_sight.pulse(panel.global_position, SoundSight.visibility(loud) * sound_sight.occlusion(panel.global_position), 2.6, 0.7))
+## A door: the latch and the hinges when it opens, the thud when it is shut.
+func _on_door(panel: StaticBody3D, open: bool) -> void:
+	scanner.forget(panel) # it is not where the echo found it any more
+	if open:
+		law.happen("door_open", panel.global_position, {"parts": [panel]})
+	else:
+		get_tree().create_timer(House.DOOR_TIME * 0.86, false).timeout.connect(func():
+			law.happen("door_close", panel.global_position, {"parts": [panel]}))
 
 
 func _parts(names: Array) -> Array:
@@ -838,14 +872,26 @@ func _ambient(path: String, pos: Vector3, vol_db: float, unit: float, loop: bool
 	return p
 
 
+## Your click is yours, at every moment: while they talk, while you are led by the hand, on the
+## floor of that room, and with him right beside you. What it brings about is another matter.
 func _do_scan() -> void:
-	if _ending != "" or (story and not story.may_click):
+	if _catch:
+		_play_click()
+		_catch.click()
+		return
+	if _ending != "":
 		return
 	if scanner.scan():
 		_tell("scan")
 		_noise(player.global_position, 5.0 if _hide else 8.0) # muffled from inside a hiding place
-		click_player.pitch_scale = randf_range(0.92, 1.08)
-		click_player.play()
+		_play_click()
+
+
+var _catch: Node = null          # he has you (caught.gd)
+
+func _play_click() -> void:
+	click_player.pitch_scale = randf_range(0.92, 1.08)
+	click_player.play()
 
 
 # --- UI -------------------------------------------------------------------
@@ -855,6 +901,7 @@ func _build_ui() -> void:
 	add_child(layer)
 
 	live = LiveLayer.new()
+	law.live = live
 	weather.live = live
 	live.set_anchors_preset(Control.PRESET_FULL_RECT)
 	live.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -863,7 +910,7 @@ func _build_ui() -> void:
 
 	# Controls: on screen only in the free hunt (the story says what you need when you need it)
 	hint = Label.new()
-	hint.text = "SPACE / CLICK  echo     WASD  walk     SHIFT  run     MOUSE  look around     E  door / grab / use     TAB  blind / sighted     ESC  mouse (twice: menu)"
+	hint.text = "SPACE / CLICK  echo     WASD  walk     SHIFT  run     MOUSE  look around     E  door / grab / use     TAB  blind / sighted     ESC  pause"
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.42))
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -874,8 +921,6 @@ func _build_ui() -> void:
 	layer.add_child(hint)
 	cinema = Cinema.new()
 	add_child(cinema)
-	face = ScareFace.new()
-	player.camera.add_child(face)
 
 	var hm := ColorRect.new()
 	hm.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -914,29 +959,7 @@ func _build_ui() -> void:
 	var excl: Array[RID] = [player.get_rid()]
 	scanner.setup(player.camera, excl, house)
 	sound_sight.scanner = scanner
-	_build_occluders()
-
-
-## The blind view draws the house in plain black (depth only, in effect), so echo dots
-## behind a wall from where you are now are hidden: once you walk into another room you no
-## longer see the room you scanned through the wall. Not for things you can pick up (you
-## carry them) or people (an invisible person must not blot out the dots behind them).
-const OCCLUDER_LAYER := 13
-
-func _build_occluders() -> void:
-	var black := ShaderMaterial.new()
-	black.shader = preload("res://shaders/occluder.gdshader")
-	for c in house.find_children("*", "MeshInstance3D", true, false):
-		var mi := c as MeshInstance3D
-		var body := mi.get_parent()
-		if body.is_in_group("grabbable") or body.get_parent().is_in_group("grabbable"):
-			continue
-		var occ := MeshInstance3D.new()
-		occ.mesh = mi.mesh
-		occ.material_override = black
-		occ.layers = 1 << (OCCLUDER_LAYER - 1)
-		occ.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.add_child(occ)
+	Scanner.build_occluders(house)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -952,15 +975,64 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_TAB, KEY_F1:
 				_set_sighted(not sighted)
 			KEY_ESCAPE:
-				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				else:
-					get_tree().change_scene_to_file("res://scenes/menu.tscn") # Esc twice: the menu
+				_pause()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_throw()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
 			_do_scan()
+
+
+## Esc, or you left the window: everything stops (pause.gd).
+func _pause() -> void:
+	if get_tree().paused:
+		return
+	get_viewport().set_input_as_handled()
+	var p := Pause.new()
+	p.main = self
+	add_child(p)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not testing and fear and is_inside_tree():
+		_pause()
+
+
+## Test (--pause): Esc, the settings, some changes with the keys, and back. Nothing may have moved.
+func _test_pause() -> void:
+	var wait := func(s: float): await get_tree().create_timer(s, true, false, true).timeout
+	var press := func(k: Key):
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = k
+			e.physical_keycode = k
+			e.pressed = down
+			Input.parse_input_event(e)
+		await wait.call(0.15)
+	await get_tree().create_timer(9.0, false).timeout
+	await press.call(KEY_ESCAPE)
+	var t := _t
+	await wait.call(0.6)
+	_pause_shot("p01_pause")
+	await press.call(KEY_DOWN)
+	await press.call(KEY_ENTER)
+	await wait.call(0.3)
+	for k in [KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_DOWN, KEY_LEFT, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_RIGHT, KEY_DOWN, KEY_ENTER, KEY_DOWN, KEY_RIGHT]:
+		await press.call(k)
+	_pause_shot("p02_settings")
+	print("pause: settings now ", Settings.now)
+	print("pause: world bus %.1f dB, exposure %.2f, held still: %s" % [AudioServer.get_bus_volume_db(AudioServer.get_bus_index("World")), env_blind.tonemap_exposure, _t == t])
+	await press.call(KEY_ESCAPE)
+	await press.call(KEY_ESCAPE)
+	await wait.call(0.5)
+	print("pause: going on: ", not get_tree().paused and _t > t)
+
+
+func _pause_shot(name: String) -> void:
+	if DisplayServer.get_name() != "headless" and shot_folder() != "":
+		get_viewport().get_texture().get_image().save_png(shot_folder().path_join(name + ".png"))
 
 
 ## Tells the story what you just did.
@@ -978,7 +1050,7 @@ func _moving_key_held() -> bool:
 
 ## Blind: black screen, echo dots, faint sound shapes, felt vibrations.
 ## Sighted: the house as a seeing person sees it.
-const BLIND_LAYERS := (1 << (Scanner.DOT_LAYER - 1)) | (1 << (SoundSight.LAYER - 1)) | (1 << (OCCLUDER_LAYER - 1))
+const BLIND_LAYERS := (1 << (Scanner.DOT_LAYER - 1)) | (1 << (SoundSight.LAYER - 1)) | (1 << (Scanner.OCCLUDER_LAYER - 1))
 
 func _set_sighted(on: bool) -> void:
 	sighted = on
@@ -999,7 +1071,7 @@ func _toggle_grab() -> void:
 		if not story.may_use:
 			return
 		_tell("use")
-		if held and held.name == "Knife" and npc.act == "fight" and player.global_position.distance_to(npc.global_position) < 2.0:
+		if held and held.name == "Knife" and npc.act in ["fight", "pin"] and player.global_position.distance_to(npc.global_position) < 2.0:
 			_tell("stab")
 			return
 		if player.seated:
@@ -1042,9 +1114,14 @@ func _toggle_grab() -> void:
 	if body == null or not (body is Node and body.is_in_group("grabbable")):
 		# Nothing in front: feel around a bit (closest grabbable within reach of the view ray)
 		body = _nearest_grabbable_along(from, -cam.global_transform.basis.z)
-	if body == null:
-		return
+	if body:
+		take(body)
+
+
+## It is in your hand now.
+func take(body: Node3D) -> void:
 	held = body
+	scanner.forget(held) # it is in your hand now, not where the echo found it
 	held.collision_layer = 0
 	held.reparent(player.hold_point, false)
 	held.position = Vector3.ZERO
@@ -1076,24 +1153,40 @@ func _nearest_grabbable_along(from: Vector3, dir: Vector3) -> StaticBody3D:
 	return best
 
 
+## E with something in your hand: you let go of it, and it falls. (Over a table it lands on the table.)
 func _drop() -> void:
-	var cam := player.camera
-	var fwd := -cam.global_transform.basis.z
-	fwd.y = 0
-	fwd = fwd.normalized()
-	var spot := player.global_position + fwd * 0.6 + Vector3.UP * 1.5
-	var q := PhysicsRayQueryParameters3D.create(spot, spot + Vector3.DOWN * 3.0, 1)
-	q.exclude = [player.get_rid()]
+	_let_go(-player.camera.global_basis.z * 0.7)
+
+
+## Right click: you throw it. Wherever it lands, that is where he goes to look.
+func _throw() -> void:
+	if held == null or (story and not story.may_use):
+		return
+	if held.name == "Knife" or held.has_meta("key"):
+		_say("Not this.", 1.5)
+		return
+	law.happen("cloth", player.camera.global_position, {"db": -4.0})
+	_let_go(-player.camera.global_basis.z * 6.5 + Vector3(0, 1.6, 0))
+	_tell("throw")
+
+
+func _let_go(v: Vector3) -> void:
+	var o := held
+	var from := player.camera.global_position
+	var to := from - player.camera.global_basis.z * 0.45 # (never through a wall)
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var ground := 0.0
-	if not hit.is_empty():
-		ground = hit.position.y
-	held.reparent(house, false)
-	held.global_position = Vector3(spot.x, ground + float(held.get_meta("half_height", 0.05)), spot.z)
-	held.rotation = Vector3.ZERO
-	held.collision_layer = 1
 	held = null
 	live.set_held(null)
+	o.reparent(house, true)
+	o.global_position = to if hit.is_empty() else from.lerp(hit.position, 0.6)
+	law.let_go(o, v, STUFF_OF.get(String(o.name), "plastic"))
+
+
+## What the things you can pick up are made of (happen.gd: how they land).
+const STUFF_OF := {"Mug": "mug", "StudyMug": "mug", "FatherMug": "mug", "DannyMug": "mug", "RuthMug": "mug", "YourMug": "mug",
+	"Bottle": "glass", "WaterGlass": "glass", "JuiceGlass": "glass", "Hammer": "metal", "Iron": "metal", "Knife": "metal",
+	"Keys": "keys", "Soap": "soft", "Ball": "ball"}
 
 
 func _process(delta: float) -> void:
@@ -1106,7 +1199,7 @@ func _process(delta: float) -> void:
 	# fear shows: the dots shake and the edges of the view close in, pulsing with your heart
 	_shock = maxf(0.0, _shock - delta * 3.5)
 	scanner.set_tremble(maxf(smoothstep(0.35, 1.0, fear.level), _shock * 0.9))
-	player.camera.v_offset = -_shock * 0.012 if _ending == "" else player.camera.v_offset
+	player.camera.v_offset = -_shock * 0.012 * float(Settings.now.shake) if _ending == "" else player.camera.v_offset
 	_vignette.set_shader_parameter("fear", smoothstep(0.3, 1.0, fear.level))
 	_vignette.set_shader_parameter("beat", fear.beat)
 	if _ending != "":
@@ -1235,6 +1328,21 @@ func _model_steps() -> Array:
 		steps.append([t + 0.5, "scan"])
 		steps.append([t + 1.6, "shot", "npc_%s_scan" % v[0]])
 		t += 1.7
+	for k in 3: # and each face up close: sighted, echo, touch, and only by their own voice
+		steps.append([t, "portrait", k])
+		steps.append([t + 0.05, "sighted", true])
+		steps.append([t + 0.3, "shot", "face_%d_sighted" % k])
+		steps.append([t + 0.35, "sighted", false])
+		steps.append([t + 0.4, "scan"])
+		steps.append([t + 1.2, "shot", "face_%d_scan" % k])
+		steps.append([t + 1.25, "clear_scan"])
+		steps.append([t + 1.4, "shot", "face_%d_heard" % k])
+		steps.append([t + 1.45, "feel", k])
+		steps.append([t + 1.95, "shot", "face_%d_touch" % k])
+		steps.append([t + 3.2, "speak", k])
+		steps.append([t + 4.0, "mouth", k, 0.55, "face_%d_speaks_open" % k])
+		steps.append([t + 5.0, "mouth", k, -0.12, "face_%d_speaks_shut" % k])
+		t += 7.0
 	steps.append([t, "quit"])
 	return steps
 
@@ -1370,6 +1478,33 @@ func _autotest_action(s: Array) -> void:
 				people[k].position = s[2] + Vector3((k - 1) * 0.9, 0, 0)
 				people[k]._pause = 1.0e6
 				people[k].rotation.y = 0.0
+		"portrait": # an arm's length from someone's face
+			var who: Npc = people[s[2]]
+			player.global_position = who.global_position + who.global_transform.basis * Vector3(0.12, 0.05, -0.95)
+			player.look_at(Vector3(who.global_position.x, player.global_position.y, who.global_position.z), Vector3.UP)
+			var to3: Vector3 = who.head.global_position + Vector3(0, 0.02, 0) - player.camera.global_position
+			player.camera.rotation.x = atan2(to3.y, Vector2(to3.x, to3.z).length())
+			scanner.clear()
+		"speak":
+			var line: String = {"father": "f_leg", "ruth": "r_wake", "danny": "d_came"}[people[s[2]].look]
+			var v := Voice.new()
+			v.cinema = cinema
+			add_child(v)
+			var m := _speaker(5.0, 3.0)
+			v.add_mouth(Voice.LINES[line][0], m)
+			sound_sight.add_voice(people[s[2]], m)
+			people[s[2]].watch = player.camera
+			v.say(line)
+		"mouth": # a picture when the mouth is at least this open (negative: at most)
+			var o: float = s[3]
+			var until := _t + 0.9
+			while _t < until and ((people[s[2]].talking < o) if o > 0.0 else (people[s[2]].talking > -o)):
+				await get_tree().process_frame
+			print("%s: mouth %.2f open" % [people[s[2]].look, people[s[2]].talking])
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(_autotest.path_join(s[4] + ".png"))
+		"feel":
+			scanner.feel(people[s[2]], people[s[2]].hand_l.global_position, 1.6)
 		"pitch":
 			player.camera.rotation_degrees.x = s[2]
 		"open_doors":

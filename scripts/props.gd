@@ -56,6 +56,21 @@ static func add(b: StaticBody3D, h: Node3D, mesh: Mesh, color: Color, pos := Vec
 	b.add_child(cs)
 
 
+## A chair that can be moved (the ones that stay where they are: house.gd). Its back is at +z.
+static func chair(h: Node3D, name: String, pos: Vector3, color: Color) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable") # too big for one hand
+	b.add_to_group("interactive")
+	add(b, h, box(Vector3(0.45, 0.05, 0.45)), color, Vector3(0, 0.45, 0))
+	add(b, h, box(Vector3(0.45, 0.14, 0.04)), color, Vector3(0, 0.94, 0.21))
+	add(b, h, box(Vector3(0.45, 0.1, 0.04)), color, Vector3(0, 0.72, 0.21))
+	for sx in [-1, 1]:
+		add(b, h, box(Vector3(0.04, 0.55, 0.04)), color, Vector3(sx * 0.205, 0.74, 0.21))
+		for sz in [-1, 1]:
+			add(b, h, box(Vector3(0.04, 0.45, 0.04)), color, Vector3(sx * 0.2, 0.225, sz * 0.2))
+	return b
+
+
 static func box(size: Vector3) -> BoxMesh:
 	var m := BoxMesh.new()
 	m.size = size

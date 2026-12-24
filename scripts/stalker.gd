@@ -93,24 +93,26 @@ func _ready() -> void:
 
 ## A sound was made at `pos` that carries `radius` metres in open air. Does he hear it?
 func hear(pos: Vector3, radius: float) -> bool:
-	if not enabled:
+	if not enabled or not can_hear(pos, radius):
 		return false
+	var at: Vector3 = npc.global_position
+	# close by, on his own storey: he hurries
+	var close := at.distance_to(pos) < HUNT_DIST and absf(at.y - pos.y) < 1.5
+	npc.pace = PACE_HUNT if close else maxf(npc.pace, PACE_INVESTIGATE)
+	if _go_to(pos):
+		state = INVESTIGATE
+	heard.emit()
+	return true
+
+
+func can_hear(pos: Vector3, radius: float) -> bool:
 	var at: Vector3 = npc.global_position
 	var a: String = house.room_at(pos + Vector3(0, 0.3, 0))
 	var b: String = house.room_at(at + Vector3(0, 0.3, 0))
 	var through := 1.0
 	if a != "" and b != "" and a != b:
 		through = house.transmission(a, b)
-	var d := at.distance_to(pos)
-	if d > radius * sqrt(clampf(through, 0.0, 1.0)):
-		return false
-	# close by, on his own storey: he hurries
-	var close := d < HUNT_DIST and absf(at.y - pos.y) < 1.5
-	npc.pace = PACE_HUNT if close else maxf(npc.pace, PACE_INVESTIGATE)
-	if _go_to(pos):
-		state = INVESTIGATE
-	heard.emit()
-	return true
+	return at.distance_to(pos) <= radius * sqrt(clampf(through, 0.0, 1.0))
 
 
 ## Start (or start again) walking this round, from place `first`, after `wait` seconds.
@@ -126,9 +128,16 @@ func start_round(round: Array, wait: float, first := 0) -> void:
 
 
 func _go_to(pos: Vector3) -> bool:
-	var path := NavigationServer3D.map_get_path(_map, npc.global_position, pos, true)
+	var path := way(npc.global_position, pos)
 	if path.size() < 2:
 		return false
+	npc.follow(path)
+	return true
+
+
+## The way he walks from here to there, on the floor.
+func way(from: Vector3, pos: Vector3) -> PackedVector3Array:
+	var path := NavigationServer3D.map_get_path(_map, from, pos, true)
 	# the mesh floats a little above the floor: put every point on the ground
 	var space := house.get_world_3d().direct_space_state
 	for i in path.size():
@@ -136,8 +145,7 @@ func _go_to(pos: Vector3) -> bool:
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			path[i] = hit.position
-	npc.follow(path)
-	return true
+	return path
 
 
 func _on_arrived() -> void:
@@ -202,21 +210,24 @@ func _through(door: Vector3) -> bool:
 
 
 func _try_catch() -> void:
+	if at_you():
+		_catch()
+
+
+## Is he so near that he has you?
+func at_you() -> bool:
 	var a: Vector3 = npc.global_position
 	var b: Vector3 = player.global_position
 	var flat := Vector2(a.x - b.x, a.z - b.z).length()
 	if player_hidden:
 		# only if he heard you in there: then he goes to it and pulls you out
-		if knows_hide and absf(a.y - b.y) < 1.0 and flat < HIDE_CATCH_DIST:
-			_catch()
-		return
+		return knows_hide and absf(a.y - b.y) < 1.0 and flat < HIDE_CATCH_DIST
 	if absf(a.y - b.y) > 1.0 or flat > CATCH_DIST:
-		return
+		return false
 	var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, 1.2, 0), b + Vector3(0, 1.2, 0), 1)
 	q.exclude = [player.get_rid()]
 	var hit := house.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or house.is_door(hit.collider):
-		_catch()
+	return hit.is_empty() or house.is_door(hit.collider)
 
 
 func _catch() -> void:

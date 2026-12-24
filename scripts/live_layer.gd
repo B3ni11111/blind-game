@@ -21,6 +21,7 @@ var held_edges: Array = [] # each: [a, b, n1, n2 or null] in the object's own sp
 var _touched: Array = []   # each: {obj, edges, until}
 
 var _drops: Array = []     # falling water: {from, to, time, t}
+var _chips: Array = []     # splinters of something that broke: {pos, v, floor, t, seed}
 var _ripples: Array = [] # each: {pos, t, seed, peg, tint, strength}
 var _time := 0.0
 
@@ -36,6 +37,14 @@ func add_ripple(world_pos: Vector3, peg := false, tint := Color.WHITE, strength 
 ## way down, then a small crown and one thin ring where it meets the floor.
 func add_drop(from: Vector3, to: Vector3, time: float) -> void:
 	_drops.append({"from": from, "to": to, "time": time, "t": -0.35})
+
+
+## Something breaks at `at`: splinters fly, skip along the floor and lie there for a moment.
+func add_chips(at: Vector3, n: Vector3, count: int) -> void:
+	for i in count:
+		var a := randf() * TAU
+		var v := (Vector3(cos(a), 0, sin(a)) * randf_range(0.4, 2.6) + n * randf_range(0.6, 2.8))
+		_chips.append({"pos": at + n * 0.03, "v": v, "floor": at.y, "t": randf_range(-0.2, 0.3), "seed": randf()})
 
 
 func set_held(obj: Node3D) -> void:
@@ -66,6 +75,14 @@ func _process(delta: float) -> void:
 	for d in _drops:
 		d.t += delta
 	_drops = _drops.filter(func(d): return d.t < d.time + 0.55)
+	for c in _chips:
+		c.t += delta
+		c.v.y -= 9.8 * delta
+		c.pos += c.v * delta
+		if c.pos.y < c.floor + 0.006 and c.v.y < 0.0:
+			c.pos.y = c.floor + 0.006
+			c.v = Vector3(c.v.x * 0.45, -c.v.y * 0.3 if c.v.y < -0.6 else 0.0, c.v.z * 0.45)
+	_chips = _chips.filter(func(c): return c.t < 1.9)
 	_touched = _touched.filter(func(t): return t.until > _time and is_instance_valid(t.obj))
 	queue_redraw()
 
@@ -75,6 +92,13 @@ func _draw() -> void:
 		return
 	_draw_ripples()
 	_draw_drops()
+	for c in _chips: # each a small sharp sliver, turning as it flies
+		var px := clampf(4.0 / maxf(camera.global_position.distance_to(c.pos), 0.6), 1.0, 5.0)
+		var a: float = c.seed * TAU + (c.t * 14.0 if absf(c.v.y) > 0.01 else 0.0)
+		if not camera.is_position_behind(c.pos):
+			var s := camera.unproject_position(c.pos)
+			var d: Vector2 = Vector2(cos(a), sin(a)) * px * (0.8 + c.seed)
+			draw_line(s - d, s + d, Color(0.92, 0.95, 1.0, clampf((1.9 - c.t) / 1.2, 0.0, 1.0)), 1.6, true)
 	_draw_held()
 
 
@@ -153,6 +177,7 @@ func _draw_outline(obj: Node3D, edges: Array, alpha: float, tint := Color.WHITE)
 		var n1: Vector3 = e[2]
 		var front1 := (xf.basis * n1).dot(to_cam) > 0.0
 		var show := false
+		var inside := false # a fold inside the shape: fainter than its outline
 		if e[3] == null:
 			show = front1
 		else:
@@ -162,8 +187,9 @@ func _draw_outline(obj: Node3D, edges: Array, alpha: float, tint := Color.WHITE)
 				show = true # silhouette
 			elif front1 and n1.dot(n2) < 0.8:
 				show = true # a sharp edge on the visible side
+				inside = true
 		if show:
-			draw_line(camera.unproject_position(a), camera.unproject_position(b), Color(tint.r, tint.g, tint.b, 0.95 * alpha), 2.0, true)
+			draw_line(camera.unproject_position(a), camera.unproject_position(b), Color(tint.r, tint.g, tint.b, (0.34 if inside else 0.85) * alpha), 1.1, true)
 
 
 func _draw_world_dot(p: Vector3, size: float, alpha: float, tint := Color(0.92, 0.95, 1.0)) -> void:

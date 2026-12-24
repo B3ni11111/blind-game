@@ -5,6 +5,8 @@ extends Control
 const Main := preload("res://scripts/main.gd")
 const Cinema := preload("res://scripts/cinema.gd")
 const Scene := preload("res://scripts/menu_scene.gd")
+const Settings := preload("res://scripts/settings.gd")
+const SettingsScreen := preload("res://scripts/settings_screen.gd")
 const GAME := "res://scenes/main.tscn"
 const TEST_ARGS := ["--autotest=", "--model=", "--features=", "--tour=", "--perf", "--stalker=", "--story="]
 const CHAPTERS := ["Prologue", "One.  Hide and Seek", "Two.  Supper", "Three.  The House at Night", "Four.  The Knife"]
@@ -13,6 +15,8 @@ var _main_box: VBoxContainer
 var _chapter_box: VBoxContainer
 var _black: ColorRect
 var _going := false
+var _settings_button: Button
+var _settings: Control = null
 
 
 func _ready() -> void:
@@ -20,9 +24,18 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		for t in TEST_ARGS:
 			if a.begins_with(t):
+				Main.testing = true
+				Settings.setup(get_tree(), false)
 				Main.level = "story" if t == "--story=" else "level1"
 				get_tree().change_scene_to_file.call_deferred(GAME)
 				return
+	# The window opens without taking the keyboard, so that a test run never does (tools/test.mjs).
+	# This is somebody who came to play: take it.
+	var played := not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--menu-shot="))
+	Settings.setup(get_tree(), played)
+	if played:
+		get_window().unfocusable = false
+		get_window().grab_focus()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var scene := Scene.new()
@@ -30,6 +43,7 @@ func _ready() -> void:
 	var hum := AudioStreamPlayer.new()
 	hum.stream = Main.Weather._loop("res://audio/dread_loop.wav")
 	hum.volume_db = -20.0
+	hum.bus = &"Music"
 	add_child(hum)
 	hum.play()
 
@@ -47,18 +61,20 @@ func _ready() -> void:
 	var f := ConfigFile.new()
 	if f.load(Main.SAVE) == OK:
 		saved = clampi(int(f.get_value("story", "chapter", 0)), 0, CHAPTERS.size() - 1)
-	_main_box = _box()
+	_main_box = Cinema.menu_box(self)
 	if saved > 0:
-		_button("Continue", _main_box).pressed.connect(_play.bind("story", saved))
-	_button("Begin", _main_box).pressed.connect(_play.bind("story", 0))
-	_button("Chapters", _main_box).pressed.connect(_show_chapters.bind(true))
-	_button("Quit", _main_box).pressed.connect(get_tree().quit)
-	_chapter_box = _box()
+		Cinema.menu_button("Continue", _main_box).pressed.connect(_play.bind("story", saved))
+	Cinema.menu_button("Begin", _main_box).pressed.connect(_play.bind("story", 0))
+	Cinema.menu_button("Chapters", _main_box).pressed.connect(_show_chapters.bind(true))
+	_settings_button = Cinema.menu_button("Settings", _main_box)
+	_settings_button.pressed.connect(_open_settings)
+	Cinema.menu_button("Quit", _main_box).pressed.connect(get_tree().quit)
+	_chapter_box = Cinema.menu_box(self)
 	_chapter_box.visible = false
 	for i in CHAPTERS.size():
-		_button(CHAPTERS[i], _chapter_box).pressed.connect(_play.bind("story", i))
-	_button("Free hunt", _chapter_box).pressed.connect(_play.bind("level1", 0))
-	_button("Back", _chapter_box).pressed.connect(_show_chapters.bind(false))
+		Cinema.menu_button(CHAPTERS[i], _chapter_box).pressed.connect(_play.bind("story", i))
+	Cinema.menu_button("Free hunt", _chapter_box).pressed.connect(_play.bind("level1", 0))
+	Cinema.menu_button("Back", _chapter_box).pressed.connect(_show_chapters.bind(false))
 	(_main_box.get_child(0) as Button).grab_focus()
 
 	var note := Label.new()
@@ -80,31 +96,29 @@ func _ready() -> void:
 			_shots(a.substr("--menu-shot=".length()), scene)
 
 
-func _box() -> VBoxContainer:
-	var b := VBoxContainer.new()
-	b.add_theme_constant_override("separation", 6)
-	b.position = Vector2(100, 290)
-	add_child(b)
-	return b
+func _open_settings() -> void:
+	_main_box.visible = false
+	if _settings:
+		_settings.open()
+		return
+	_settings = SettingsScreen.new()
+	_settings.closed.connect(_close_settings)
+	add_child(_settings)
+	move_child(_settings, _black.get_index())
 
 
-func _button(text: String, parent: Node) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(420, 46)
-	b.add_theme_font_override("font", Cinema.serif(2))
-	b.add_theme_font_size_override("font_size", 25)
-	for s in ["normal", "pressed", "hover", "focus", "disabled"]:
-		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
-	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.42))
-	for s in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(s, Color(1, 1, 1, 1))
-	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	b.add_theme_constant_override("shadow_outline_size", 12)
-	b.mouse_entered.connect(b.grab_focus)
-	parent.add_child(b)
-	return b
+func _close_settings() -> void:
+	_settings.visible = false
+	_main_box.visible = true
+	_settings_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		if _settings and _settings.visible:
+			_close_settings()
+		elif _chapter_box and _chapter_box.visible:
+			_show_chapters(false)
 
 
 func _show_chapters(on: bool) -> void:
@@ -132,4 +146,8 @@ func _shots(folder: String, scene: Node) -> void:
 	_show_chapters(true)
 	await get_tree().create_timer(0.3).timeout
 	get_viewport().get_texture().get_image().save_png(folder.path_join("menu_levels.png"))
+	_show_chapters(false)
+	_open_settings()
+	await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png(folder.path_join("menu_settings.png"))
 	get_tree().quit()

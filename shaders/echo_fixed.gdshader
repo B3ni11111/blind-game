@@ -44,6 +44,8 @@ varying float v_light;
 varying vec3 v_tint;
 varying float v_edge;
 varying float v_soft;
+varying flat float v_grain;   // right in front of you a dot is a pinch of fine grains
+varying flat float v_seed;
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -150,11 +152,20 @@ void vertex() {
 	size_k *= 1.0 + 0.5 * is_heard;
 	v_light *= (0.78 + 0.22 * sin(TIME * (0.8 + h2) + ph * 3.0)) * (1.0 - big * 0.35);
 	vec2 drift = vec2(sin(TIME * 0.7 + ph), cos(TIME * 0.55 + ph * 1.7)) * (edge ? 0.004 : 0.014);
-	float size = max(edge ? 0.0085 : 0.0095, cam_d * 0.00185) * size_k;
+	float size = max(edge ? 0.0046 : 0.0095, cam_d * 0.00185) * size_k;
 	size = min(size, cam_d * (0.007 + big * 0.005)); // right in front of your face they don't balloon
+	v_grain = edge ? 0.0 : 1.0 - smoothstep(1.1, 2.2, cam_d);
+	v_seed = h;
 	float tk = floor(TIME * 22.0);
 	vec2 shake = (vec2(hash(wpos.xy + tk), hash(wpos.zy - tk)) - 0.5) * tremble * 0.05;
-	vc.xy += drift + shake + VERTEX.xy * size;
+	if (v_grain > 0.01) { // the grains lie on the surface itself, seen at its own slant
+		vec3 tu = normalize(cross(nrm, abs(nrm.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+		vec3 tv = cross(nrm, tu);
+		vc = VIEW_MATRIX * vec4(wpos + (tu * VERTEX.x + tv * VERTEX.y) * mix(size, 0.052, v_grain), 1.0);
+		vc.xy += shake;
+	} else {
+		vc.xy += drift + shake + VERTEX.xy * size;
+	}
 	vc.z += 0.01; // just in front of the surface it is on (the occluders sit behind, main.gd)
 	POSITION = PROJECTION_MATRIX * vc;
 	if (v_light < 0.004) {
@@ -163,7 +174,20 @@ void vertex() {
 }
 
 void fragment() {
+	if (v_grain > 0.01) {
+		vec2 q = (UV - 0.5) * 2.0;
+		float px = max(fwidth(UV.x), fwidth(UV.y)) * 2.0; // one pixel, on the surface
+		float sum = 0.0;
+		for (int i = 0; i < 9; i++) {
+			vec2 at = vec2(hash(vec2(v_seed * 91.7, float(i) * 1.37)), hash(vec2(float(i) * 2.11, v_seed * 53.3))) * 1.7 - 0.85;
+			at += 0.05 * vec2(sin(TIME * 0.7 + float(i) * 2.0), cos(TIME * 0.6 + float(i) * 3.0));
+			float r = max(0.03 + 0.045 * hash(vec2(float(i), v_seed)), px * 0.9);
+			sum += (1.0 - smoothstep(r * 0.4, r, length(q - at))) * (0.35 + 0.65 * hash(vec2(v_seed, float(i) + 0.5))) * min(1.0, 0.055 / r);
+		}
+		ALBEDO = v_tint * v_light * mix(1.0 - smoothstep(0.5, 1.0, length(q)), sum * 1.15, v_grain);
+	} else {
 	float dd = length(UV - 0.5) * 2.0;
 	float dotv = 1.0 - smoothstep(mix(0.55, 0.1, v_soft), 1.0, dd);
 	ALBEDO = v_tint * v_light * dotv;
+	}
 }

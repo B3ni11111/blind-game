@@ -10,8 +10,9 @@ extends Node3D
 
 const RainShader := preload("res://shaders/rain.gdshader")
 const SoundSight := preload("res://scripts/sound_sight.gd")
-const DROPS := 46           # drops on a pane at once
-const TRAIL := 9            # dots in each drop (the drop and its trail)
+const BEADS := 95           # drops that stand on a window of ordinary size
+const RUNS := 9             # heavy ones that slip down it...
+const LEFT := 9             # ...and the small beads each of them leaves behind
 const GRAVITY := 9.8
 
 var house: Node3D
@@ -19,6 +20,7 @@ var sound_sight: SoundSight
 var scanner: Node
 var live: Control
 var player: Node3D
+var law: Node3D             # happen.gd
 var rain := 1.0
 
 var _panes: Array = []      # [ShaderMaterial, sound_sight source, position]
@@ -26,7 +28,6 @@ var _bed: AudioStreamPlayer
 var _thunder: AudioStreamPlayer
 var _drips: Array = []      # {parts, node, offset, every, next, spread, db}
 var _falling: Array = []    # {from, floor, t, time, db}
-var _tick: Array[AudioStreamPlayer3D] = []
 
 
 func setup() -> void:
@@ -36,15 +37,7 @@ func setup() -> void:
 	add_child(_bed)
 	_bed.play()
 	_thunder = AudioStreamPlayer.new()
-	_thunder.stream = load("res://audio/thunder.wav")
 	add_child(_thunder)
-	for i in 5:
-		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 1.0
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
-		p.max_distance = 9.0
-		add_child(p)
-		_tick.append(p)
 	for n in house.find_children("*Window", "StaticBody3D", true, false):
 		_pane(n)
 
@@ -67,14 +60,18 @@ func _pane(glass: StaticBody3D) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = quad
-	var drops := int(DROPS * clampf(w * size.y / 1.3, 0.3, 1.6))
-	mm.instance_count = drops * TRAIL
-	for d in drops:
-		var c := Color(randf(), randf(), randf(), 0)
-		for k in TRAIL:
-			c.a = k
-			mm.set_instance_transform(d * TRAIL + k, Transform3D())
-			mm.set_instance_custom_data(d * TRAIL + k, c)
+	var share := clampf(w * size.y / 1.3, 0.3, 1.6)
+	var dots: Array[Color] = [] # (shaders/rain.gdshader says what each number is)
+	for d in int(BEADS * share):
+		dots.append(Color(randf(), randf(), randf(), -1))
+	for d in int(RUNS * share):
+		var c := Color(randf(), randf(), randf())
+		for k in LEFT + 1:
+			dots.append(Color(c.r, c.g, c.b, k))
+	mm.instance_count = dots.size()
+	for i in dots.size():
+		mm.set_instance_transform(i, Transform3D())
+		mm.set_instance_custom_data(i, dots[i])
 	var mat := ShaderMaterial.new()
 	mat.shader = RainShader
 	mat.set_shader_parameter("pane", Vector2(w, size.y))
@@ -99,18 +96,28 @@ func _pane(glass: StaticBody3D) -> void:
 
 
 ## Water falls from `node` (at `offset`, in its own space) every `every` seconds or so.
-## `parts`: the bit of wet cloth or wood it falls from, which shows for a moment.
-func add_drip(node: Node3D, offset: Vector3, parts: Array, every := 1.4, spread := 0.06, db := -20.0) -> Dictionary:
+## `parts`: the bit of wet cloth or wood it falls from, which shows for a moment. A person in
+## wet clothes drips from their own hem, cuffs, fingers and hair (figure.gd).
+func add_drip(node: Node3D, offset: Vector3, parts: Array, every := 1.4, spread := 0.06, db := 0.0) -> Dictionary:
 	var d := {"node": node, "offset": offset, "parts": parts, "every": every, "next": randf() * every, "spread": spread, "db": db, "on": true}
 	_drips.append(d)
 	return d
 
 
+## Wet cloth is wrung: a handful of drops at once.
+func squeeze(d: Dictionary) -> void:
+	if d.is_empty() or not d.on:
+		return
+	for i in 6:
+		get_tree().create_timer(randf() * 0.35, false).timeout.connect(_let_go.bind(d))
+
+
 func thunder(strength := 1.0) -> void:
+	_thunder.stream = load("res://audio/thunder_%d.wav" % randi_range(1, 4))
 	_thunder.volume_db = lerpf(-20.0, -5.0, strength)
 	_thunder.play()
 	for i in 3: # the windows light the rooms: a flicker, not a flash
-		get_tree().create_timer(i * 0.11).timeout.connect(func():
+		get_tree().create_timer(i * 0.11, false).timeout.connect(func():
 			for p in _panes:
 				sound_sight.pulse(p[2], strength * sound_sight.occlusion(p[2]), 6.5, 0.4 + 0.25 * i))
 
@@ -142,7 +149,9 @@ func _process(delta: float) -> void:
 
 
 func _let_go(d: Dictionary) -> void:
-	var from: Vector3 = d.node.global_transform * d.offset
+	var from: Vector3 = d.node.figure.drip_point(randi()) if "figure" in d.node else d.node.global_transform * d.offset
+	if from.y < -5.0: # (someone who is not here now)
+		return
 	from += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * d.spread
 	var dist := from.distance_to(player.global_position)
 	if dist > 6.0 or sound_sight.occlusion(from) < 0.9 or sound_sight.hush > 0.9:
@@ -156,15 +165,10 @@ func _let_go(d: Dictionary) -> void:
 	live.add_drop(from, hit.position, time)
 	var seen := clampf(1.2 - dist / 5.0, 0.0, 1.0)
 	sound_sight.flash(d.parts, 2.4 * seen, Color(0.7, 0.82, 1.0)) # the small bit it hangs from
+	var toward := (player.global_position + Vector3(0, 1.2, 0) - from).normalized()
+	sound_sight.pulse(from + toward * 0.09, 1.5 * seen, 0.26, 0.9) # and the cloth or wood round it
 
 
 func _land(f: Dictionary) -> void:
-	for p in _tick:
-		if not p.playing:
-			p.stream = load("res://audio/drop_%d.wav" % randi_range(1, 3))
-			p.volume_db = f.db + linear_to_db(maxf(1.0 - sound_sight.hush, 0.001))
-			p.pitch_scale = randf_range(0.85, 1.2)
-			p.global_position = f.floor
-			p.play()
-			break
-	sound_sight.pulse(f.floor + Vector3(0, 0.12, 0), 1.3, 0.6, 0.7) # the patch of floor it meets
+	law.happen("drop", f.floor + Vector3(0, 0.03, 0), {"db": f.db, "behind": true, "pitch": randf_range(0.85, 1.2)})
+	sound_sight.pulse(f.floor + Vector3(0, 0.12, 0), 1.3 * (1.0 - sound_sight.hush), 0.6, 0.7) # the patch of floor it meets

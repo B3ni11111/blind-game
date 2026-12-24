@@ -273,6 +273,7 @@ func _guest_room() -> void:
 	h.lamp_table(Vector3(4.65, F + 0.6, -2.3))
 	h.box(Vector3(8.1, F + 1.0, -2.6), Vector3(0.6, 2.0, 1.1), House.HOLLOW, "GuestWardrobe")
 	h.rug(Vector3(6.4, F, -2.2), 1.6, 1.0, House.C_BEIGE)
+	h.door_chair = Props.chair(h, "GuestChair", Vector3(7.45, F, -1.45), House.C_WOOD)
 
 
 func _upstairs_bath() -> void:

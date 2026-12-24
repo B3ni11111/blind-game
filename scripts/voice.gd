@@ -2,19 +2,20 @@ extends Node
 ## Who says what. A line is spoken by a person in the room (you hear where they are, and see
 ## the sound round their head), or by the narrator (Mara, grown up, looking back).
 ##
-## Recordings: audio/voice/<id>.mp3. A line without one uses audio/voice/temp/<id>.wav (a
-## rough computer voice, to be replaced); without that, the subtitle alone. Drop a recording
-## in with the right name and it is used, nothing else to change.
+## Recordings: audio/voice/<id>.mp3. A line without one is a subtitle alone. Drop a recording
+## in with the right name and it is used; run tools/gen_mouths.mjs once so the mouth follows it.
 
 const LINES := {
 	"n_dark": ["narrator", "They say I was born in the dark. It never felt dark to me."],
 	"n_clicked": ["narrator", "When I was four, I found out that if I clicked my tongue... the world clicked back."],
 	"n_danny": ["narrator", "Danny was the first one who asked me to teach him. So when he invited me to stay the night, I said yes before he finished the question."],
+	"n_rain": ["narrator", "I always loved the rain. In the rain, I don't have to click. It draws everything for me."],
 	"n_table": ["narrator", "I didn't know what was wrong. I only knew that everyone at that table had stopped breathing."],
 	"n_hums": ["narrator", "One shoe. One knock. As long as he hums... he doesn't know."],
 	"n_jingle": ["narrator", "Something was jingling, downstairs. Where the washing machine ran."],
 	"n_stopped": ["narrator", "The humming stopped."],
 	"n_keys": ["narrator", "The keys. Now the front door."],
+	"n_off": ["narrator", "He had turned the house off. So that he could hear me."],
 	"n_saw": ["narrator", "People ask me what I saw that night. I didn't see anything. I heard it. I smelled it. I had it on my hands."],
 	"n_road": ["narrator", "Ruth held my hand the whole way down the road. Neither of us let go until it was light."],
 	"n_listen": ["narrator", "I still click when I walk into a room. And I always listen for what doesn't click back."],
@@ -31,41 +32,49 @@ const LINES := {
 	"f_hear": ["father", "When your eyes go, you learn to listen. I hear everything in this house. Every door. Every step. But you'd know all about that."],
 	"f_come": ["father", "Mara. Come over here a minute."],
 	"f_plate": ["father", "Ruth. Look what you've done."],
-	"f_canhear": ["father", "I can hear you, Mara."],
+	"f_canhear": ["father", "I hear everything in this house."],
+	"f_foundyou": ["father", "Found you."],
+	"f_chair": ["father", "That's my wife's chair you're sitting in. Don't worry. She won't be needing it."],
 	"f_late": ["father", "It's late to be wandering."],
 	"f_there": ["father", "There you are."],
 	"f_pipes": ["father", "Must be the pipes."],
-	"f_room": ["father", "Get back in your room, Ruth!"],
-	"r_wake": ["ruth", "Mara. Wake up. We're leaving, tonight. I'll get Danny. You find his keys and open the front door. If he stops humming... hide. And don't make a sound."],
-	"r_sorry": ["ruth", "Sorry! It slipped. Mara, help me find the broom. Now."],
+	"f_room": ["father", "Ruth."],
+	"r_wake": ["ruth", "Mara. Wake up."],
+	"r_tonight": ["ruth", "We're leaving, tonight. I'll get Danny. You find his keys and open the front door. If he stops humming... hide. And don't make a sound."],
+	"r_slipped": ["ruth", "Sorry! It slipped."],
+	"r_broom": ["ruth", "Mara, help me find the broom. Now."],
 	"r_warn": ["ruth", "Listen to me. Don't ever be alone with him. Do you understand? Tonight, put the chair against your door."],
 	"r_leave": ["ruth", "Leave her alone! You are not doing this to her!"],
 	"r_knife": ["ruth", "Mara! The knife! On the counter!"],
 	"r_over": ["ruth", "It's over. It's over. Give me your hand."],
 }
 
+signal speaking(who: String, id: String, on: bool) # someone starts or stops talking
+
 var cinema: Node
 var over := false        # you were caught: nobody says anything more
 var _narrator: AudioStreamPlayer
 var _mouths := {}        # person -> AudioStreamPlayer3D
+var _shapes := {}        # line -> how open the mouth is over time (audio/voice/mouths.json)
 
 
 func _ready() -> void:
 	_narrator = AudioStreamPlayer.new()
 	_narrator.volume_db = 9.0
+	_narrator.bus = &"Voices"
 	add_child(_narrator)
+	_shapes = JSON.parse_string(FileAccess.get_file_as_string("res://audio/voice/mouths.json"))
 
 
 ## Gives a person a mouth: what they say comes from there and shows there.
 func add_mouth(who: String, player: AudioStreamPlayer3D) -> void:
 	_mouths[who] = player
+	player.bus = &"Voices"
 
 
 static func stream_for(id: String) -> AudioStream:
-	for p in ["res://audio/voice/%s.mp3" % id, "res://audio/voice/temp/%s.wav" % id]:
-		if ResourceLoader.exists(p):
-			return load(p)
-	return null
+	var path := "res://audio/voice/%s.mp3" % id
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 ## Says a line; await it to go on when it is finished. Long lines show a sentence or two at a time.
@@ -80,9 +89,11 @@ func say(id: String) -> void:
 		seconds = stream.get_length()
 		var p = _mouths.get(who, _narrator)
 		p.stream = stream
+		p.set_meta("mouth", _shape(id))
 		p.play()
 	if OS.has_feature("editor") and OS.get_cmdline_user_args().size() > 0:
 		print("[%s] %s" % [who, text])
+	speaking.emit(who, id, true)
 	var parts: Array[String] = [""]
 	for s in text.replace("... ", "...~").replace(". ", ".|").replace("? ", "?|").replace("! ", "!|").replace("...~", "... ").split("|"):
 		if parts[-1] != "" and parts[-1].length() + s.length() > 74:
@@ -92,8 +103,18 @@ func say(id: String) -> void:
 		var t := seconds * s.length() / maxf(text.length(), 1.0)
 		if over:
 			return
-		cinema.subtitle(s, who, t + 0.45)
-		await get_tree().create_timer(t).timeout
+		if stream == null or cinema.Settings.now.subtitles: # (what nobody has recorded yet is always written)
+			cinema.subtitle(s, who, t + 0.45)
+		await get_tree().create_timer(t, false).timeout
+	speaking.emit(who, id, false)
+
+
+## How open the mouth is while a line is said: one value (0..1) per 1/40 s.
+func _shape(id: String) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for c in str(_shapes.get(id, "")).to_ascii_buffer():
+		out.append((c - 48 if c < 58 else c - 87) / 35.0)
+	return out
 
 
 func quiet() -> void:
