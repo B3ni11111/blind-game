@@ -15,6 +15,7 @@ const BEADS := 95           # drops that stand on a window of ordinary size
 const RUNS := 9             # heavy ones that slip down it...
 const LEFT := 9             # ...and the small beads each of them leaves behind
 const GRAVITY := 9.8
+const QUIET := Vector4(-5.2, 6.1, -4.2, 8.2) # by the swing: soft earth, and no sound (nobody says why: story/rain.gd)
 
 var house: Node3D
 var sound_sight: SoundSight
@@ -30,6 +31,7 @@ var _bed_out: AudioStreamPlayer
 var _panes: Array = []      # [ShaderMaterial, sound_sight source, position]
 var _bed: AudioStreamPlayer
 var _thunder: AudioStreamPlayer
+var rolling := 0.0          # how loud the thunder is right now (0..1): under it nobody hears you
 var _drips: Array = []      # {parts, node, offset, every, next, spread, db}
 var _falling: Array = []    # {from, floor, t, time, db}
 
@@ -134,10 +136,11 @@ func squeeze(d: Dictionary) -> void:
 		get_tree().create_timer(randf() * 0.35, false).timeout.connect(_let_go.bind(d))
 
 
-func thunder(strength := 1.0) -> void:
-	_thunder.stream = load("res://audio/thunder_%d.wav" % randi_range(1, 4))
+func thunder(strength := 1.0, which := 0) -> void: # (1 and 3 roll for longest)
+	_thunder.stream = load("res://audio/thunder_%d.wav" % (which if which > 0 else randi_range(1, 4)))
 	_thunder.volume_db = lerpf(-20.0, -5.0, strength)
 	_thunder.play()
+	_thunder.set_meta("strength", strength)
 	for i in 3: # the windows light the rooms: a flicker, not a flash
 		get_tree().create_timer(i * 0.11, false).timeout.connect(func():
 			for p in _panes:
@@ -145,6 +148,10 @@ func thunder(strength := 1.0) -> void:
 
 
 func _process(delta: float) -> void:
+	var roar := 0.0
+	if _thunder.playing:
+		roar = SoundSight.loud_at(SoundSight.loudness_of(_thunder.stream), _thunder.get_playback_position()) * 2.4 * float(_thunder.get_meta("strength", 1.0))
+	rolling = maxf(minf(roar, 1.0), rolling * exp(-delta * 0.75))
 	var loud := rain * (1.0 - sound_sight.hush)
 	var at := player.global_position
 	var out := 1.0 if house.room_at(at + Vector3(0, 0.5, 0)) == "outside" else 0.0
@@ -158,12 +165,14 @@ func _process(delta: float) -> void:
 	scanner.outdoors = outside > 0.0
 	scanner._fixed_mat.set_shader_parameter("rain_out", loud * outside)
 	scanner._fixed_mat.set_shader_parameter("rain_reach", reach)
+	scanner._fixed_mat.set_shader_parameter("rain_quiet", QUIET)
 	for f in get_tree().get_nodes_in_group("figures"):
 		var p3: Vector3 = f.global_position
 		var wet: bool = p3.z > 5.4 and p3.z < 15.0 and p3.x < 4.6 and p3.y > -1.0
 		f.set_rain(loud * outside * clampf(reach - p3.distance_to(at), 0.0, 1.0) if wet else 0.0)
 	# rain on the roof: everywhere, so everywhere is a little less than black
-	sound_sight.extra = [0.24 * loud * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0011)), player.global_position + Vector3(0, 1.1, 0), 5.5]
+	# (and while it thunders, a good deal less: it comes through every wall there is)
+	sound_sight.extra = [0.24 * loud * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0011)) + 0.6 * rolling, player.global_position + Vector3(0, 1.1, 0), 5.5]
 	for p in _panes:
 		var s = p[1]
 		s.gain = 1.5 * rain

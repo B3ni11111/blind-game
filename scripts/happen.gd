@@ -22,6 +22,9 @@ const KINDS := {
 	"step_drag": [-13.0, 1.2, 1.0], "step_out": [-10.0, 1.2, 1.3],
 	# at the table
 	"fork": [-14.0, 1.2, 0.55], "scrape": [-19.0, 1.2, 0.5], "cup": [-11.0, 1.2, 0.8], "slurp": [-13.0, 1.2, 0.7],
+	"chop": [5.0, 2.6, 5.0], "log": [-3.0, 1.8, 1.6], "splash": [2.0, 2.6, 3.0], "coin": [-7.0, 2.0, 1.4], "coin_flip": [-9.0, 1.6, 0.9],
+	"flare": [-6.0, 2.2, 0.0], "match": [-9.0, 1.4, 1.3], "slap": [3.0, 2.4, 2.6],
+	"pour": [-9.0, 1.4, 1.1], "tock": [3.0, 2.6, 0.0], # (tock: he clicks)
 	"gulp": [-17.0, 1.2, 0.6], "chair_creak": [-13.0, 1.2, 0.9], "chair_scrape": [0.0, 2.4, 2.2], "plate_smash": [6.0, 2.6, 6.5],
 	"slam": [7.0, 2.6, 7.0], "burp": [-5.0, 1.4, 1.2],
 	# a body
@@ -42,6 +45,7 @@ const KINDS := {
 ## What things are made of, by how they land: [recording, how much they bounce, how far he hears it (m)]
 const STUFF := {
 	"mug": ["land_mug", 0.22, 9.0], "glass": ["land_glass", 0.25, 10.0], "metal": ["land_metal", 0.3, 12.0],
+	"wood": ["log", 0.12, 8.0], "coin": ["coin", 0.42, 13.0],
 	"plate": ["plate_smash", 0.0, 14.0], "keys": ["land_keys", 0.08, 9.0], "plastic": ["land_plastic", 0.38, 6.0], "soft": ["land_soft", 0.05, 3.0], "ball": ["land_ball", 0.72, 6.0],
 }
 

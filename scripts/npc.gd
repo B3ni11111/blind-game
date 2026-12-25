@@ -50,6 +50,8 @@ var step_scale := 1.0    # how loud the steps are (0 = he takes care not to be h
 var talking := 0.0       # how open the mouth is (0..1): sound_sight sets it from the voice
 var scream := 0.0        # act "lunge": how wide the jaw is torn open (0..1)
 var watch: Node3D = null # who they turn their face to (whoever they talk to)
+var backwards := false       # away from somebody, without taking your eyes off them
+var quick := 1.0             # how fast the hands get to where `hold_at` wants them
 var _glance: Node3D = null    # ...and who made a noise just now: that comes first, for a moment
 var _glance_t := 0.0
 var _gaze := Vector2.ZERO # where the face is turned (pitch, yaw), and how much of it is on
@@ -211,14 +213,14 @@ func _process(delta: float) -> void:
 			position += move
 			# turn smoothly toward the walking direction
 			if Vector2(move.x, move.z).length() > 0.0001:
-				var want := atan2(-move.x, -move.z)
+				var want := atan2(-move.x, -move.z) + (PI if backwards else 0.0)
 				rotation.y = lerp_angle(rotation.y, want, minf(1.0, delta * 6.0))
 
 	_walk = move_toward(_walk, 1.0 if moving else 0.0, delta * 3.0)
 	if moving:
 		# Limp: the half of the stride spent on the right leg (sin < 0) goes a little faster.
 		var hurry := 1.0 + limp * maxf(0.0, -sin(_phase))
-		_phase += delta * PI / step_interval * hurry * pace
+		_phase += delta * PI / step_interval * hurry * pace * (-1.0 if backwards else 1.0)
 		# a footfall at each peak of the stride
 		var strike := int(floor((_phase - PI * 0.5) / PI))
 		if strike != _last_strike:
@@ -386,8 +388,8 @@ func _pose() -> void:
 	for right in _held:
 		var h: Array = _held[right]
 		if hold_at.has(right):
-			h[1] = hold_at[right] if h[0] < 0.01 else (h[1] as Vector3).lerp(hold_at[right], minf(1.0, get_process_delta_time() * 9.0))
-		h[0] = move_toward(h[0], 1.0 if hold_at.has(right) else 0.0, get_process_delta_time() * 2.6)
+			h[1] = hold_at[right] if h[0] < 0.01 else (h[1] as Vector3).lerp(hold_at[right], minf(1.0, get_process_delta_time() * 9.0 * quick))
+		h[0] = move_toward(h[0], 1.0 if hold_at.has(right) else 0.0, get_process_delta_time() * 2.6 * quick)
 		if h[0] > 0.0:
 			reach(right, h[1], smoothstep(0.0, 1.0, h[0]), 0.5)
 	if not low:

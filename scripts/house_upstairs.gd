@@ -8,7 +8,7 @@ extends RefCounted
 ##   Workshop    x 14.2..17.4, z -4.7..0.5  door from the stair hall
 ## Upstairs (floor y 2.7, ceiling y 5.3):
 ##   Corridor x 4.4..15.4, z -0.6..0.6, landing x 15.6..17.4 (stairwell opening)
-##   North: guest room, bathroom, kids' room, storage. South: master bedroom, office.
+##   North: guest room, bathroom, kids' room, storage. South: master bedroom, Ruth's room.
 
 const House := preload("res://scripts/house.gd")
 const Props := preload("res://scripts/props.gd")
@@ -22,6 +22,7 @@ const STAIR_X1 := 17.2
 const STAIR_Z_BOTTOM := 4.3
 const STAIR_Z_TOP := 0.8
 const STEPS := 16
+const TALKING := [4, 9] # hollow: these two talk when you step on them, unless it thunders (story/guest.gd)
 
 var h: House
 
@@ -38,7 +39,7 @@ func build(house: House) -> void:
 	_kids_room()
 	_storage()
 	_master_bedroom()
-	_office()
+	_ruths_room()
 
 
 static func register_rooms(house: House) -> void:
@@ -49,7 +50,7 @@ static func register_rooms(house: House) -> void:
 	house.add_room("kids", 11.1, 15.5, -4.8, -0.7, F)
 	house.add_room("storage", 15.5, 17.5, -4.8, -0.7, F)
 	house.add_room("master", 4.3, 10.1, 0.7, 5.1, F)
-	house.add_room("office", 10.1, 15.5, 0.7, 5.1, F)
+	house.add_room("ruths", 10.1, 15.5, 0.7, 5.1, F)
 	house.link("stairhall", "landing", "", 0.45) # the stairwell is always open, but a long way round
 	house.link("corridor", "landing")
 	house.link("landing", "storage", "StorageDoor")
@@ -57,7 +58,7 @@ static func register_rooms(house: House) -> void:
 	house.link("corridor", "bath2", "Bath2Door")
 	house.link("corridor", "kids", "KidsDoor")
 	house.link("corridor", "master", "MasterDoor")
-	house.link("corridor", "office", "OfficeDoor")
+	house.link("corridor", "ruths", "RuthDoor")
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -175,7 +176,7 @@ func _stairs() -> void:
 	for k in STEPS:
 		var top := (k + 1) * rise
 		var z1 := STAIR_Z_BOTTOM - k * run
-		h.box(Vector3(cx, top / 2, z1 - run / 2), Vector3(STAIR_X1 - STAIR_X0, top, run), House.SOLID, "Step")
+		h.box(Vector3(cx, top / 2, z1 - run / 2), Vector3(STAIR_X1 - STAIR_X0, top, run), House.HOLLOW if k + 1 in TALKING else House.SOLID, "Step")
 	# Invisible ramp the player actually walks on (scan rays ignore it). Its top surface
 	# runs along the step nosings: from the floor one step out, to the top step's edge.
 	var z_low := STAIR_Z_BOTTOM + run
@@ -250,7 +251,7 @@ func _upstairs_walls() -> void:
 	wall_x(-0.7, 4.4, 17.4, F, [
 		[6.0, 6.9, "GuestDoor", -1], [9.3, 10.2, "Bath2Door", -1],
 		[13.5, 14.4, "KidsDoor", -1], [16.0, 16.9, "StorageDoor", -1]])
-	wall_x(0.7, 4.4, 15.5, F, [[7.0, 7.9, "MasterDoor", 1], [12.0, 12.9, "OfficeDoor", 1]])
+	wall_x(0.7, 4.4, 15.5, F, [[7.0, 7.9, "MasterDoor", 1], [12.0, 12.9, "RuthDoor", 1]])
 	# Room dividers
 	wall_z(8.5, -4.7, -0.8, F)
 	wall_z(11.1, -4.7, -0.8, F)
@@ -262,6 +263,10 @@ func _upstairs_walls() -> void:
 	h.rug(Vector3(9.5, F, 0.0), 6.0, 0.7, House.C_RED)
 	h.picture(Vector3(11.5, F + 1.5, -0.58), 0.6, 0.45, "z")
 	h.plant(Vector3(17.0, F, -0.3), 0.8)
+	for i in 3: # three pictures, and the nail the fourth one hung on (your hand finds them: story/guest.gd)
+		h.picture(Vector3(15.2 - i * 0.5, F + 1.22, 0.58), 0.32, 0.4, "z")
+	h.paint(House.C_METAL)
+	h.cyl(Vector3(13.68, F + 1.38, 0.575), 0.006, 0.05, House.SOLID, "Nail").rotation_degrees.x = 90
 
 
 func _guest_room() -> void:
@@ -332,20 +337,41 @@ func _master_bedroom() -> void:
 	h.rug(Vector3(6.8, F, 3.2), 2.0, 2.0, House.C_BEIGE)
 
 
-func _office() -> void:
+## Ruth's room. What is left of their mother in this house is in here: her records along the north
+## wall (house.gd::_records), and her piano. The lid of the piano is nailed down.
+func _ruths_room() -> void:
 	h.ceiling_light(Vector3(12.8, F, 2.9), 5.0, 0.7)
-	h.table(Vector3(12.8, F + 0.74, 4.6), Vector3(1.5, 0.04, 0.7), House.C_DARKWOOD)
-	h.paint(House.C_BLACK)
-	h.box(Vector3(12.8, F + 1.08, 4.85), Vector3(0.6, 0.36, 0.03), House.SOLID, "Monitor")
-	h.cyl(Vector3(12.8, F + 0.85, 4.85), 0.03, 0.18, House.SOLID, "MonitorStand")
-	h.box(Vector3(12.8, F + 0.77, 4.5), Vector3(0.45, 0.02, 0.15), House.SOLID, "Keyboard")
-	h.chair(Vector3(12.8, F, 3.9), 180, House.C_BLACK)
-	h.shelf(Vector3(10.38, F, 2.9), -90, 1.8, 2.0, 0.3, 5, House.C_DARKWOOD)
-	# An upright piano against the east wall
-	h.paint(House.C_BLACK)
-	h.box(Vector3(15.1, F + 0.6, 2.4), Vector3(0.6, 1.2, 1.5), House.HOLLOW, "Piano")
-	h.paint(House.C_WHITE)
-	h.box(Vector3(14.75, F + 0.73, 2.4), Vector3(0.2, 0.03, 1.4), House.SOLID, "PianoKeys")
 	h.paint(House.C_WOOD)
-	h.box(Vector3(14.35, F + 0.24, 2.4), Vector3(0.35, 0.48, 0.8), House.SOLID, "PianoBench")
-	h.rug(Vector3(12.6, F, 2.6), 2.4, 1.6, House.C_FABRIC)
+	h.box(Vector3(10.78, F + 0.2, 3.85), Vector3(1.0, 0.4, 2.0), House.SOLID, "RuthBed")
+	h.box(Vector3(10.78, F + 0.55, 4.9), Vector3(1.04, 1.1, 0.06), House.SOLID, "RuthBedHead")
+	h.paint(House.C_FABRIC)
+	h.box(Vector3(10.78, F + 0.46, 3.7), Vector3(1.02, 0.14, 1.6), House.SOLID, "RuthBlanket")
+	h.paint(House.C_WHITE)
+	h.box(Vector3(10.78, F + 0.5, 4.65), Vector3(0.6, 0.12, 0.36), House.SOLID, "RuthPillow")
+	# the piano
+	h.paint(House.C_BLACK)
+	h.box(Vector3(15.12, F + 0.6, 3.3), Vector3(0.56, 1.2, 1.5), House.HOLLOW, "Piano")
+	h.box(Vector3(14.73, F + 0.66, 3.3), Vector3(0.24, 0.1, 1.44), House.HOLLOW, "PianoKeyBed")
+	h.box(Vector3(14.73, F + 0.725, 3.3), Vector3(0.25, 0.03, 1.46), House.SOLID, "PianoLid")
+	h.paint(House.C_METAL)
+	for i in 6:
+		h.cyl(Vector3(14.63, F + 0.745, 2.72 + i * 0.23), 0.007, 0.02, House.SOLID, "PianoNail")
+	h.paint(House.C_WOOD)
+	h.box(Vector3(14.3, F + 0.24, 3.3), Vector3(0.34, 0.48, 0.8), House.SOLID, "PianoBench")
+	# her table under the window, with a jar of coins
+	h.paint(House.C_WHITE)
+	h.box(Vector3(13.0, F + 1.5, 4.985), Vector3(1.1, 1.0, 0.03), House.GLASS, "RuthWindow")
+	h.table(Vector3(13.0, F + 0.74, 4.66), Vector3(1.2, 0.04, 0.55), House.C_WOOD, F)
+	h.chair(Vector3(13.0, F, 4.1), 180, House.C_WOOD)
+	h.paint(House.C_WHITE)
+	h.cyl(Vector3(13.42, F + 0.83, 4.72), 0.05, 0.14, House.GLASS, "CoinJar")
+	h.box(Vector3(12.75, F + 0.775, 4.62), Vector3(0.22, 0.03, 0.3), House.SOLID, "RuthBook")
+	h.rug(Vector3(12.9, F, 2.75), 2.5, 2.0, House.C_RED)
+	h.picture(Vector3(10.22, F + 1.5, 2.2), 0.5, 0.4, "x")
+	# paper stars, on threads
+	h.paint(House.C_BEIGE)
+	for i in 11:
+		var a := TAU * i / 11.0
+		var at := Vector3(12.9 + cos(a) * (0.55 + 0.42 * (i % 3)), F + 2.02 + 0.13 * ((i * 5) % 4), 2.75 + sin(a) * (0.5 + 0.38 * ((i + 1) % 3)))
+		h.box(at, Vector3(0.09, 0.09, 0.008), House.GLASS, "PaperStar").rotation_degrees = Vector3(0, i * 40, 45)
+		h.cyl(Vector3(at.x, (at.y + F + 2.6) * 0.5, at.z), 0.0015, F + 2.6 - at.y, House.SOLID, "StarThread")

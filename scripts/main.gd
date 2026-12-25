@@ -14,6 +14,7 @@ const Fear := preload("res://scripts/fear.gd")
 const LiveLayer := preload("res://scripts/live_layer.gd")
 const SoundSight := preload("res://scripts/sound_sight.gd")
 const Weather := preload("res://scripts/weather.gd")
+const Fire := preload("res://scripts/fire.gd")
 const Song := preload("res://scripts/song.gd")
 const Happen := preload("res://scripts/happen.gd")
 const Alive := preload("res://scripts/alive.gd")
@@ -52,6 +53,8 @@ const SAVE := "user://story_2.cfg"
 static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
 var story: Story = null
 var weather: Weather
+var coin := false                # he gave you a coin (story/hearth.gd): it can be thrown
+var fire: Fire                   # the hearth in the living room
 var song: Song                   # their mother's record: music, and its colours
 var mother: Npc                  # nobody: what her voice makes out of colour (story/records.gd)
 var cinema: Cinema
@@ -382,6 +385,7 @@ func _hide_sound(bed: bool) -> void:
 
 ## A sound you made, for the bad person's ears: `radius` = how far it carries in open air.
 func _noise(pos: Vector3, radius: float) -> void:
+	radius *= 1.0 - 0.85 * smoothstep(0.12, 0.4, weather.rolling) # nobody hears you through thunder
 	if story:
 		story.noise(pos, radius)
 	if stalker and stalker.hear(pos, radius) and _hide:
@@ -572,6 +576,9 @@ func _solo() -> bool:
 
 
 ## Four places laid for supper (fried chicken and broccoli: you smell what is on them).
+const GLASS_SIZE := 1.3
+const WHISKY := Color(1.0, 0.68, 0.16)
+
 func _lay_the_table() -> void:
 	for p in [["FatherPlate", 1.05, -1.72], ["RuthPlate", 1.95, -1.72], ["YourPlate", 1.05, -1.08], ["DannyPlate", 1.95, -1.08]]:
 		house._dinner(Vector3(p[1], 0.783, p[2]))
@@ -579,12 +586,16 @@ func _lay_the_table() -> void:
 		plates[-1].name = p[0]
 		# and something to drink, on their left
 		var left := -1.0 if p[2] > -1.4 else 1.0
-		House.Props.mug(house, String(p[0]).replace("Plate", "Mug"), Vector3(p[1] + 0.21 * left, 0.782, p[2] + 0.09 * left), Color(0.8, 0.78, 0.7))
+		var at := Vector3(p[1] + 0.21 * left, 0.782, p[2] + 0.09 * left)
+		if p[0] == "FatherPlate": # what he drinks smells
+			house.food(House.Props.drinking_glass(house, "FatherGlass", at, GLASS_SIZE), WHISKY)
+		else:
+			House.Props.mug(house, String(p[0]).replace("Plate", "Mug"), at, Color(0.8, 0.78, 0.7))
 
 
 ## Everyone knows their place at the table (alive.gd: what they do there).
 func _seat_everyone() -> void:
-	npc.life.seat(house.find_child("FatherPlate", true, false), house.find_child("FatherMug", true, false))
+	npc.life.seat(house.find_child("FatherPlate", true, false), house.find_child("FatherGlass", true, false))
 	people[1].life.seat(house.find_child("DannyPlate", true, false), house.find_child("DannyMug", true, false))
 	people[2].life.seat(house.find_child("RuthPlate", true, false), house.find_child("RuthMug", true, false))
 
@@ -599,12 +610,12 @@ func _build_people() -> void:
 		f["waypoints"] = []
 		npc = _person("BadPerson", f)
 		_person("Danny", {"who": "friend", "look": "danny", "speed": 1.2, "step_interval": 0.4,
-			"foot_sound": "step_wet", "step_color": Color(0.55, 1.0, 0.55), "waypoints": []})
+			"foot_sound": "step_wet", "step_color": Color(0.3, 0.6, 1.0), "waypoints": []})
 		_person("Ruth", {"who": "sister", "look": "ruth", "speed": 1.15, "step_interval": 0.5,
-			"step_color": Color(0.6, 0.78, 1.0), "waypoints": []})
+			"step_color": Color(1.0, 0.84, 0.35), "waypoints": []})
 		for k in [["danny", 0.94], ["ruth", 0.84], ["danny", 1.07], ["ruth", 0.76], ["danny", 0.87]]: # whoever else goes to school
 			var kid := _person("Kid%d" % kids.size(), {"who": "kid", "look": k[0], "speed": 1.2, "step_interval": 0.4,
-				"foot_sound": "step_own", "foot_db": 14.0, "step_color": Color(0.9, 0.9, 1.0), "waypoints": []})
+				"foot_sound": "step_own", "foot_db": 14.0, "step_color": Color(1.0, 1.0, 1.0), "waypoints": []})
 			kid.scale = Vector3.ONE * float(k[1])
 			kids.append(kid)
 		return
@@ -915,6 +926,7 @@ func _do_scan() -> void:
 		return
 	if _ending != "":
 		return
+	scanner.brief = story.echo_stays() if story else 0.0
 	if scanner.scan():
 		_tell("scan")
 		_noise(player.global_position, 5.0 if _hide else 8.0) # muffled from inside a hiding place
@@ -995,7 +1007,11 @@ func _build_ui() -> void:
 	sound_sight.scanner = scanner
 	weather.scanner = scanner
 	song.paints(scanner._fixed_mat)
-	song.play_in("living")
+	song.play_in("ruths")
+	fire = Fire.new()
+	fire.name = "Fire"
+	add_child(fire)
+	fire.setup(self, house.HEARTH, Vector3(0, 0, 1))
 	Scanner.build_occluders(house)
 
 
@@ -1113,7 +1129,7 @@ func _toggle_grab() -> void:
 		if held and held.name == "Knife" and npc.act in ["fight", "pin"] and player.global_position.distance_to(npc.global_position) < 2.0:
 			_tell("stab")
 			return
-		if player.seated:
+		if player.seated or (held and held.has_meta("full")):
 			return
 	var cam := player.camera
 	var from := cam.global_position
@@ -1229,7 +1245,7 @@ func _drop() -> void:
 
 ## Right click: you throw it. Wherever it lands, that is where he goes to look.
 func _throw() -> void:
-	if held == null or (story and not story.may_use):
+	if held == null or held.has_meta("full") or (story and not story.may_use):
 		return
 	if held.name == "Knife" or held.has_meta("key"):
 		_say("Not this.", 1.5)
@@ -1253,9 +1269,9 @@ func _let_go(v: Vector3) -> void:
 
 
 ## What the things you can pick up are made of (happen.gd: how they land).
-const STUFF_OF := {"Mug": "mug", "StudyMug": "mug", "FatherMug": "mug", "DannyMug": "mug", "RuthMug": "mug", "YourMug": "mug",
+const STUFF_OF := {"Mug": "mug", "StudyMug": "mug", "FatherGlass": "glass", "DannyMug": "mug", "RuthMug": "mug", "YourMug": "mug",
 	"Bottle": "glass", "WaterGlass": "glass", "JuiceGlass": "glass", "Hammer": "metal", "Iron": "metal", "Knife": "metal",
-	"Keys": "keys", "Soap": "soft", "Ball": "ball"}
+	"Keys": "keys", "Soap": "soft", "Ball": "ball", "Coin": "coin", "Axe": "metal", "WoodPiece0": "wood", "WoodPiece1": "wood", "WoodPiece2": "wood"}
 
 
 func _process(delta: float) -> void:
@@ -1339,7 +1355,7 @@ const TOUR_SPOTS := {
 	"up_corridor": Vector3(9.0, 2.75, 0.0), "up_landing": Vector3(16.0, 2.75, 0.2),
 	"guest": Vector3(6.4, 2.75, -2.5), "bath2": Vector3(9.8, 2.75, -2.2),
 	"kids": Vector3(13.3, 2.75, -2.6), "storage": Vector3(16.5, 2.75, -2.6),
-	"master": Vector3(7.2, 2.75, 2.8), "office": Vector3(12.8, 2.75, 2.6),
+	"master": Vector3(7.2, 2.75, 2.8), "ruths": Vector3(12.8, 2.75, 2.6),
 }
 
 

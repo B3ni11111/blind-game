@@ -66,6 +66,7 @@ const FACES := [
 
 var camera: Camera3D
 var reach := MAX_RANGE           # (the menu's corridor is seen from further away)
+var brief := 0.0                 # seconds until your own echo goes out by itself (0: it stays till you move)
 var _far := MAX_RANGE            # how far the one that is being cast carries
 var _far_of := PackedFloat32Array([4.0, 4.0, 4.0, 4.0])
 var exclude: Array[RID] = []
@@ -99,6 +100,7 @@ var _bx := PackedVector3Array()
 var _bz := PackedVector3Array()
 var _t0s := PackedFloat32Array()
 var _fades := PackedFloat32Array()
+var _wet := Vector4.ZERO                # whose click each slot is (1: his)
 var _slot_fade := PackedFloat32Array()  # when each slot started to fade (NEVER: holding)
 var _slot_used: Array[bool] = []
 
@@ -240,6 +242,7 @@ func _instance(mm: MultiMesh, mat: ShaderMaterial) -> MultiMeshInstance3D:
 func _push_slots() -> void:
 	_fixed_mat.set_shader_parameter("origin", _origins)
 	_fixed_mat.set_shader_parameter("max_dist", _far_of)
+	_fixed_mat.set_shader_parameter("wet", _wet)
 	_fixed_mat.set_shader_parameter("basis_x", _bx)
 	_fixed_mat.set_shader_parameter("basis_z", _bz)
 	_fixed_mat.set_shader_parameter("t0", _t0s)
@@ -301,7 +304,7 @@ func can_scan() -> bool:
 
 ## Your click. Or, with `from`, the echo of something else: from there, `far` metres round, and only
 ## for `hold` seconds. (What it throws a shadow of includes you.)
-func scan(from := Vector3.INF, far := 0.0, hold := 0.0) -> bool:
+func scan(from := Vector3.INF, far := 0.0, hold := 0.0, his := 0.0) -> bool:
 	var yours := from == Vector3.INF
 	if not can_scan() if yours else _scanning:
 		return false
@@ -315,6 +318,7 @@ func scan(from := Vector3.INF, far := 0.0, hold := 0.0) -> bool:
 	_origin = camera.global_position if yours else from
 	_far = reach if yours else far
 	_far_of[_cur] = _far
+	_wet[_cur] = his
 	# Yaw only: the cube is aligned with the body, so "front" is where you face.
 	_basis = Basis(Vector3.UP, camera.global_rotation.y)
 	_freeze()
@@ -328,7 +332,7 @@ func scan(from := Vector3.INF, far := 0.0, hold := 0.0) -> bool:
 	_bx[_cur] = _basis.x
 	_bz[_cur] = _basis.z
 	_t0s[_cur] = _wave_t0()
-	_slot_fade[_cur] = NEVER if yours else clock + hold
+	_slot_fade[_cur] = clock + (brief if yours else hold) if brief > 0.0 or not yours else NEVER
 	_slot_used[_cur] = true
 	_fades[_cur] = 1.0
 	_push_slots()
@@ -516,26 +520,40 @@ func set_loud(k: float) -> void:
 		fig._mat.live.set_shader_parameter("loud", k)
 
 
-## You stand in the way of somebody else's echo: a child, as far as it can tell.
+## You stand in the way of somebody else's echo: a girl with two bunches, as far as it can tell.
 var _you: Array = []
 func _freeze_you() -> void:
 	var me: Node3D = camera.get_parent()
-	if _you.is_empty():
-		for part in [[0.17, 0.95, 0.62], [0.1, 0.3, 1.16]]: # [how wide, how tall, how high up]
-			var s := CapsuleShape3D.new()
-			s.radius = part[0]
-			s.height = part[1]
-			_you.append([s, float(part[2])])
+	var up := camera.global_position.y - me.global_position.y
+	_you = [[_ball(0.1), Vector3(0, up + 0.02, 0)], [_ball(0.055), Vector3(-0.135, up + 0.01, 0.03)], [_ball(0.055), Vector3(0.135, up + 0.01, 0.03)],
+		[_rod(0.042, 0.2), Vector3(0, up - 0.12, 0)], [_rod(0.062, 0.34), Vector3(0, up - 0.24, 0), PI / 2.0], [_rod(0.125, 0.52), Vector3(0, up - 0.42, 0)]]
+	if up > 1.1:
+		for s in [-1, 1]:
+			_you.append([_rod(0.055, up - 0.55), Vector3(s * 0.07, (up - 0.55) / 2.0, 0)])
+			_you.append([_rod(0.036, 0.5), Vector3(s * 0.2, up - 0.45, 0)])
 	var b := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_set_collision_layer(b, 1 << (SNAP_LAYER - 1))
 	PhysicsServer3D.body_set_collision_mask(b, 0)
 	PhysicsServer3D.body_attach_object_instance_id(b, me.get_instance_id())
 	for s in _you:
-		PhysicsServer3D.body_add_shape(b, s[0].get_rid(), Transform3D(Basis(), Vector3(0, s[1], 0)))
-	PhysicsServer3D.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), me.global_position))
+		PhysicsServer3D.body_add_shape(b, s[0].get_rid(), Transform3D(Basis(Vector3.BACK, s[2] if s.size() > 2 else 0.0), s[1]))
+	PhysicsServer3D.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(Vector3.UP, me.global_rotation.y), me.global_position))
 	PhysicsServer3D.body_set_space(b, get_world_3d().space)
 	_frozen.append(b)
+
+
+static func _ball(r: float) -> SphereShape3D:
+	var s := SphereShape3D.new()
+	s.radius = r
+	return s
+
+
+static func _rod(r: float, long: float) -> CapsuleShape3D:
+	var s := CapsuleShape3D.new()
+	s.radius = r
+	s.height = maxf(long, r * 2.0)
+	return s
 
 
 func _wave_t0() -> float:

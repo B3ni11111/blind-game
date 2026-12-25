@@ -210,11 +210,106 @@ static func bottle(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
 
 
 ## A drinking glass (tumbler): a thin wall that widens to the rim.
-static func drinking_glass(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+static func drinking_glass(h: Node3D, name: String, pos: Vector3, size := 1.0) -> StaticBody3D:
 	var b := body(h, name, pos, GLASS)
-	add(b, h, lathe([Vector2(0.0, 0.0), Vector2(0.026, 0.0), Vector2(0.036, 0.11), Vector2(0.034, 0.11),
-		Vector2(0.025, 0.012), Vector2(0.0, 0.012)]), Color.WHITE, Vector3.ZERO, Vector3.ZERO, true)
+	var line := [Vector2(0.0, 0.0), Vector2(0.026, 0.0), Vector2(0.036, 0.11), Vector2(0.034, 0.11),
+		Vector2(0.025, 0.012), Vector2(0.0, 0.012)].map(func(p): return p * size)
+	add(b, h, lathe(line), Color.WHITE, Vector3.ZERO, Vector3.ZERO, true)
 	return b
+
+
+## An axe: the lower end of the handle is where it begins, the blade is at +x.
+static func axe(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	var wood := Color(0.6, 0.45, 0.28)
+	var steel := Color(0.4, 0.41, 0.43)
+	add(b, h, cyl(0.0145, 0.0185, 0.8), wood, Vector3(0, 0.4, 0))
+	add(b, h, box(Vector3(0.075, 0.055, 0.036)), steel, Vector3(-0.004, 0.745, 0))
+	add(b, h, prism([Vector2(0.03, -0.024), Vector2(0.115, -0.066), Vector2(0.139, -0.026), Vector2(0.139, 0.026), Vector2(0.115, 0.066), Vector2(0.03, 0.024)], 0.022), steel, Vector3(0, 0.745, 0), Vector3(90, 0, 0))
+	b.set_meta("hold_rot", Vector3(-14, 12, 34))
+	return b
+
+
+## Half a log, split: lying down, the split side up.
+static func half_log(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID, 0.04)
+	var round := []
+	for i in 9:
+		round.append(Vector2(0.062 * cos(PI * i / 8.0), 0.062 * sin(PI * i / 8.0)))
+	add(b, h, prism(round, 0.3), h.C_WOOD, Vector3(0, 0.04, 0), Vector3(90, 0, 0))
+	b.set_meta("hold_rot", Vector3(0, 65, 0))
+	return b
+
+
+## A basket with two handles, for wood.
+static func basket(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, HOLLOW)
+	b.remove_from_group("grabbable")
+	add(b, h, box(Vector3(0.5, 0.02, 0.36)), h.C_WOOD, Vector3(0, 0.01, 0))
+	for s in [-1, 1]:
+		add(b, h, box(Vector3(0.52, 0.24, 0.018)), h.C_WOOD, Vector3(0, 0.13, s * 0.18), Vector3(-s * 7, 0, 0))
+		add(b, h, box(Vector3(0.018, 0.24, 0.37)), h.C_WOOD, Vector3(s * 0.26, 0.13, 0), Vector3(0, 0, -s * 7))
+		add(b, h, torus(0.055, 0.009), h.C_DARKWOOD, Vector3(s * 0.285, 0.27, 0), Vector3(0, 0, 90))
+	return b
+
+
+static func coin(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID, 0.002)
+	add(b, h, cyl(0.017, 0.017, 0.003, 22), Color(0.8, 0.75, 0.55), Vector3.ZERO)
+	b.set_meta("hold_rot", Vector3(70, 0, 0))
+	return b
+
+
+## A school bag, standing up.
+static func school_bag(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	add(b, h, box(Vector3(0.34, 0.4, 0.15)), h.C_BLUEGREY, Vector3(0, 0.2, 0))
+	add(b, h, box(Vector3(0.26, 0.2, 0.06)), h.C_BLUEGREY, Vector3(0, 0.13, 0.1))
+	add(b, h, box(Vector3(0.35, 0.03, 0.17)), h.C_DARKWOOD, Vector3(0, 0.4, 0))
+	for s in [-1, 1]:
+		add(b, h, torus(0.12, 0.012), h.C_DARKWOOD, Vector3(s * 0.09, 0.22, -0.08), Vector3(0, 0, 90))
+	add(b, h, torus(0.035, 0.008), h.C_DARKWOOD, Vector3(0, 0.43, 0), Vector3(90, 0, 0))
+	b.remove_from_group("grabbable")
+	return b
+
+
+## A child's pair of shoes, side by side, toes to -z.
+static func shoes(h: Node3D, name: String, pos: Vector3, color: Color, size := 1.0) -> StaticBody3D:
+	var b := body(h, name, pos, HOLLOW)
+	for x in [-0.047, 0.047]:
+		add(b, h, _shoe_upper(size, signf(x)), color, Vector3(x * size, 0, 0))
+		var sole := []
+		for i in 18: # the shape a foot leaves
+			var t := TAU * i / 18.0
+			var z := 0.118 * cos(t)
+			var wide := 0.036 + 0.008 * smoothstep(0.02, -0.08, z) - 0.006 * exp(-pow((z - 0.02) / 0.03, 2.0))
+			sole.append(Vector2(wide * signf(sin(t)) * pow(absf(sin(t)), 0.62) - signf(x) * 0.006 * smoothstep(0.0, -0.1, z), z) * size)
+		add(b, h, prism(sole, 0.016 * size), color, Vector3(x * size, 0.008 * size, 0))
+	return b
+
+
+## The leather of it, from the toe (-z) to the heel, open where the foot goes in.
+static func _shoe_upper(size: float, side: float) -> ArrayMesh:
+	var rows := [[-0.113, 0.016, 0.03, 0.0], [-0.1, 0.031, 0.042, 0.0], [-0.072, 0.0405, 0.05, 0.0], [-0.038, 0.041, 0.058, 0.0], [-0.012, 0.038, 0.07, 0.0],
+		[-0.004, 0.0375, 0.074, 0.5], [0.03, 0.034, 0.078, 0.7], [0.066, 0.033, 0.083, 0.74], [0.094, 0.028, 0.09, 0.66], [0.112, 0.012, 0.094, 0.6]] # z, half as wide, how high, how open
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for s in [-1.0, 1.0]:
+		var ring := func(row: Array) -> Array:
+			var out := []
+			for j in 6:
+				var k := j / 5.0
+				out.append(Vector3(s * row[1] * (1.0 - (1.0 - row[3]) * pow(k, 2.4)) - side * 0.006 * smoothstep(0.0, -0.1, row[0]), 0.014 + (row[2] - 0.014) * sin(k * PI / 2.0), row[0]) * size)
+			return out
+		for i in rows.size() - 1:
+			var p: Array = ring.call(rows[i])
+			var q: Array = ring.call(rows[i + 1])
+			for j in 5:
+				for v in ([p[j], q[j], q[j + 1], p[j], q[j + 1], p[j + 1]] if s > 0.0 else [p[j], q[j + 1], q[j], p[j], p[j + 1], q[j + 1]]):
+					st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 
 
 ## A TV remote: a slab with a grid of buttons and a red power button.

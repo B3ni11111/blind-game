@@ -21,6 +21,7 @@ var hold_point: Node3D
 var autopilot := Vector3.ZERO # test runs only: walk in this local direction
 var running := false
 var frozen := false      # caught, or the level is over: no more input
+var careful := 1.0       # you walk slower than you could (something full in your hands)
 var hidden := false      # in a closet or under a bed: you can look, not move
 var seated := false      # held where you are (at a table, listening to someone): look, not move
 var led := PackedVector3Array() # someone leads you, or your legs do it: along these points. You can still look
@@ -96,7 +97,7 @@ func _physics_process(delta: float) -> void:
 		input = Vector2(autopilot.x, autopilot.z)
 
 	running = Input.is_physical_key_pressed(KEY_SHIFT) and input != Vector2.ZERO
-	var speed := RUN_SPEED if running else WALK_SPEED
+	var speed := (RUN_SPEED if running else WALK_SPEED) * careful
 	var dir := (transform.basis * Vector3(input.x, 0, input.y))
 	# a body has weight: it takes a moment to get going and to stop
 	var k := 1.0 - exp(-delta * (9.0 if input != Vector2.ZERO else 12.0))

@@ -40,6 +40,9 @@ class Source:
 	var pos: Vector3
 	var occ := 1.0
 	var smell := false
+	var of: Node3D             # (a smell) what smells: if it is carried, the smell goes with it...
+	var home := Vector3.ZERO   # ...from here
+	var haze: Node3D
 	var reach := HEAR_RANGE    # how far it can be heard at all (m)
 	var light := 0.0           # how far (m) it lights the dots round it; 0 = not at all
 	var person: Node3D = null  # whose voice this is: it comes out of their mouth
@@ -178,7 +181,9 @@ func add_smell(bodies: Array, color: Color, strength := 1.0) -> void:
 	s.mat = ShaderMaterial.new()
 	s.mat.shader = SmellShader
 	s.mat.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
-	_add_instance(mm, s.mat)
+	s.haze = _add_instance(mm, s.mat)
+	s.of = bodies[0]
+	s.home = s.pos
 	_sources.append(s)
 	for b in bodies:
 		b.set_meta("smell_source", s)
@@ -322,6 +327,9 @@ func _process(delta: float) -> void:
 			s.pos = s.person.figure.mouth
 			s.player.global_position = s.pos
 		if s.smell:
+			if s.of.has_meta("carried"):
+				s.pos = s.of.global_position
+				s.haze.global_position = s.pos - s.home
 			var d := listener.global_position.distance_to(s.pos)
 			var near := clampf(1.2 - d / SMELL_RANGE, 0.0, 1.0)
 			s.mat.set_shader_parameter("level", near * near * s.gain if occlusion(s.pos) >= 1.0 else 0.0) # not out of another room

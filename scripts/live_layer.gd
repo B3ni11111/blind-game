@@ -20,6 +20,7 @@ var held_tint := Color.WHITE   # red once there is blood on it
 var held_edges: Array = [] # each: [a, b, n1, n2 or null] in the object's own space
 var _touched: Array = []   # each: {obj, edges, until}
 
+var liquid := {}           # what stands in the glass you carry: {node, y, r, tilt (Vector2), tint}
 var _wires: Array = []     # a line you follow with your hand: {pts, until}
 var _drops: Array = []     # falling water: {from, to, time, t}
 var _chips: Array = []     # splinters of something that broke: {pos, v, floor, t, seed}
@@ -54,14 +55,20 @@ func set_held(obj: Node3D) -> void:
 
 
 ## You touch something (a door, the TV, a clock): it shows as an outline for `seconds`.
-func touch(obj: Node3D, seconds: float, tint := Color.WHITE) -> void:
+func touch(obj: Node3D, seconds: float, tint := Color.WHITE, only_top := false) -> void:
 	if obj == null:
 		return
 	for t in _touched:
 		if t.obj == obj:
 			t.until = maxf(t.until, _time + seconds)
 			return
-	_touched.append({"obj": obj, "edges": _edges_for(obj), "until": _time + seconds, "tint": tint})
+	var edges := _edges_for(obj)
+	if only_top: # what a foot feels of it
+		var top := -1.0e9
+		for e in edges:
+			top = maxf(top, maxf(e[0].y, e[1].y))
+		edges = edges.filter(func(e): return e[0].y > top - 0.01 and e[1].y > top - 0.01)
+	_touched.append({"obj": obj, "edges": edges, "until": _time + seconds, "tint": tint})
 
 
 ## A cord, a wire, a rope: this bit of it is under your fingers.
@@ -114,6 +121,24 @@ func _draw() -> void:
 			var d: Vector2 = Vector2(cos(a), sin(a)) * px * (0.8 + c.seed)
 			draw_line(s - d, s + d, Color(0.92, 0.95, 1.0, clampf((1.9 - c.t) / 1.2, 0.0, 1.0)), 1.6, true)
 	_draw_held()
+	_draw_liquid()
+
+
+## The surface of what is in the glass in your hand: you feel it lean from side to side.
+func _draw_liquid() -> void:
+	if liquid.is_empty() or not is_instance_valid(liquid.node):
+		return
+	var xf: Transform3D = liquid.node.global_transform
+	var rim := PackedVector2Array()
+	for i in 29:
+		var a := TAU * i / 28.0
+		var p := Vector3(cos(a) * liquid.r, liquid.y + liquid.r * (cos(a) * liquid.tilt.x + sin(a) * liquid.tilt.y), sin(a) * liquid.r)
+		if camera.is_position_behind(xf * p):
+			return
+		rim.append(camera.unproject_position(xf * p))
+	var c: Color = liquid.tint
+	draw_colored_polygon(rim.slice(0, 28), Color(c.r, c.g, c.b, 0.2))
+	draw_polyline(rim, Color(c.r, c.g, c.b, 0.95), 2.0, true)
 
 
 func _draw_ripples() -> void:

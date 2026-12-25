@@ -1,6 +1,6 @@
-extends "res://scripts/story/supper.gd"
+extends "res://scripts/story/hearth.gd"
 
-# --- 5. Her records -----------------------------------------------------------
+# --- 6. Her records -----------------------------------------------------------
 # Who wants what:
 #   Ruth         has just paid for a plate. She picks up every last piece of it, because the next
 #                thing that is wrong in this room will be her fault too. She wants eleven minutes

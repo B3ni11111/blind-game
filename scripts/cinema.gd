@@ -16,7 +16,7 @@ void fragment() {
 }"
 
 const WHO := { # a name over a line only when it is someone new to the ear; the narrator has none
-	"danny": Color(0.72, 1.0, 0.72), "ruth": Color(0.72, 0.85, 1.0), "father": Color(1.0, 0.66, 0.6),
+	"danny": Color(0.62, 0.8, 1.0), "ruth": Color(1.0, 0.9, 0.55), "mara": Color(1.0, 1.0, 1.0), "father": Color(1.0, 0.66, 0.6),
 	"narrator": Color(0.9, 0.92, 0.96), "kid": Color(0.85, 0.85, 0.78)}
 
 var _bars: Array[ColorRect] = []
@@ -122,7 +122,10 @@ func _label(size: int, font: Font, preset: int, top: float, bottom: float) -> La
 	return l
 
 
+var shut := false            # the bars are on: this is a moment to watch
+
 func bars(on: bool, seconds := 1.2) -> void:
+	shut = on
 	var h := 74.0 if on else 0.0
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(_bars[0], "offset_bottom", h, seconds)

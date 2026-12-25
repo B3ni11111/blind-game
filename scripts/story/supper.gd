@@ -1,11 +1,15 @@
 extends "res://scripts/story/guest.gd"
 
-# --- 3. Supper ----------------------------------------------------------------
+# --- 4. Supper ----------------------------------------------------------------
 # Who wants what (rules.md, "People act for a reason"):
-#   the father  is the good host, and the table is his. He does not get up: people come to him.
+#   the father  is the good host, and the table is his. He does not get up: people come to him. He
+#               wants his glass full, and he wants what you have: to know where everything is.
 #   Danny       wants supper to be over without trouble. He eats, and looks at nothing but his plate.
-#   Ruth        watches him all evening. She may not say no to him, so she needs an accident, and
-#               she waits with it until you really are on your way to him.
+#               Whatever goes wrong, he says that it was him.
+#   Ruth        watches him all evening. She has a plan that has been waiting since winter, for
+#               somebody who can do the dark, and for a reason. Tonight she is given the reason. She
+#               may not say no to him, so she needs an accident, and she waits with it until you
+#               really are on your way to him.
 #   you         are a polite guest. When a grown man calls you, you go.
 
 func _supper() -> void:
@@ -15,7 +19,16 @@ func _supper() -> void:
 	_put(ruth, Vector3(1.95, 0, -2.2), Vector3(1.95, 0, 0), "sit")
 	main.scanner.clear()
 	_hush(0.3, 2.0)
-	await cinema.card("THREE", "SUPPER", 1.6)
+	if from == "":
+		await cinema.card("HALF PAST SEVEN", "SUPPER", 1.6)
+	if from in ["", "glass"]:
+		await _his_glass()
+		main.place_player(Vector3(1.05, 0.02, -0.62), Vector3(1.05, 0, -2.2), true, 1.06)
+		_put(danny, Vector3(1.95, 0, -0.62), Vector3(1.95, 0, -2.2), "sit")
+		_put(ruth, Vector3(1.95, 0, -2.2), Vector3(1.95, 0, 0), "sit")
+	_put_down_the_glass()
+	_hold(false)
+	_hush(0.3, 0.5)
 	cinema.bars(true, 0.1)
 	main.player.camera.rotation.x = -0.42
 	await cinema.black(0.0, 2.0)
@@ -31,6 +44,10 @@ func _supper() -> void:
 	await _wait(1.6)
 	await _shot("21_supper_people")
 	await _wait(1.0)
+	if from in ["", "glass", "trick"]:
+		await _his_trick()
+		await _wait(3.5) # forks
+		await _not_on_monday()
 	_look(_head(father), 1.2)
 	ruth.watch = father.head # she knows where this is going before he has said it
 	await voice.say("f_chair")
@@ -213,3 +230,278 @@ func _the_bathroom() -> void:
 	await _shot("27_never_alone_with_him")
 	await _wait(4.6)
 	await cinema.black(1.0, 1.2)
+
+
+# His glass. Full to the top, and all the way through the house: from the kitchen, past the
+# telephone, to where he sits and waits for it. What you spill, somebody pays for.
+const GLASS_AT := Vector3(13.44, 0.9, 0.62)
+
+
+func _his_glass() -> void:
+	var glass: Node3D = main.house.find_child("FatherGlass", true, false)
+	glass.global_position = GLASS_AT
+	main.scanner.clear()
+	main.place_player(Vector3(12.72, 0.05, 0.35), GLASS_AT, true)
+	_put(ruth, Vector3(12.95, 0, 0.98), GLASS_AT)
+	_put(danny, Vector3(1.95, 0, -0.62), Vector3(1.95, 0, -2.2), "sit")
+	_put(father, Vector3(1.05, 0, -2.2), Vector3(1.05, 0, 0), "sit")
+	danny.life.hold = true # nobody begins before he does, and he does not begin without his glass
+	father.life.hold = true
+	ruth.foot_sound = "step_soft"
+	danny.foot_sound = "step_soft"
+	_hush(0.0, 0.5)
+	hum.play()
+	cinema.bars(true, 0.1)
+	_look(GLASS_AT, 0.1)
+	await cinema.black(0.0, 1.4)
+	await _wait(0.6)
+	hum.stop()
+	_loud(voice._mouths["father"], 16.0)
+	await voice.say("f_glass")
+	_loud(voice._mouths["father"], 5.0)
+	hum.play()
+	# she fills it, right to the edge
+	_look(GLASS_AT + Vector3(0, 0.05, 0), 0.7)
+	ruth.hold_at = {true: GLASS_AT + Vector3(-0.06, 0.26, 0.06), false: GLASS_AT + Vector3(-0.02, 0.05, 0.09)}
+	await _wait(0.5)
+	main.scanner.add_touch(GLASS_AT, 0.35, 2.6)
+	live_touch(glass, 3.4)
+	_sfx("pour", GLASS_AT + Vector3(0, 0.1, 0), [glass], 6.0)
+	var top: float = 0.11 * main.GLASS_SIZE
+	var rises := func(k: float) -> void:
+		var y := top * lerpf(0.12, 0.93, k)
+		main.live.liquid = {"node": glass, "y": y, "r": lerpf(0.026, 0.034, y / top) * main.GLASS_SIZE, "tilt": Vector2(0.05 * sin(k * 60.0), 0.05 * cos(k * 47.0)), "tint": main.WHISKY}
+	create_tween().tween_method(rises, 0.0, 1.0, 1.75)
+	await _wait(1.5)
+	await _shot("20_to_the_top")
+	await _wait(0.6)
+	ruth.hold_at = {}
+	_look(_head(ruth), 0.7)
+	await voice.say("r_carry")
+	_look(GLASS_AT + Vector3(0, 0.05, 0), 0.6)
+	may_use = true
+	_seen.clear()
+	await _wait_event("use", "E     TAKE THE GLASS")
+	may_use = false
+	_sfx("cup", GLASS_AT, [glass], -6.0)
+	_carry_full(glass)
+	main.release_player()
+	cinema.bars(false)
+	cinema.prompt("WALK SLOWLY     STAND STILL WHEN IT SWAYS")
+	get_tree().create_timer(7.0, false).timeout.connect(func(): if not _full.is_empty(): cinema.prompt(""))
+	# she goes ahead with the bread. Her steps are the way
+	_walk(ruth, [Vector3(12.1, 0, 0.2), Vector3(10.4, 0, 0.0), Vector3(7.4, 0, 0.0), Vector3(4.6, 0, 0.0), Vector3(2.95, 0, -0.35), Vector3(2.7, 0, -1.6), Vector3(2.45, 0, -2.3)], 0.72)
+	if bot:
+		_bot_glass()
+	var home: Vector3 = father.life._cup_home
+	var near := false
+	while not (near and _seen.has("use")):
+		await get_tree().process_frame
+		if ruth.act == "" and ruth.nav_path.is_empty() and ruth.global_position.x < 3.0:
+			_put(ruth, Vector3(1.95, 0, -2.2), Vector3(1.95, 0, 0), "sit")
+			ruth.life.hold = true
+		var by: bool = Vector2(home.x - main.player.global_position.x, home.z - main.player.global_position.z).length() < 1.35
+		if by != near:
+			near = by
+			may_use = near
+			_seen.erase("use")
+			cinema.prompt("E     PUT IT DOWN" if near else "")
+	may_use = false
+	cinema.prompt("")
+	var spilt: int = _full.spilt
+	main.player.seated = true
+	cinema.bars(true, 0.8)
+	# he takes it out of your hands
+	var from_here: Vector3 = glass.global_position
+	main.held = null
+	main.live.set_held(null)
+	glass.reparent(main.house, true)
+	_full.clear()
+	father.life._ordered = true
+	father.hold_at = {false: from_here}
+	_look(home, 0.7)
+	create_tween().tween_property(glass, "global_transform", Transform3D(Basis(), home), 0.7).set_trans(Tween.TRANS_SINE)
+	main.live.touch(glass, 1.4)
+	await _wait(0.7)
+	_sfx("cup", home, [glass], 2.0)
+	father.hold_at = {}
+	hum.stop()
+	_hush(0.9, 0.8)
+	await _wait(0.9)
+	_look(_head(father), 0.8)
+	# all of it, in one go
+	father.life.hold = false
+	father.life.act_out([{"t": 0.5, "l": home + Vector3(0, 0.05, 0), "arc": 0.04, "go": func(): father.life._carry = true},
+		{"t": 0.6, "l": "mouth", "arc": 0.02, "mouth": 0.3},
+		{"t": 0.7, "mouth": 0.3, "begin": ["gulp", 6.0, "mouth"], "look": Vector3(0.3, 0, 0)}, {"t": 0.7, "mouth": 0.3, "begin": ["gulp", 7.0, "mouth"], "look": Vector3(0.36, 0, 0)},
+		{"t": 0.7, "mouth": 0.3, "begin": ["gulp", 6.0, "mouth"], "look": Vector3(0.42, 0, 0)},
+		{"t": 0.5, "l": home + Vector3(0, 0.05, 0), "arc": 0.02, "look": Vector3.ZERO, "hit": ["cup", 7.0, "cup"], "go": father.life._put_cup_back}, {"t": 0.6, "l": "free"}])
+	main.live.liquid = {}
+	await _wait(1.9)
+	await _shot("20c_in_one_go")
+	await _wait(1.9)
+	father.life.hold = true
+	father.watch = danny.head
+	await _wait(0.6)
+	if spilt == 0:
+		await voice.say("f_drop")
+		await _wait(0.8)
+	else:
+		voice.say("f_short")
+		await _wait(1.4)
+		_look(_head(danny), 0.8)
+		danny.life.shake_head()
+		danny.watch = father.head
+		await _wait(2.6)
+		await voice.say("n_fault")
+	father.watch = null
+	await cinema.black(1.0, 0.7)
+
+
+## Over the rim it goes, and onto his floor. He hears that. You get to hear nothing at all.
+func _spilled(at: Vector3, times: int) -> void:
+	var floor_at := Vector3(at.x, 0.01, at.z)
+	for i in 7:
+		var to := floor_at + Vector3(randf_range(-0.16, 0.16), 0, randf_range(-0.16, 0.16))
+		main.live.add_drop(at + Vector3(randf_range(-0.03, 0.03), 0.08, randf_range(-0.03, 0.03)), to, 0.42 + 0.05 * i)
+		get_tree().create_timer(0.42 + 0.05 * i, false).timeout.connect(func(): _sfx("drop", to, [], 9.0))
+	main.scanner.add_touch(floor_at, 0.4, 2.5)
+	await _wait(0.6)
+	hum.stop()
+	_hush(1.0, 0.2)
+	if times == 1:
+		_shot("20b_spilt")
+	await _wait(2.4)
+	if _full.is_empty():
+		return
+	if times == 1: # Danny has a cloth in his hand before anybody has said a word
+		var home := Vector3(1.95, 0, -0.62)
+		danny.life.hold = false
+		danny.act = ""
+		danny.global_position = Vector3(2.4, 0, -0.4)
+		danny.pace = 1.6
+		var way: PackedVector3Array = main.stalker.way(danny.global_position, floor_at)
+		way.resize(maxi(way.size() - 1, 0))
+		way.append(floor_at + (danny.global_position - floor_at).normalized() * 0.55)
+		danny.follow(way)
+		await _until(func(): return danny.nav_path.is_empty() or _full.is_empty(), 12.0)
+		if _full.is_empty():
+			return
+		_face(danny, floor_at)
+		danny.become("kneel", 0.4)
+		voice.say("d_ill")
+		for i in 6:
+			danny.hold_at = {true: floor_at + Vector3(0.12 * (1 if i % 2 == 0 else -1), 0.05, 0.05)}
+			_sfx("cloth", floor_at, [], 5.0)
+			await _wait(0.42)
+		danny.hold_at = {}
+		danny.become("", 0.4)
+		await _wait(0.4)
+		if _full.is_empty():
+			return
+		danny.follow(main.stalker.way(danny.global_position, Vector3(2.5, 0, -0.3)))
+		get_tree().create_timer(9.0, false).timeout.connect(func():
+			if not _full.is_empty():
+				_put(danny, home, Vector3(1.95, 0, -2.2), "sit"))
+	if not _full.is_empty():
+		hum.play()
+		_hush(0.0, 2.0)
+
+
+func _bot_glass() -> void:
+	await _wait(0.8)
+	await _look(Vector3(8.0, 1.1, 0.1), 0.6)
+	await _bot_go(Vector3(11.6, 0, 0.1))
+	main.player.autopilot = Vector3(0, 0, -1) # it walks as people walk, and it does not stop in time
+	var t := 0.0
+	while _full.get("spilt", 1) == 0 and t < 9.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	main.player.autopilot = Vector3.ZERO
+	print("bot: spilt after %.1f s, %.1f m" % [t, 11.6 - main.player.global_position.x])
+	await _wait(7.5)
+	await _shot("20b_danny_cleans_up")
+	await _bot_go(Vector3(0.25, 0, -2.0))
+	await _look(father.life._cup_home, 0.4)
+	await _shot("20bb_full")
+	await _wait(0.4)
+	main._toggle_grab()
+
+
+## He has heard about it, and he wants to see it. Then he wants to have it.
+func _his_trick() -> void:
+	father.watch = main.player.camera
+	_look(_head(father), 1.0)
+	danny.life.hold = true
+	await voice.say("f_trick")
+	ruth.life.hold = true
+	_hush(0.8, 0.6)
+	_seen.clear()
+	await _wait_event("scan", "SPACE     CLICK")
+	father.life.hold = true
+	await _wait(1.6)
+	await _shot("21a_show_me")
+	await _wait(0.8)
+	await voice.say("f_again")
+	main.scanner.clear()
+	await _wait_event("scan", "SPACE     CLICK")
+	await _wait(1.8)
+	main.scanner.start_fade()
+	_hush(1.0, 0.6)
+	await _wait(1.3)
+	# and then he opens his own mouth
+	father.watch = null
+	father.life.hold = false
+	father.life.act_out([{"t": 0.8, "lean": 0.7, "mouth": 0.0, "look": Vector3(0.1, 0, 0)}, {"t": 0.5, "lean": 0.7, "mouth": 0.55, "begin": ["gulp", 0.0, "mouth"]},
+		{"t": 0.09, "mouth": 0.12, "lean": 0.7}, {"t": 2.6, "lean": 0.7, "mouth": 0.1, "look": Vector3(0.05, 0.3, 0.0)}])
+	await _wait(1.34)
+	he_clicks(11.0, 6.5)
+	danny.life.flinch()
+	await _wait(0.55)
+	await _shot("21aa_he_does_it_too")
+	_look(Vector3(1.05, 1.5, 3.0), 0.75) # it has gone past you
+	await _wait(1.5)
+	danny.life.hold = true
+	voice.say("n_tock")
+	await _wait(0.6)
+	await _shot("21ab_your_own_shadow")
+	await _wait(2.6)
+	_look(_head(father), 0.9)
+	await _wait(1.0)
+	father.watch = main.player.camera
+	await voice.say("f_purpose")
+	await _wait(0.6)
+	father.watch = null
+	_hold(false)
+	_hush(0.3, 1.5)
+
+
+## His click: the wave goes out from his mouth, and shows what he has in front of him. You stand in
+## the way of it too: behind you there is your shadow.
+func he_clicks(far: float, hold: float) -> void:
+	var at: Vector3 = father.figure.mouth
+	_sfx("tock", at)
+	at.y = minf(at.y, main.player.camera.global_position.y - 0.1) # (so that yours is as tall as you)
+	main.scanner.scan(at, far, hold, 1.0)
+
+
+## Why it has to be tonight.
+func _not_on_monday() -> void:
+	_look(_head(father), 1.0)
+	voice.say("f_school")
+	await _wait(1.3)
+	danny.life.hold = true
+	await _look(_head(danny), 0.9)
+	await _wait(2.1)
+	ruth.life.hold = true
+	await _look(_head(ruth), 1.0)
+	await _wait(1.0)
+	var plate: Node3D = main.house.find_child("RuthPlate", true, false)
+	ruth.life.act_out([{"t": 0.7, "r": plate.global_position + Vector3(-0.17, 0.03, 0.02), "look": Vector3(0.1, 0.4, 0.0), "hit": ["fork", -4.0]}, {"t": 2.0}])
+	await _wait(0.9)
+	await _shot("21ab_she_puts_down_her_fork")
+	await voice.say("n_fork")
+	await _wait(0.8)
+	danny.life.hold = false
+	ruth.life.hold = false
+	await _wait(2.4)

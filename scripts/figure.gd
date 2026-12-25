@@ -1,4 +1,5 @@
 extends Node3D
+
 ## The body a person wears (npc.gd): sculpted by tools/gen_people.mjs, stored in
 ## models/<name>.body, moved by the person's joints on the graphics card. One body is seen
 ## in five different ways, each its own shader over the same dots:
@@ -11,20 +12,27 @@ extends Node3D
 ## and a plain one for the sighted view. The echo's rays hit simple hulls round each bone.
 
 const DOT_LAYER := 11
+
+
 const HEARD_LAYER := 12
 const BLACK_LAYER := 13
 const NEVER := -1.0e6
 const PUFF_SLOTS := 48         # the last 3 seconds of breath...
 const PUFF_RATE := 16.0        # ...this finely (per second): fine enough for syllables
+
+
 const COLOURS := {
 	"father": [Color(0.7, 0.5, 0.43), Color(0.46, 0.44, 0.38), Color(0.3, 0.28, 0.25)],
 	"danny": [Color(0.78, 0.6, 0.5), Color(0.16, 0.24, 0.2), Color(0.16, 0.11, 0.08)],
 	"ruth": [Color(0.8, 0.63, 0.54), Color(0.3, 0.32, 0.42), Color(0.2, 0.13, 0.09)],
 }
 
+
 static var _cache := {}        # name -> what load_body returns
 
 var who := ""
+
+
 var body: Dictionary
 var joints: Array = []         # Node3D, one per bone, in the file's order
 var breath := 0.0              # the chest and the belly fill (-1..1)
@@ -43,6 +51,7 @@ var _left := 1.0               # how much of the echo's light is still on them
 var _leaving := false
 var _clock := 0.0
 var seen := 0.0                # how much of the echo's light is on them now (0..1)
+var reek := 1.0                # how much of a smell there is to smell (story.gd)
 var steady := false            # fear does not shake what is this close (caught.gd)
 
 
@@ -226,6 +235,9 @@ func _process(delta: float) -> void:
 	if joints.is_empty() or not is_visible_in_tree():
 		return
 	_pose_rows()
+	if hand_heat > 0.0:
+		_mat.live.set_shader_parameter("hand_xf", (joints[4].global_transform * _hand).affine_inverse())
+		_mat.live.set_shader_parameter("hand_k", hand_heat)
 	for way in ["scan", "live", "heard", "stink", "black", "sighted", "hair"]: # (the breath hangs in the air)
 		if _mat.has(way):
 			_mat[way].set_shader_parameter("bones", _rows)
@@ -327,6 +339,7 @@ func breathe_out(level: float) -> void:
 
 ## How well you can smell them (0..1): the haze, and the colour of the dirt.
 func set_smell(level: float) -> void:
+	level *= reek
 	for way in ["scan", "live", "stink", "breath"]:
 		if _mat.has(way):
 			_mat[way].set_shader_parameter("smell", level)
@@ -345,3 +358,23 @@ func flash_leg(right: bool, level: float, tint: Color) -> void:
 func drip_point(k: int) -> Vector3:
 	var d: Array = body.drips[k % body.drips.size()]
 	return joints[d[0]].global_transform * d[1]
+
+
+# A hand has struck this face, flat. Heat is a thing you see: it stays there, and glows.
+var hand_heat := 0.0            # how much of it is left (1: just now)
+
+
+var _hand := Transform3D()      # the hand, as the head sees it
+
+
+func strike(left_cheek: bool, eyes := Vector3.INF, turned := 0.0) -> void:
+	var s := -1.0 if left_cheek else 1.0
+	var flat := Vector3(s, 0.05, -0.3).normalized()
+	if eyes != Vector3.INF: # as whoever watches will see it, when the head has turned
+		var to: Vector3 = (joints[4].global_transform.affine_inverse() * eyes).normalized().rotated(Vector3.UP, -turned)
+		flat = flat.lerp(to, 0.75).normalized()
+	var along := Vector3(s * 0.1, 0.66, 0.75) # the fingers point back and up, past the ear
+	along = (along - flat * along.dot(flat)).normalized()
+	var across := along.cross(flat).normalized()
+	_hand = Transform3D(Basis(across, along, across.cross(along)), body.mouth + Vector3(s * 0.058, 0.03, 0.062))
+	hand_heat = 1.0

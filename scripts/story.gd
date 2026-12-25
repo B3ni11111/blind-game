@@ -20,7 +20,7 @@ func begin(chapter: int) -> void:
 
 
 func _run(c: int) -> void:
-	while c <= 8:
+	while c <= 10:
 		main.checkpoint(c)
 		_reset()
 		print("story: chapter %d at t=%.1f" % [c, main._t])
@@ -30,10 +30,12 @@ func _run(c: int) -> void:
 			2: await _the_guest()
 			3: await _hide_and_seek()
 			4: await _supper()
-			5: await _her_records()
-			6: await _at_night()
-			7: await _the_knife()
-			8: await _the_rain()
+			5: await _the_wood()
+			6: await _the_fire()
+			7: await _her_records()
+			8: await _at_night()
+			9: await _the_knife()
+			10: await _the_rain()
 		c += 1
 		if only:
 			get_tree().quit()
@@ -67,6 +69,9 @@ func _process(delta: float) -> void:
 	_line_wait -= delta
 	_breathes(delta)
 	_swings(delta)
+	_sways(delta)
+	_carry_things()
+	_reeks(delta)
 	_crowd_moves()
 	_dances(delta)
 	if main._ending != "":

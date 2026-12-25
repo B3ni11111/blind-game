@@ -8,6 +8,8 @@ const House := preload("res://scripts/house.gd")
 const GATE := Vector3(-2.0, 0.0, 13.4)
 const SWING := Vector3(-5.2, 2.45, 9.2)   # where it hangs from
 const ROPE := 1.97
+const PUDDLE := Vector3(-0.95, 0.0, 8.35)
+const BLOCK := Vector3(1.5, 0.0, 7.0)
 
 var h: Node3D
 
@@ -21,6 +23,15 @@ func build(house: Node3D) -> void:
 	h.paint(House.C_TILE)
 	for i in 9: # stepping stones to the door
 		h.box(Vector3(-2.0 + 0.12 * sin(i * 2.4), 0.006, 12.9 - i * 0.86), Vector3(0.78, 0.012, 0.52), House.SOLID, "PathStone")
+	# puddles, where the ground gives
+	for p in [[PUDDLE, 0.62], [Vector3(-3.3, 0, 11.4), 0.34], [Vector3(0.9, 0, 10.6), 0.42]]:
+		h.cyl(p[0] + Vector3(0, 0.004, 0), p[1], 0.006, House.GLASS, "Puddle")
+	# where he chops the wood: a block, and what is left of an apple tree
+	h.paint(House.C_WOOD)
+	h.cyl(BLOCK + Vector3(0, 0.21, 0), 0.23, 0.42, House.SOLID, "ChoppingBlock")
+	for i in 5:
+		h.cyl(Vector3(2.75 + 0.02 * (i % 2), 0.1 + 0.17 * (i / 3), 6.3 + 0.2 * (i % 3) + 0.1 * (i / 3)), 0.095, 1.5 - 0.12 * i, House.SOLID, "AppleTrunk").rotation_degrees.z = 90
+	h.cyl(Vector3(3.3, 0.14, 8.3), 0.16, 0.28, House.SOLID, "AppleStump")
 	_fence()
 	_tree()
 	_car()

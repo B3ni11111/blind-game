@@ -135,7 +135,8 @@ func pose(delta: float) -> void:
 	if _shine and sitting:
 		_shine.set_shader_parameter("level", clampf(p.figure.seen * 0.8 + law.sound_sight.light_at(p.hand_r.global_position) * 0.5, 0.0, 1.0))
 	if not idle:
-		_drop_it(delta)
+		if not (_ordered and p.act == "" and p.nav_path.is_empty()): # (told to, and only just come to a stop: in a moment)
+			_drop_it(delta)
 	elif not hold or _ordered:
 		_t += delta
 		if _step.is_empty() or _t >= float(_step.t):
@@ -155,6 +156,12 @@ func pose(delta: float) -> void:
 		_munch = move_toward(_munch, 1.0 if _step.get("munch", false) else 0.0, delta * 4.0)
 	face = face.lerp(_look, minf(1.0, delta * 3.0))
 	p.spine.rotation.x -= lean * (0.34 if p.look == "father" else 0.2)
+	if lean > 1.0 and not sitting: # further down than a back goes: from the hips, and those go back
+		var more: float = (lean - 1.0) * 0.24
+		p.hips.rotation.x -= more
+		p.hips.position.z += 0.24 * more
+		p.hip_l.rotation.x += more * 0.86
+		p.hip_r.rotation.x += more * 0.86
 	p.hips.position.x += _sway
 	p.spine.rotation.z += _sway * 1.6
 	for right in _hands:

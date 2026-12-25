@@ -137,9 +137,11 @@ func note_now() -> Array:
 ## Where it can be played: where the disc is, then the rooms the colour gets to from there:
 ## [a corner, the other corner, where it comes in, from which room]
 const PLACES := {
-	"living": [Vector3(-1.72, 0.9, -2.8),
-		[Vector3(-4.25, 0.0, -3.08), Vector3(4.1, 2.6, 3.08)],
-		[Vector3(4.1, 0.0, -0.75), Vector3(10.3, 2.6, 0.75), Vector3(4.1, 1.0, 0.0), 0]],
+	"ruths": [Vector3(14.58, 3.6, 1.0),
+		[Vector3(10.1, 2.7, 0.72), Vector3(15.48, 5.3, 5.08)],
+		[Vector3(4.3, 2.7, -0.72), Vector3(15.5, 5.3, 0.72), Vector3(12.45, 3.7, 0.7), 0],
+		[Vector3(15.5, 2.7, -0.75), Vector3(17.5, 5.3, 5.1), Vector3(15.5, 3.7, 0.0), 1],
+		[Vector3(14.1, 0.0, 0.7), Vector3(17.5, 2.7, 5.1), Vector3(16.7, 2.7, 2.4), 2]],
 }
 
 func play_in(place: String) -> void:

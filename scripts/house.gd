@@ -104,6 +104,15 @@ func _ready() -> void:
 	Upstairs.new().build(self)
 	preload("res://scripts/house_outside.gd").new().build(self)
 	School.new().build(self)
+	Props.axe(self, "Axe", Vector3(0, -30, 0)).remove_from_group("grabbable")
+	Props.coin(self, "Coin", Vector3(0, -30, 0))
+	Props.basket(self, "WoodBasket", Vector3(0, -30, 0)).set_meta("tell", "basket")
+	for i in 3:
+		Props.half_log(self, "WoodPiece%d" % i, Vector3(0, -30, 0))
+	paint(C_WOOD)
+	interactive(cyl(Vector3(0, -30, 0), 0.085, 0.3, SOLID, "WoodWhole"))
+	food(Props.school_bag(self, "DannysBag", Vector3(0, -30, 0)), Color(1.0, 0.16, 0.1))
+	Props.shoes(self, "YourShoes", Vector3(0, -30, 0), C_RED).remove_from_group("grabbable")
 	preload("res://scripts/house_last.gd").new().build(self)
 	_register_rooms()
 
@@ -395,12 +404,9 @@ func _build_living_room() -> void:
 	paint(C_BEIGE)
 	box(Vector3(-3.3, 0.53, -0.1), Vector3(0.5, 0.05, 0.6), SOLID, "Blanket")
 
-	# Side table + lamp, floor lamp, plants
-	paint(C_WOOD)
-	box(Vector3(-3.5, 0.3, -1.65), Vector3(0.4, 0.6, 0.4), HOLLOW, "SideTable")
-	lamp_table(Vector3(-3.5, 0.6, -1.65))
+	# Floor lamp, plants
 	lamp_floor(Vector3(-3.4, 0, 1.75))
-	plant(Vector3(-3.6, 0, -2.65))
+	plant(Vector3(-3.68, 0, 2.66))
 	plant(Vector3(3.6, 0, 0.9), 0.8)
 
 	# Rug + coffee table with things on it
@@ -434,7 +440,7 @@ func _build_living_room() -> void:
 	var banana := food(cyl(Vector3(1.5, 0.87, -1.32), 0.018, 0.17, SOLID, "Banana"), Color(1.0, 0.9, 0.2))
 	banana.rotation_degrees = Vector3(0, 30, 80)
 
-	_records()
+	_fireplace()
 
 	# Bookshelf against the south wall
 	shelf(Vector3(2.5, 0, 2.85), 0, 1.2, 1.9, 0.3, 4)
@@ -480,27 +486,66 @@ func _build_living_room() -> void:
 			box(Vector3(x, 0.2, 2.85), Vector3(0.085, 0.06, 0.14), SOLID, "Shoe")
 
 
-## Their mother's records, and the suitcase player on top of them (scripts/song.gd, story.gd).
-const RECORDS_Z := -2.7          # the spines
-const DISC_AT := Vector3(-1.78, 0.873, -2.84)
+## The fire in the living room (scripts/fire.gd). His armchair stands in front of it.
+const HEARTH := Vector3(-2.3, 0.15, -2.76)
+
+func _fireplace() -> void:
+	paint(C_WALL.darkened(0.25))
+	for s in [-1, 1]:
+		box(Vector3(-2.3 + s * 0.63, 0.41, -2.78), Vector3(0.26, 0.82, 0.44), SOLID, "HearthSide")
+	box(Vector3(-2.3, 1.0, -2.78), Vector3(1.52, 0.36, 0.44), SOLID, "HearthTop")
+	box(Vector3(-2.3, 1.94, -2.86), Vector3(1.1, 1.32, 0.28), SOLID, "ChimneyBreast")
+	box(Vector3(-2.3, 0.025, -2.42), Vector3(1.6, 0.05, 0.38), SOLID, "HearthStone")
+	paint(C_DARKWOOD)
+	box(Vector3(-2.3, 1.205, -2.74), Vector3(1.7, 0.05, 0.54), SOLID, "Mantel")
+	for i in 3: # what burns
+		var at: Vector3 = [Vector3(-2.3, 0.09, -2.84), Vector3(-2.33, 0.09, -2.68), Vector3(-2.26, 0.175, -2.77)][i]
+		cyl(at, 0.05, 0.56, SOLID, "BurningLog").rotation_degrees = Vector3(0, [4.0, -7.0, 22.0][i], 90)
+	paint(C_METAL)
+	cyl(Vector3(-1.5, 0.36, -2.62), 0.009, 0.72, SOLID, "Poker").rotation_degrees.z = 6
+	# on the mantel: a clock that has stopped, two candlesticks, a picture with its face to the wall
+	paint(C_DARKWOOD)
+	box(Vector3(-2.3, 1.33, -2.84), Vector3(0.2, 0.2, 0.1), HOLLOW, "MantelClock")
+	box(Vector3(-1.86, 1.33, -2.93), Vector3(0.16, 0.2, 0.02), SOLID, "PictureTurned").rotation_degrees.x = -9
+	paint(C_METAL)
+	for s in [-1, 1]:
+		cyl(Vector3(-2.3 + s * 0.68, 1.31, -2.76), 0.018, 0.16, SOLID, "Candlestick")
+	_armchair(Vector3(-0.72, 0, -1.95), 68.0)
+
+
+## Deep, worn, and his. (It faces -z when it is not turned.)
+func _armchair(pos: Vector3, yaw: float) -> void:
+	paint(C_FABRIC.darkened(0.3))
+	var g := group(pos, yaw)
+	box(Vector3(0, 0.2, 0), Vector3(0.72, 0.4, 0.68), SOLID, "ArmchairSeat", g)
+	box(Vector3(0, 0.62, 0.33), Vector3(0.78, 0.86, 0.16), SOLID, "ArmchairBack", g)
+	for s in [-1, 1]:
+		box(Vector3(s * 0.4, 0.31, 0.02), Vector3(0.14, 0.62, 0.7), SOLID, "ArmchairArm", g)
+
+
+## Their mother's records, and the suitcase player on top of them, in Ruth's room (scripts/song.gd,
+## story/records.gd). Built as if they stood downstairs, where they once stood: UP_THERE moves them.
+const UP_THERE := Vector3(16.3, 2.7, 3.8)
+const RECORDS_Z := 1.1           # the spines
+const DISC_AT := Vector3(14.52, 3.573, 0.96)
 
 func _records() -> void:
 	paint(C_DARKWOOD)
-	box(Vector3(-2.15, 0.17, -2.86), Vector3(1.5, 0.3, 0.34), HOLLOW, "RecordCabinet")
-	box(Vector3(-2.15, 0.75, -2.86), Vector3(1.5, 0.03, 0.36), SOLID, "RecordCabinetTop")
+	box(UP_THERE + Vector3(-2.15, 0.17, -2.86), Vector3(1.5, 0.3, 0.34), HOLLOW, "RecordCabinet")
+	box(UP_THERE + Vector3(-2.15, 0.75, -2.86), Vector3(1.5, 0.03, 0.36), SOLID, "RecordCabinetTop")
 	for s in [-1, 1]:
-		box(Vector3(-2.15 + s * 0.735, 0.53, -2.86), Vector3(0.03, 0.42, 0.34), SOLID, "RecordCabinetSide")
+		box(UP_THERE + Vector3(-2.15 + s * 0.735, 0.53, -2.86), Vector3(0.03, 0.42, 0.34), SOLID, "RecordCabinetSide")
 	var x := -2.86
 	var n := 0
 	while x < -1.47:
 		var w := rng.randf_range(0.014, 0.034)
 		var tall := rng.randf_range(0.305, 0.322)
 		paint(Color.from_hsv(rng.randf(), 0.4, 0.6))
-		var r := box(Vector3(x + w / 2.0, 0.32 + tall / 2.0, RECORDS_Z - 0.157 + rng.randf_range(-0.012, 0.006)), Vector3(w - 0.002, tall, 0.314), SOLID, "Record")
+		var r := box(UP_THERE + Vector3(x + w / 2.0, 0.32 + tall / 2.0, -2.857 + rng.randf_range(-0.012, 0.006)), Vector3(w - 0.002, tall, 0.314), SOLID, "Record")
 		r.set_meta("record", n)
 		x += w
 		n += 1
-	record_player(Vector3(-1.72, 0.765, -2.85))
+	record_player(UP_THERE + Vector3(-1.72, 0.765, -2.85))
 	# the last piece of a broken plate (on the floor when the story puts it there)
 	paint(C_WHITE)
 	var piece := interactive(box(Vector3(0, -30, 0), Vector3(0.1, 0.012, 0.07), GLASS, "PlatePiece"))
@@ -518,7 +563,7 @@ func record_player(at: Vector3, tag := "") -> void:
 	var lid := box(at + Vector3(0, 0.255, -0.145), Vector3(0.42, 0.34, 0.04), HOLLOW, "RecordPlayerLid" + tag)
 	lid.rotation_degrees.x = -7.0
 	paint(C_BLACK)
-	interactive(cyl(at + DISC_AT - Vector3(-1.72, 0.769, -2.85), 0.142, 0.012, SOLID, "Platter" + tag))
+	interactive(cyl(at + Vector3(-0.06, 0.104, 0.01), 0.142, 0.012, SOLID, "Platter" + tag))
 	var arm := Node3D.new()
 	arm.name = "ToneArm" + tag
 	arm.position = at + Vector3(0.145, 0.125, -0.1)

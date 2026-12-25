@@ -8,6 +8,8 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://shaders/figure.gdshaderinc"
 #include "res://shaders/song.gdshaderinc"
+#include "res://shaders/fire_light.gdshaderinc"
+uniform float fire_k = 0.0;    // 1: nothing between them and the fire
 uniform float now = 0.0;
 uniform vec4 amb[14];          // what is making noise: place, and how loud it is to you
 uniform float amb_r[14];
@@ -26,8 +28,24 @@ uniform float smell = 0.0;
 uniform float gain = 1.0;
 uniform float loud = 0.0;      // a loud place (echo_fixed.gdshader)
 uniform float ghost = 0.0;     // somebody who is only remembered: made of the music (0 scattered .. 1 there)
+uniform mat4 hand_xf;          // a hand has struck here, flat: from the world to that hand (x across, y along the fingers)
+uniform float hand_k = 0.0;    // and how hot it still is
 varying vec3 v_col;
 varying float v_soft;
+
+float finger(vec2 q, vec2 a, vec2 b, float r) {
+	vec2 e = b - a;
+	return 1.0 - smoothstep(r * 0.7, r * 1.25, length(q - a - e * clamp(dot(q - a, e) / dot(e, e), 0.0, 1.0)));
+}
+
+float hand_shape(vec2 q) {
+	float s = 1.0 - smoothstep(0.8, 1.1, length((q - vec2(0.0, -0.016)) / vec2(0.029, 0.028)));
+	for (int i = 0; i < 4; i++) {
+		float x = -0.0275 + 0.0183 * float(i);
+		s = max(s, finger(q, vec2(x, 0.012), vec2(x * 1.42, 0.056 + 0.012 * float(i == 1 || i == 2) - 0.008 * float(i == 3)), 0.0056));
+	}
+	return max(s, finger(q, vec2(-0.026, -0.016), vec2(-0.058, 0.016), 0.0066));
+}
 
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
@@ -39,7 +57,7 @@ void vertex() {
 	float cam_d = distance(cam, p);
 	vec3 to_cam = (cam - p) / max(cam_d, 1e-3);
 	float nv = dot(n, to_cam);
-	float want = cam_d * 0.0031;
+	float want = cam_d * 0.00404 / abs(PROJECTION_MATRIX[1][1]); // (closer through a narrow lens, too)
 	float share = (sp * sp) / (want * want);
 	float open = mix(0.05, 1.5, cd.z) * (cd.y > 1.5 && cd.y < 2.5 ? 0.75 : 1.0) * shown(cd.y);
 	bool wood = cd.y > 3.5 && cd.y < 4.5;
@@ -89,9 +107,23 @@ void vertex() {
 		felt = 0.0;
 		heard = 0.0;
 	}
+	if (fire_k > 0.003 && cd.y < 6.5) { // the side of them that faces a fire
+		float warm = fire_on(p, n, 0.03) * fire_k;
+		if (warm > 0.003) warm *= mix(0.06, 1.0, fire_past_them(p));
+		painted += fire_tint(p) * (wood ? vec3(1.0, 0.35, 0.3) : vec3(1.0)) * warm * (0.25 + 1.25 * warm) * open * 1.7;
+	}
+	bool burnt = false;
+	if (hand_k > 0.003 && (cd.y < 0.5 || cd.y > 1.5 && cd.y < 2.5)) { // (hair does not hide it)
+		vec3 q = (hand_xf * vec4(p, 1.0)).xyz;
+		if (abs(q.z) < 0.09 && nv > 0.05) {
+			float s = hand_shape(q.xy / 1.5) * hand_k * (cd.y < 0.5 ? 1.0 : 0.8);
+			burnt = s > 0.05;
+			painted += vec3(0.62, 0.13, 0.035) * s * (0.85 + 0.15 * sin(now * 2.2 + cd.x * 20.0));
+		}
+	}
 	float lit = max(painted.r, max(painted.g, painted.b));
-	bool on = nv > -0.08 && cd.x < share && max(max(felt, heard), lit) > 0.004;
-	v_soft = max(heard, lit * 0.6) > felt ? 1.0 : 0.0;
+	bool on = nv > -0.08 && cd.x < (burnt ? share * 4.0 : share) && max(max(felt, heard), lit) > 0.004;
+	v_soft = burnt ? 0.25 : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
 	v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85 - 0.75 * loud) * heard * gain : tint * felt * gain) + painted;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);

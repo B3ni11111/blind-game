@@ -18,6 +18,7 @@ uniform vec3 basis_x[4];  // the scan's yaw basis (columns), inverse = transpose
 uniform vec3 basis_z[4];
 uniform float t0[4];       // when the wave left
 uniform float fade[4];     // 1 = fresh, 0 = gone (fades while you walk)
+uniform vec4 wet = vec4(0.0);  // whose click it was: 1 is his (slow, and wet: big soft dots, and the colour of his breath)
 uniform int face_res = 60;
 uniform float now = 0.0;
 uniform float wave_speed = 16.0;
@@ -40,7 +41,9 @@ uniform float tremble = 0.0;         // fear: the dots shake (0..1)
 // draws whatever faces the sky, as far out as `rain_reach` from you.
 uniform float rain_out = 0.0;
 uniform float rain_reach = 30.0;
+uniform vec4 rain_quiet = vec4(0.0); // (x0, z0, x1, z1) a place where the ground is soft, and the rain makes no sound
 #include "res://shaders/song.gdshaderinc"
+#include "res://shaders/fire_light.gdshaderinc"
 
 const vec3 F_RIGHT[6] = vec3[](vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(1, 0, 0));
 const vec3 F_UP[6] = vec3[](vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
@@ -74,6 +77,7 @@ void vertex() {
 	bool edge = cd.w - mat > 0.25;
 	float h = hash(wpos.xz * 3.1 + wpos.y * 7.7);
 	float best = 0.0;
+	float his = 0.0;
 	int R = face_res;
 	for (int k = 0; k < 4; k++) {
 		if (fade[k] <= 0.001) continue;
@@ -117,6 +121,8 @@ void vertex() {
 		}
 		if (!edge && nrm.y < -0.5) b *= 0.16; // the ceiling: barely there, it says nothing about where you are
 		b *= 1.0 + 0.7 * exp(-age * 18.0); // the ring: a little brighter as the wave passes
+		if (wet[k] > 0.0) b = (b * 1.1 + 0.16 * smoothstep(far, far * 0.6, dist) * (0.4 + 0.6 * facing)) * (edge ? 0.7 : 1.0);
+		his = b * fade[k] > best ? wet[k] : his;
 		best = max(best, b * fade[k]);
 	}
 	// Touch: the patch of surface under your hand shows, whether or not an echo reached it.
@@ -143,7 +149,9 @@ void vertex() {
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
 	// (dry: under the porch, and indoors. The upper floor stands east of x 4.2, up to z 5.1)
 	bool sky = wpos.z > 5.42 ? (wpos.x < 4.75 || wpos.y > 2.62) : (wpos.y > 2.62 && (wpos.x < 4.24 || wpos.z > 5.1 || wpos.y > 5.28));
-	if (rain_out > 0.003 && sky) {
+	vec2 soft = wpos.xz + (h - 0.5) * 0.14;
+	bool quiet = wpos.y < 0.1 && all(greaterThan(soft, rain_quiet.xy)) && all(lessThan(soft, rain_quiet.zw));
+	if (rain_out > 0.003 && sky && !quiet) {
 		float dc = length(to_cam);
 		float open = max(max(nrm.y, 0.0), 0.1 + 0.25 * max(nrm.z, 0.0)); // the wind blows it at the front of the house
 		float drum = mat > 1.5 && mat < 2.5 ? 1.6 : 1.0;
@@ -159,12 +167,24 @@ void vertex() {
 	v_light = max(best, heard);
 	v_edge = edge ? 1.0 : 0.0;
 	v_tint = mix(vec3(0.92, 0.95, 1.0), mix(vec3(0.5, 0.66, 1.0), vec3(0.95, 0.95, 0.9), loud), is_heard); // heard, not echoed: colder
+	v_tint = mix(v_tint, vec3(0.8, 0.95, 0.6), his * 0.8 * (1.0 - is_heard));
 	if (song_k > 0.003 && !away) { // music: its colours lie over everything
 		vec3 sum = v_tint * v_light + song_at(wpos, nrm, TIME) * (edge ? 0.8 : 0.62);
 		float top = max(sum.r, max(sum.g, sum.b));
 		is_heard = max(is_heard, 1.6 * (1.0 - v_light / max(top, 1e-4))); // (wet paint: softer, and wider)
 		v_light = top;
 		v_tint = sum / max(top, 1e-4);
+	}
+	if (fire_at.w > 0.003 && !away) { // a fire: it needs no click
+		float warm = fire_on(wpos, nrm, edge ? 0.6 : 0.0);
+		if (warm > 0.004 && fire_reaches(wpos, edge ? 0.09 : 0.05)) {
+			warm *= fire_past_them(wpos) * (edge ? 0.8 : 1.0);
+			vec3 sum = v_tint * v_light + fire_tint(wpos) * warm;
+			float top = max(sum.r, max(sum.g, sum.b));
+			is_heard = max(is_heard, 0.55 * (1.0 - v_light / max(top, 1e-4)));
+			v_light = top;
+			v_tint = sum / max(top, 1e-4);
+		}
 	}
 	vec4 vc = VIEW_MATRIX * vec4(wpos, 1.0);
 	float cam_d = max(-vc.z, 0.05);
@@ -175,7 +195,8 @@ void vertex() {
 	float big = step(0.985, h2);
 	float size_k = edge ? (0.75 + 0.6 * h2) : (0.55 + 0.7 * h2 * h2 + big * 0.9);
 	v_soft = max(edge ? 0.0 : clamp(h2 * 0.5 + big * 0.5, 0.0, 1.0), min(is_heard, 1.0) * 0.9);
-	size_k *= 1.0 + 0.5 * is_heard;
+	size_k *= (1.0 + 0.5 * is_heard) * (1.0 + (edge ? 0.5 : 1.5) * his);
+	v_soft = max(v_soft, 0.8 * his);
 	v_light *= (0.78 + 0.22 * sin(TIME * (0.8 + h2) + ph * 3.0)) * (1.0 - big * 0.35);
 	vec2 drift = vec2(sin(TIME * 0.7 + ph), cos(TIME * 0.55 + ph * 1.7)) * (edge ? 0.004 : 0.014);
 	float size = max(edge ? 0.0046 : 0.0095, cam_d * 0.00185) * size_k;
