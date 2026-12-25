@@ -89,6 +89,13 @@ func _measure() -> void:
 	_give("fire_map", ImageTexture.create_from_image(img))
 
 
+## It is not in the hearth any more: from now on its light comes from here.
+func spread(at: Vector3) -> void:
+	if _light.distance_to(at) > 0.05:
+		_light = at
+		_measure()
+
+
 func throw_in(how_much := 1.0) -> void:
 	flare = maxf(flare, how_much)
 	main.law.happen("flare", global_position + Vector3(0, 0.2, 0), {"db": 0.0})
@@ -172,14 +179,14 @@ func _process(delta: float) -> void:
 
 
 ## A small flame of its own: a match, a candle. (set where it is, and its "burn")
-func small(wide: float, high: float) -> Node3D:
+func small(wide: float, high: float, much := 0.06, air := 0.0) -> Node3D:
 	var n := Flame.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = FlameShader
 	mat.set_shader_parameter("size", Vector2(wide, high))
-	mat.set_shader_parameter("air", 0.0)
+	mat.set_shader_parameter("air", air)
 	n.mat = mat
-	n.add_child(flames(mat, 0.06))
+	n.add_child(flames(mat, much))
 	add_sibling(n)
 	return n
 

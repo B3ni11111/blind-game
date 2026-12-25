@@ -55,6 +55,7 @@ const LIGHTS := 14          # sounds that light the dots round them at once (ech
 ## 0 = the house as it is .. 1 = dead silent: every background noise dies away, and with it
 ## everything it let you see. (The story uses it for the moments that should frighten.)
 var hush := 0.0
+var whole := false            # so quiet that you hear the whole house at once (story/night.gd): nothing is in the way
 var scanner: Node             # its fixed dots are what the sounds light
 var extra: Array = []         # one more light [level, pos, radius] (weather.gd: rain on the roof)
 var events: Array = []        # what is happening right now, each [level, pos, radius] (happen.gd)
@@ -270,6 +271,8 @@ func loudness_at(base_db: float, unit_size: float, at: Vector3, reach := HEAR_RA
 	if listener == null:
 		return 0.0
 	var d := listener.global_position.distance_to(at)
+	if whole:
+		d = minf(d, 3.0)
 	var k := minf(1.0, unit_size / maxf(d, 0.01))
 	return db_to_linear(base_db) * k * k * (1.0 - smoothstep(reach - 4.0, reach, d))
 
@@ -278,7 +281,7 @@ func loudness_at(base_db: float, unit_size: float, at: Vector3, reach := HEAR_RA
 ## through the house: 1 in the same room or down a clear opening; every closed door,
 ## wall and floor on the way cuts it down (house.transmission).
 func occlusion(at: Vector3) -> float:
-	if house == null:
+	if house == null or whole:
 		return 1.0
 	var r: String = house.room_at(at)
 	if r == "" or _listener_room == "":

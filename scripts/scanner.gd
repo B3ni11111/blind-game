@@ -587,6 +587,19 @@ func comes_apart(from: Vector3, to: Vector3) -> void:
 	_fixed_mat.set_shader_parameter("trip_on", 1.0 if from != to else 0.0)
 
 
+## The whole house at once, seen from outside it: its edges, very faintly, and nothing is hidden by a wall.
+var _whole := 0.0
+
+func set_whole(k: float) -> void:
+	_whole = k
+	_fixed_mat.set_shader_parameter("whole", k)
+
+
+## Smoke hides everything you hear and feel the warmth of, more the further away it is. An echo goes through.
+func set_smoke(k: float) -> void:
+	_fixed_mat.set_shader_parameter("smoke", k)
+
+
 func let_go(open: float, bare: float, beat: float) -> void:
 	_fixed_mat.set_shader_parameter("trip", open)
 	_fixed_mat.set_shader_parameter("trip_bare", bare)
@@ -605,6 +618,9 @@ func _choose_blocks() -> void:
 			var a := Vector3(part.x, 0, part.z) * WorldDots.BLOCK
 			f[1].visible = part.y == (1 if _trip_box.position.y > 2.0 else 0) and a.x < _trip_box.end.x + 0.2 and a.x + WorldDots.BLOCK > _trip_box.position.x - 0.2 \
 				and a.z < _trip_box.end.z + 0.2 and a.z + WorldDots.BLOCK > _trip_box.position.z - 0.2
+			continue
+		if _whole > 0.0:
+			f[1].visible = roundi(part.x * WorldDots.BLOCK / 60.0) == 0 and not (part.y == 0 and part.z >= 2)
 			continue
 		if roundi(part.x * WorldDots.BLOCK / 60.0) != far:
 			f[1].visible = false

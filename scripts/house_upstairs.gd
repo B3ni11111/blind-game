@@ -371,6 +371,11 @@ func _ruths_room() -> void:
 	h.interactive(h.cyl(Vector3(0, -30, 0), 0.058, 0.022, House.SOLID, "WetCloth")).set_meta("hold_rot", Vector3(78, 0, 0))
 	h.paint(House.C_METAL)
 	h.cyl(Vector3(10.27, F + 1.3, 0.9), 0.045, 2.6, House.HOLLOW, "RuthPipe") # (the bath's water comes up through it)
+	# what lies under the hollow board in the corridor (story/night.gd takes it out)
+	h.interactive(h.box(Vector3(0, -30, 0), Vector3(0.62, 0.022, 0.15), House.HOLLOW, "HollowBoard"))
+	House.Props.shoes(h, "SmallShoesA", Vector3(0, -30, 0), Color(0.3, 0.4, 0.7), 0.78).remove_from_group("grabbable")
+	House.Props.shoes(h, "SmallShoesB", Vector3(0, -30, 0), Color(0.7, 0.6, 0.3), 0.92).remove_from_group("grabbable")
+	House.Props.keys(h, "GateKey", Vector3(0, -30, 0)).remove_from_group("grabbable")
 	h.rug(Vector3(12.9, F, 2.75), 2.5, 2.0, House.C_RED)
 	h.picture(Vector3(10.22, F + 1.5, 2.2), 0.5, 0.4, "x")
 	# paper stars, on threads

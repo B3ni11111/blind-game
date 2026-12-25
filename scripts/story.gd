@@ -20,7 +20,7 @@ func begin(chapter: int) -> void:
 
 
 func _run(c: int) -> void:
-	while c <= 10:
+	while c <= 11:
 		main.checkpoint(c)
 		_reset()
 		print("story: chapter %d at t=%.1f" % [c, main._t])
@@ -35,7 +35,8 @@ func _run(c: int) -> void:
 			7: await _her_records()
 			8: await _at_night()
 			9: await _the_knife()
-			10: await _the_rain()
+			10: await _the_smoke()
+			11: await _the_rain()
 		c += 1
 		if only:
 			get_tree().quit()
@@ -80,6 +81,8 @@ func _process(delta: float) -> void:
 		return
 	if _night != "":
 		_keys_jingle(delta)
+		if _night == "hunt":
+			_he_looks(delta)
 		var hunting: bool = main.stalker.enabled and main.stalker.state == 1
 		_tension = move_toward(_tension, clampf(main.fear.level * 1.3, 0.0, 1.0) if hunting else 0.0, delta * 0.9)
 		if _night == "dark":

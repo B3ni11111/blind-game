@@ -145,6 +145,17 @@ func note_now() -> Array:
 ## Where it can be played: where the disc is, then the rooms the colour gets to from there:
 ## [a corner, the other corner, where it comes in, from which room]
 const PLACES := {
+	# (from her room, out through her door, along the corridor, down the stairs, and all through the house below)
+	"last": [Vector3(119.9, 0.95, -1.62),
+		[Vector3(117.9, 0.0, -2.1), Vector3(122.1, 2.6, 2.1)],
+		[Vector3(117.9, 0.0, 2.1), Vector3(122.1, 2.6, 3.4), Vector3(118.97, 1.1, 2.1), 0]],
+	"night": [Vector3(14.58, 3.6, 1.0),
+		[Vector3(10.1, 2.7, 0.72), Vector3(15.48, 5.3, 5.08)],
+		[Vector3(4.3, 2.7, -0.72), Vector3(15.5, 5.3, 0.72), Vector3(12.45, 3.7, 0.7), 0],
+		[Vector3(15.5, 2.7, -0.75), Vector3(17.5, 5.3, 5.1), Vector3(15.5, 3.7, 0.0), 1],
+		[Vector3(10.1, 0.0, 0.7), Vector3(17.5, 2.7, 5.1), Vector3(16.7, 2.7, 2.4), 2],
+		[Vector3(4.1, 0.0, -3.0), Vector3(14.1, 2.7, 0.72), Vector3(12.0, 1.2, 0.7), 3],
+		[Vector3(-4.1, 0.0, -3.1), Vector3(4.1, 2.7, 3.1), Vector3(4.1, 1.2, 0.0), 4]],
 	"ruths": [Vector3(14.58, 3.6, 1.0),
 		[Vector3(10.1, 2.7, 0.72), Vector3(15.48, 5.3, 5.08)],
 		[Vector3(4.3, 2.7, -0.72), Vector3(15.5, 5.3, 0.72), Vector3(12.45, 3.7, 0.7), 0],
@@ -152,8 +163,12 @@ const PLACES := {
 		[Vector3(14.1, 0.0, 0.7), Vector3(17.5, 2.7, 5.1), Vector3(16.7, 2.7, 2.4), 2]],
 }
 
+## How fast its colours grow weak with distance. (At three in the morning nothing else makes a sound.)
+var carry := 0.02
+
 func play_in(place: String) -> void:
 	var p: Array = PLACES[place]
+	carry = 0.0008 if place == "night" else 0.02
 	global_position = p[0]
 	var lo := PackedVector4Array()
 	var hi := PackedVector4Array()
@@ -198,7 +213,7 @@ func _process(delta: float) -> void:
 			_cloud.visible = false
 	else:
 		_far += SPREAD * delta * (1.0 + 0.5 * minf(_far, 4.0))
-	_k = 1.0 / (1.0 + d * d * 0.02)
+	_k = 1.0 / (1.0 + d * d * carry)
 	var dark := Vector4()
 	if is_instance_valid(shadow):
 		dark = Vector4(shadow.global_position.x, shadow.global_position.y, shadow.global_position.z, shadow_r)

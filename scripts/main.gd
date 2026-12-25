@@ -50,7 +50,7 @@ static var level := "story"
 static var chapter := 0          # the story's chapter to start from (also where you go when caught)
 static var again := false        # you were caught here: this time without the chapter's opening
 static var had_keys := false     # ...and you already had his keys
-const SAVE := "user://story_2.cfg"
+const SAVE := "user://story_3.cfg"
 static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
 var story: Story = null
 var weather: Weather
@@ -1253,6 +1253,9 @@ func _drop() -> void:
 
 ## Right click: you throw it. Wherever it lands, that is where he goes to look.
 func _throw() -> void:
+	if coin and story and story.may_use and story._night != "" and (held == null or held.has_meta("key")):
+		_throw_the_coin()
+		return
 	if held == null or held.has_meta("full") or (story and not story.may_use):
 		return
 	if held.name == "Knife" or held.has_meta("key"):
@@ -1261,6 +1264,18 @@ func _throw() -> void:
 	law.happen("cloth", player.camera.global_position, {"db": -4.0})
 	_let_go(-player.camera.global_basis.z * 6.5 + Vector3(0, 1.6, 0))
 	_tell("throw")
+
+
+## The coin he gave you is in your pocket. It rings where it lands, and he goes to see.
+func _throw_the_coin() -> void:
+	coin = false
+	var other := held
+	held = house.find_child("Coin", true, false)
+	law.happen("cloth", player.camera.global_position, {"db": -4.0})
+	_let_go(-player.camera.global_basis.z * 7.5 + Vector3(0, 1.9, 0))
+	held = other
+	live.set_held(other)
+	story.event("coin")
 
 
 func _let_go(v: Vector3) -> void:

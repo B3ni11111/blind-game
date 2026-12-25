@@ -46,6 +46,8 @@ uniform vec4 rain_quiet = vec4(0.0); // (x0, z0, x1, z1) a place where the groun
 // stands against them, and the ceiling goes up like smoke.
 uniform float trip = 0.0;            // how far (0..1)
 uniform float trip_bare = 0.0;       // 1: it is not there at all
+uniform float smoke = 0.0;           // how thick it is: it hides everything but echoes
+uniform float whole = 0.0;           // you hear all of the house at once: its edges, through every wall
 uniform float trip_on = 0.0;         // while it does, there is nothing else in the world
 uniform float trip_beat = 0.0;       // how loud she sings
 uniform vec3 trip_lo = vec3(0.0);
@@ -200,8 +202,9 @@ void vertex() {
 		heard = max(heard, rain_out * drops * smoothstep(rain_reach, rain_reach - 2.0, dc));
 	}
 	// a surface facing away from you now (the far side of a wall): not seen from here
-	bool away = !edge && dot(nrm, to_cam) < 0.0 && trip < 0.02;
+	bool away = !edge && dot(nrm, to_cam) < 0.0 && trip < 0.02 && whole <= 0.0;
 	if (away) { best = 0.0; heard = 0.0; }
+	if (whole > 0.0) best = max(best, whole * (edge ? 0.12 + 0.2 * h : (nrm.y > 0.5 ? 0.07 * h : 0.0)));
 	float is_heard = heard / max(heard + best * 1.5, 1e-4);
 	v_light = max(best, heard);
 	v_edge = edge ? 1.0 : 0.0;
@@ -224,6 +227,10 @@ void vertex() {
 			v_light = top;
 			v_tint = sum / max(top, 1e-4);
 		}
+	}
+	if (smoke > 0.001) {
+		float keep = exp(-length(to_cam) * smoke * (0.5 + 0.9 * smoothstep(0.5, 2.2, wpos.y)));
+		v_light *= mix(keep, 1.0, clamp(best / max(v_light, 1e-4), 0.0, 1.0));
 	}
 	if (trip_on > 0.5) {
 		float there;
