@@ -40,7 +40,7 @@ func _supper() -> void:
 	await _shot("20b_he_eats")
 	_look((_head(father) + _head(danny)) * 0.5, 1.4)
 	if bot:
-		main._do_scan()
+		_press(KEY_SPACE)
 	await _wait(1.6)
 	await _shot("21_supper_people")
 	await _wait(1.0)
@@ -190,9 +190,9 @@ func _called() -> void:
 		elif before < 7.0 and t >= 7.0:
 			voice.say("f_mara")
 		if bot and clicks == 0 and t > 1.5:
-			main._do_scan()
+			_press(KEY_SPACE)
 		elif bot and t > 5.0:
-			_seen["use"] = 1
+			_press(KEY_E)
 	may_use = false
 	ruth.watch = father.head
 
@@ -424,7 +424,7 @@ func _bot_glass() -> void:
 	await _look(father.life._cup_home, 0.4)
 	await _shot("20bb_full")
 	await _wait(0.4)
-	main._toggle_grab()
+	_press(KEY_E)
 
 
 ## He has heard about it, and he wants to see it. Then he wants to have it.

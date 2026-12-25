@@ -172,14 +172,13 @@ func _the_telephone() -> void:
 		if t > 7.0 and _seen.has("scan"):
 			cinema.prompt("E     LIFT THE RECEIVER")
 		if bot and t > 3.0:
-			main._do_scan()
+			_press(KEY_SPACE)
 			await _bot_go(Vector3(4.8, 0, -0.15))
 			await _look(main.house.PHONE_AT, 0.4)
 			await _wait(0.8)
 			await _shot("27b_the_telephone")
-			main._toggle_grab()
+			_press(KEY_E)
 			await _wait(0.2)
-			_seen["phone"] = 1
 	cinema.prompt("")
 	may_use = false
 	main.player.seated = true
@@ -382,12 +381,12 @@ func _something_cold() -> void:
 		if _seen.has("scan") and main.player.global_position.distance_to(bowl.global_position) < 2.2:
 			cinema.prompt("E     THE WET CLOTH")
 		if bot and t > 1.5:
-			main._do_scan()
+			_press(KEY_SPACE)
 			await _bot_go(Vector3(12.2, UP, 4.0))
 			await _look(bowl.global_position, 0.4)
 			await _wait(0.4)
-			main._toggle_grab()
-			await get_tree().process_frame
+			_press(KEY_E)
+			await _wait(0.2)
 			if not _seen.has("bowl"):
 				print("ERROR: the bot could not reach the bowl")
 				_seen["bowl"] = 1

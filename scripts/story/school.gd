@@ -185,7 +185,7 @@ func _his_bag(store: StaticBody3D) -> void:
 			t = 0.0
 			_knocks(2, School.LAST_LOCKER, "locker_knock", [danny], 3.0)
 			if bot:
-				_bot_go(Vector3(69.0, 0, 0.3))
+				await _bot_go(Vector3(69.0, 0, 0.3))
 	cinema.prompt("")
 	danny.hold_at = {}
 	_face(danny, main.player.global_position)
@@ -201,9 +201,9 @@ func _his_bag(store: StaticBody3D) -> void:
 	voice.say("n_wolf")
 	if bot:
 		await _wait(2.0)
-		_bot_go(Vector3(71.5, 0, -0.75))
+		await _bot_go(Vector3(71.5, 0, -0.75))
 		await _look(School.DOOR + Vector3(0.6, 1.1, 0), 0.4)
-		main._toggle_grab()
+		_press(KEY_E)
 	await _until(func(): return store.get_meta("open"), 600.0)
 	may_use = false
 	cinema.prompt("")
@@ -212,9 +212,9 @@ func _his_bag(store: StaticBody3D) -> void:
 	# in there, at the end of the room, somebody is standing
 	var clicks: int = _seen.get("scan", 0)
 	if bot:
-		_bot_go(Vector3(71.7, 0, -2.5))
+		await _bot_go(Vector3(71.7, 0, -2.5))
 		await _look(School.DUMMY + Vector3(0, 1.3, 0), 0.3)
-		main._do_scan()
+		_press(KEY_SPACE)
 	await _until(func(): return main.player.global_position.z < -1.9 and int(_seen.get("scan", 0)) > clicks, 600.0)
 	await _wait(main.player.global_position.distance_to(School.DUMMY) / 12.0 + 0.1)
 	_sting("sting_soft", -7.0)
@@ -283,9 +283,9 @@ func _his_bag(store: StaticBody3D) -> void:
 			t = 0.0
 			_knocks(2, door_at, "knock", [store], 2.0)
 		if bot and t > 1.5:
-			_bot_go(Vector3(71.5, 0, -2.4))
+			await _bot_go(Vector3(71.5, 0, -2.4))
 			await _look(door_at, 0.3)
-			main._toggle_grab()
+			_press(KEY_E)
 	may_use = false
 	cinema.prompt("")
 	_away(main.kids[1])
@@ -322,11 +322,11 @@ func _find_his_bag() -> void:
 		if bot and t > 0.8:
 			await _bot_go(Vector3(73.6, 0, -5.8))
 			await _look(bag.global_position + Vector3(0, 0.3, 0), 0.3)
-			main._do_scan()
+			_press(KEY_SPACE)
 			await _wait(1.0)
 			await _shot("05_his_bag")
-			main._toggle_grab()
-			await get_tree().process_frame
+			_press(KEY_E)
+			await _wait(0.2)
 			if not _seen.has("bag"):
 				print("ERROR: the bot could not pick up the bag")
 				_seen["bag"] = 1
@@ -443,7 +443,7 @@ func _you_knock(n: int, again: String) -> void:
 		var quiet := 0.0
 		if bot:
 			for i in n:
-				get_tree().create_timer(0.7 + 0.35 * i, false).timeout.connect(main._toggle_grab)
+				get_tree().create_timer(0.7 + 0.35 * i, false).timeout.connect(_press.bind(KEY_E))
 		while count == 0 or quiet < 1.15:
 			await get_tree().process_frame
 			quiet += get_process_delta_time()

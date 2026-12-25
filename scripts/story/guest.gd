@@ -52,7 +52,7 @@ func _the_guest() -> void:
 	cinema.bars(false)
 	cinema.prompt("W A S D     WALK TO THE HOUSE")
 	if bot:
-		_bot_go(Vector3(-2.0, 0, 9.6))
+		await _bot_go(Vector3(-2.0, 0, 9.6))
 	await _until(func(): return main.player.global_position.z < 10.4, 45.0)
 	cinema.prompt("")
 	# he has heard you. He jumps off, and runs to you
@@ -81,10 +81,10 @@ func _the_guest() -> void:
 	await _wait(0.7)
 	_walk(danny, [Vector3(-1.75, 0, 2.6), Vector3(-1.2, 0, 1.2)], 1.2)
 	if bot:
-		_bot_go(Vector3(-2.0, 0, 5.0))
+		await _bot_go(Vector3(-2.0, 0, 5.0))
 		await _wait(0.6)
 		await _shot("13_the_open_door")
-		_bot_go(Vector3(-2.0, 0, 2.0))
+		await _bot_go(Vector3(-2.0, 0, 2.0))
 	await _until(func(): return main.player.global_position.z < 2.4, 60.0)
 	cinema.prompt("")
 	main.house.toggle_door(main.front_door)
@@ -225,7 +225,7 @@ func _in_the_garden() -> void:
 	await _walk(danny, [stops[0]], 1.15)
 	_face(danny, Vector3(2.5, 0, 9.6))
 	if bot:
-		_bot_go(Vector3(-2.1, 0, 9.0))
+		await _bot_go(Vector3(-2.1, 0, 9.0))
 	await _until(func(): return main.player.global_position.distance_to(danny.global_position) < 1.7, 14.0)
 	voice.say("d_car")
 	_look(Vector3(2.2, 0.8, 9.4), 0.9)
@@ -235,7 +235,7 @@ func _in_the_garden() -> void:
 	await _the_puddle()
 	_walk(danny, [stops[1]], 1.15)
 	if bot:
-		_bot_go(Vector3(-2.1, 0, 7.6))
+		await _bot_go(Vector3(-2.1, 0, 7.6))
 	await _until(func(): return main.player.global_position.z < 8.1, 14.0)
 	# he goes round it, without looking. You would not have noticed, if it had not been so quiet
 	_look(Vector3(-4.7, 0.0, 7.2), 1.1)

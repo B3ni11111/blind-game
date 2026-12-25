@@ -291,7 +291,7 @@ func _bot_knife() -> void:
 	if from != "chair":
 		await _bot_go(Vector3(12.9, 0, 0.05))
 		await _look(Vector3(13.4, 0.92, 0.05), 0.4)
-		main._toggle_grab()
+		_press(KEY_E)
 		await _wait(1.5)
 	else:
 		main.take(main.house.find_child("Knife", true, false))
@@ -300,4 +300,4 @@ func _bot_knife() -> void:
 	await _bot_go(Vector3(-1.9, 0, 1.9))
 	await _look(_head(father), 0.4)
 	await _wait(0.6)
-	main._toggle_grab()
+	_press(KEY_E)

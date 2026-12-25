@@ -43,7 +43,7 @@ func _run(c: int) -> void:
 			return
 	main.checkpoint(0)
 	print("story: finished at t=%.1f" % main._t)
-	if shots != "" and DisplayServer.get_name() != "headless":
+	if shots != "": # (a test run)
 		get_tree().quit()
 	else:
 		get_tree().change_scene_to_file("res://scenes/menu.tscn")

@@ -46,7 +46,7 @@ func _the_garden() -> void:
 	may_use = true
 	_goal("THE GATE", func(): return main.player.global_position.z > 12.0, 6.0)
 	if bot:
-		_bot_go(Vector3(-2.0, 0, 7.4))
+		await _bot_go(Vector3(-2.0, 0, 7.4))
 	await _until(func(): return main.player.global_position.z > 7.1, 1.0e9)
 	# he is kneeling where the rain makes no sound
 	_loud(voice._mouths["father"], 12.0)
@@ -62,7 +62,7 @@ func _the_garden() -> void:
 	_seen.clear()
 	var warned := false
 	if bot:
-		_bot_go(Vector3(-2.0, 0, 12.4))
+		await _bot_go(Vector3(-2.0, 0, 12.4))
 	while main.player.global_position.z < 12.1:
 		await get_tree().process_frame
 		if not warned and (_seen.has("scan") or Vector2(main.player.velocity.x, main.player.velocity.z).length() > 1.7):
@@ -201,13 +201,15 @@ func _bot_needle(arm: Node3D) -> void:
 	await _bot_go(Vector3(119.9, 0, -0.85))
 	await _look(arm.global_position, 0.4)
 	await _wait(0.5)
-	main._toggle_grab()
+	_press(KEY_E)
 
 
 func _bot_last_door() -> void:
 	await _bot_go(Vector3(119.0, 0, 1.0))
 	await _look(Vector3(118.9, 1.1, 2.1), 0.4)
 	await _wait(0.4)
-	main._toggle_grab()
+	_press(KEY_E)
 	await _wait(0.6)
-	_seen["door"] = 1
+	if not _seen.has("door"):
+		print("ERROR: the bot could not open the last door")
+		_seen["door"] = 1

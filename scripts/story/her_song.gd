@@ -124,7 +124,7 @@ func _her_song() -> void:
 	cinema.prompt("E     THE LITTLE LEVER, BESIDE THE RECORD")
 	if bot:
 		await _look(plate.global_position, 0.4)
-		main._toggle_grab()
+		_press(KEY_E)
 	await _until(func(): return _seen.has("lever"), 14.0) # (if you don't, he does it himself)
 	cinema.prompt("")
 	plate.remove_meta("tell")
@@ -203,7 +203,7 @@ func _it_lets_go() -> void:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 		if bot and int(waited * 0.55) > int((waited - get_process_delta_time()) * 0.55):
-			main._do_scan()
+			_press(KEY_SPACE)
 	cinema.prompt("")
 	t.voices = maxi(t.voices, 3)
 	await t.next_line()

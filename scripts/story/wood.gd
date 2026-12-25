@@ -88,7 +88,7 @@ func _axe_down(which: int) -> void:
 		var piece := _prop("WoodPiece%d" % which)
 		piece.global_position = BLOCK + Vector3(0, 0.5, 0)
 		piece.rotation = Vector3(PI / 2, 0, 0)
-		var to: Vector3 = [Vector3(0.3, 0.005, 9.05), Vector3(2.55, 0.005, 8.35), Vector3(1.12, 0.005, 6.5)][which]
+		var to: Vector3 = [Vector3(0.3, 0.005, 9.05), Vector3(1.22, 0.005, 8.5), Vector3(1.12, 0.005, 6.5)][which] # (not under the car: nobody reaches it there)
 		_flies(piece, to, 0.5, 0.35, Vector3(0, 0.8 + which, 0))
 		get_tree().create_timer(0.5, false).timeout.connect(func():
 			_sfx("log", to + Vector3(0, 0.05, 0), [piece], 2.0)
@@ -142,39 +142,45 @@ func _fetch(piece: Node3D, basket: Node3D, n: int) -> void:
 	cinema.prompt("E     PICK IT UP")
 	if bot:
 		await _wait(0.6)
-		_bot_go(Vector3(piece.global_position.x - 0.55, 0, piece.global_position.z + 0.35))
+		await _bot_go(Vector3(piece.global_position.x - 0.55, 0, piece.global_position.z + 0.35))
 		_look(piece.global_position + Vector3(0, 0.05, 0), 0.2)
 		await _wait(0.6)
 		if n == 0:
 			await _shot("26b_a_piece_of_it")
-		main._toggle_grab()
+		_press(KEY_E)
 	var t := 0.0
+	var told := 0
 	while main.held != piece:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		if t > 7.0: # there
 			t = 0.0
+			told += 1
 			live_touch(piece, 2.0)
 			if bot:
 				print("ERROR: the bot could not pick up the wood")
+			if bot or told > 4:
 				main.take(piece)
 	cinema.prompt("E     PUT IT IN THE BASKET")
 	live_touch(basket, 3.0)
 	_seen.erase("basket")
 	if bot:
-		_bot_go(BASKET + Vector3(-0.2, 0, 1.0))
+		await _bot_go(BASKET + Vector3(-0.2, 0, 1.0))
 		_look(BASKET + Vector3(0, 0.1, 0), 0.2)
 		await _wait(0.5)
-		main._toggle_grab()
+		_press(KEY_E)
 	t = 0.0
+	told = 0
 	while not _seen.has("basket"):
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		if t > 7.0:
 			t = 0.0
+			told += 1
 			live_touch(basket, 2.0)
 			if bot:
 				print("ERROR: the bot missed the basket")
+			if bot or told > 5:
 				_seen["basket"] = 1
 	may_use = false
 	cinema.prompt("")

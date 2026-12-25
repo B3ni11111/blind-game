@@ -34,4 +34,4 @@
 - The whole story, played by the bot without a break, takes 40 minutes (`--chapter=0 --speed=4 --headless`: about 11 minutes, the song keeps its own time).
 - A headless run has no pictures: "save_png on a null value" there is not a bug.
 - `play.bat` must keep its CRLF line ends.
-- Bot runs walk by themselves and press E; what a player does by hand (looking for the board, trying keys too early) has to be tried by a player.
+- **Run a changed scene once with `--walk`.** A bot that jumps from place to place never notices that a piece of wood lies under a car. Nothing the story waits for may be out of reach, and whoever searches too long gets help.

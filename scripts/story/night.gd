@@ -234,7 +234,7 @@ func _keys_jingle(delta: float) -> void:
 func _bot_night() -> void:
 	await _bot_go(Vector3(13.6, 0, -3.3))
 	await _look(KEYS_AT, 0.4)
-	main._toggle_grab()
+	_press(KEY_E)
 	await _bot_dark()
 
 
@@ -417,7 +417,7 @@ func _the_hollow_board() -> void:
 			var at: Vector3 = [Vector3(7.2, F, 0), Vector3(8.4, F, 0.1), Vector3(9.0, F, 0.0)][mini(knocks, 2)]
 			await _bot_go(at)
 			await _look(at.lerp(BOARD, 0.6) if knocks < 2 else BOARD, 0.3)
-			main._toggle_grab()
+			_press(KEY_E)
 			if knocks == 1:
 				_shot("72b_knocking")
 	cinema.prompt("")
@@ -567,7 +567,10 @@ func _three_o_clock() -> void:
 		var d := get_process_delta_time()
 		_cover -= d
 		t += d
-		if bot and _cover > 0.5 and t > 5.0 or t > 26.0 and _pin and tries >= 2: # (in the end your hands do it by themselves)
+		if bot and _cover > 0.5 and t > 5.0:
+			t = 0.0
+			_press(KEY_E)
+		elif t > 26.0 and _pin and tries >= 2: # (in the end your hands do it by themselves)
 			t = 0.0
 			_seen["use"] = used + 1
 		if int(_seen.get("use", 0)) <= used:
@@ -720,7 +723,7 @@ func _bot_dark() -> void:
 	await _bot_go(Vector3(9.3, 0, 0))
 	await _look(Vector3(5.0, 1.0, 0), 0.4)
 	await _wait(1.0)
-	main._do_scan()
+	_press(KEY_SPACE)
 	await _until(func(): return _night == "hunt", 12.0)
 	await _bot_go(Vector3(8.8, 0, 2.7))
 	print("bot: hunted, state=%d, %.1f m away" % [main.stalker.state, father.global_position.distance_to(main.player.global_position)])
@@ -728,4 +731,4 @@ func _bot_dark() -> void:
 	await _wait(3.2)
 	await _bot_go(Vector3(-2.0, 0, 2.3))
 	await _look(Vector3(-2.0, 1.1, 3.1), 0.3)
-	main._toggle_grab()
+	_press(KEY_E)

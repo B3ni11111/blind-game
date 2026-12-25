@@ -386,20 +386,60 @@ func live_touch(n: Node3D, seconds: float, only_top := false) -> void:
 
 # --- The bot: plays the game by itself so it can be tested --------------------------
 
+## The test player presses the real keys: what it tests is what a player does.
+func _press(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+
+
 func _bot_do(what: String) -> void:
 	match what:
 		"scan":
-			main._do_scan()
+			_press(KEY_SPACE)
 		"hide":
 			main.player.global_position = Vector3(3.45, 0.05, -1.6)
 			_look(Vector3(3.45, 1.0, -2.65), 0.2)
-			get_tree().create_timer(0.35, false).timeout.connect(main._toggle_grab)
+			get_tree().create_timer(0.35, false).timeout.connect(_press.bind(KEY_E))
 		_:
-			main._toggle_grab()
+			_press(KEY_E)
 
 
+## The test player goes somewhere: at once, or (--walk) on its own feet, round the furniture, opening doors.
 func _bot_go(to: Vector3) -> void:
-	main.player.global_position = to + Vector3(0, 0.05, 0)
+	var pl: Node3D = main.player
+	if "--walk" in OS.get_cmdline_user_args():
+		var here: Vector3 = pl.global_position
+		if pl.seated or pl.frozen:
+			print("NOTE: the player is held, and the bot wants to go to ", to.snappedf(0.01))
+		else:
+			var still := 0.0
+			var t := 0.0
+			var by: Node3D = null
+			for p in NavigationServer3D.map_get_path(main.stalker._map, here, to, true):
+				while Vector2(p.x - pl.global_position.x, p.z - pl.global_position.z).length() > 0.16 and t < 45.0 and still < 2.5:
+					pl.autopilot = pl.global_basis.inverse() * Vector3(p.x - pl.global_position.x, 0, p.z - pl.global_position.z).normalized()
+					await get_tree().physics_frame
+					var dt := get_physics_process_delta_time()
+					t += dt
+					still = still + dt if Vector2(pl.velocity.x, pl.velocity.z).length() < 0.25 else 0.0
+					for i in pl.get_slide_collision_count():
+						if absf(pl.get_slide_collision(i).get_normal().y) < 0.5:
+							by = pl.get_slide_collision(i).get_collider()
+					if still > 0.8 and still - dt <= 0.8 and by and "Door" in by.name:
+						_look(by.global_position, 0.2)
+						await _wait(0.35)
+						_press(KEY_E)
+			pl.autopilot = Vector3.ZERO
+			if Vector2(to.x - pl.global_position.x, to.z - pl.global_position.z).length() > 0.45:
+				print("ERROR: the bot could not walk from ", here.snappedf(0.01), " to ", to.snappedf(0.01), ": it stopped at ", pl.global_position.snappedf(0.01), " by ", by.name if by else &"nothing")
+			else:
+				await _wait(0.3)
+				return
+	pl.global_position = to + Vector3(0, 0.05, 0)
 	await _wait(0.3)
 
 

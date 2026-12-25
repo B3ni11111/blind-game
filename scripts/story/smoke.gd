@@ -315,14 +315,14 @@ func _bot_smoke() -> void:
 	for p in [Vector3(-0.6, 0, 1.95), Vector3(2.5, 0, 1.75), Vector3(3.3, 0, 0.3), Vector3(3.35, 0, -1.0)]:
 		await _bot_go(p)
 		if p.x > 2.0 and p.z > 1.0:
-			main._do_scan()
+			_press(KEY_SPACE)
 			await _wait(0.6)
 			await _look(Vector3(0.0, 1.0, -0.6), 0.3)
 			_shot("91b_through_the_smoke")
 			await _wait(0.6)
 	await _look(IN_THERE + Vector3(0, 1.0, 0), 0.3)
 	await _wait(0.8)
-	main._toggle_grab()
+	_press(KEY_E)
 
 
 func _bot_smoke_back() -> void:

@@ -210,16 +210,17 @@ func _the_coin() -> void:
 	cinema.prompt("SPACE     CLICK      E     PICK UP THE COIN")
 	if bot:
 		await _wait(0.5)
-		_bot_go(Vector3(0.9, 0, 0.3))
-		main._do_scan()
+		await _bot_go(Vector3(0.9, 0, 0.3))
+		_press(KEY_SPACE)
 		await _wait(0.8)
 		await _shot("28g_where_is_it")
-		_bot_go(Vector3(coin.global_position.x - 0.5, 0, coin.global_position.z + 0.3))
+		await _bot_go(Vector3(coin.global_position.x - 0.5, 0, coin.global_position.z + 0.3))
 		_look(coin.global_position, 0.2)
 		await _wait(0.5)
-		main._toggle_grab()
+		_press(KEY_E)
 	var t := 0.0
 	var told := false
+	var rang := 0
 	while main.held != coin:
 		await get_tree().process_frame
 		t += get_process_delta_time()
@@ -231,8 +232,10 @@ func _the_coin() -> void:
 			t = 0.0
 			_sfx("coin", coin.global_position, [coin], 2.0)
 			live_touch(coin, 2.5)
+			rang += 1
 			if bot:
 				print("ERROR: the bot could not pick up the coin")
+			if bot or rang > 3:
 				main.take(coin)
 	cinema.prompt("")
 	_sfx("coin", main.player.camera.global_position + Vector3(0, -0.3, 0), [coin], -8.0)
@@ -251,7 +254,7 @@ func _the_coin() -> void:
 	_hush(0.3, 2.0)
 	if bot:
 		await _wait(1.0)
-		_bot_go(BY_THE_FIRE + Vector3(0.3, 0, 0.5))
+		await _bot_go(BY_THE_FIRE + Vector3(0.3, 0, 0.5))
 	await _until(func(): return main.player.global_position.distance_to(BY_THE_FIRE) < 1.0, 40.0)
 	cinema.prompt("")
 	may_use = false
@@ -337,7 +340,7 @@ func _in_it_goes() -> bool:
 			await voice.say("f_mara")
 			await _shot("29b_he_waits")
 			if bot and from == "burn":
-				_seen["use"] = 1
+				_press(KEY_E)
 	may_use = false
 	cinema.prompt("")
 	return _seen.has("use")
