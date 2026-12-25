@@ -36,8 +36,9 @@ One step at a time. Every step is a little harder to explain away than the last,
 | 8 | 22:05 | sits in the dark next to a dead telephone | | **call for help** | | help |
 | 9 | 22:30 | counts them, a knock on every door | | **lie:** you knock back, and wait for two o'clock | | |
 | 10 | 02:10 | hunts by clicking, as you taught him | | **leave** | | the dark |
-| 11 | 03:00 | the front door. His hands round Ruth | | **the knife** | everything | |
-| 12 | 03:10 | | | **go back in**, for Danny | | |
+| 11 | 03:00 | the front door. "Nobody leaves my house without saying good night" | he is not even angry | Ruth: "No." Then **the knife** | everything | |
+| 12 | 03:10 | hears Danny call him out of the burning room, and leaves without them | | **go back in**, for Danny; knock Ruth home; count them yourselves | | |
+| 13 | 03:20 | kneels by the swing: "They're all in, Anna. I counted." Then: "Danny?" | | **not answering** | | |
 
 # Things that come back
 
@@ -72,17 +73,16 @@ T = tension, 0 to 10.
 | 2 | **The guest** (17:20) | wonder, then a door locked twice. The garden tells everything, if you listen | walk through the rain, give up your shoes, climb with the thunder | rain draws, thunder covers | 2 to 4 |
 | 3 | **Hide and seek** (18:10) | play, and then not | find Danny, hide, listen | you are the one listened for | 2 to 6 |
 | 4 | **Supper** (19:30) | who is afraid of whom | carry a full glass, show your trick, go when he calls | he clicks too | 4 to 8 |
-| 5 | **The fire** (20:20) | the first real no, and who pays for it. After this nobody can pretend | hold the bag. Burn it, or don't | heat glows, and stays on what it touched | 3 to 9 |
-| 6 | **Her room** (21:40) | what there is to save: laughing, their mother, a song in every colour there is. Then the needle, the telephone, and "Tonight." | choose a record, let go, lift the telephone, say yes | music is colour, and it goes round your head | 1 to 7 |
-| 7 | **The house at night** (22:30, 02:10) | the count; the plan; it goes well, and then it doesn't | knock back; find the hollow board, the keys; hide from a man who clicks | a click that isn't yours | 5 to 9 |
-| 8 | **The knife** (03:00) | all is lost at the front door. The next one who pays is Ruth | open it. Then fetch it, come back, choose | blood has a colour | 10 |
-| 9 | **The smoke** (03:10) | the real climax: you go back for Danny, because you are the only one who can see | climb, knock, find him by his knocking, lead him out by the hand | smoke blinds everybody but you | 9 |
-| 10 | **The rain** | past him, through the gate, the road | walk, all three | rain draws them too | 6 to 2 |
-| 11 | **Years later** | what remains: a room, a click, a chair, and then the song | click, lower the needle | colour comes back | 1 |
+| 5 | **The wood** (20:05) | you help him, and he is good company. For one minute you hold an axe behind his back | jump into a puddle, say "clear", carry, hold the axe, give it back | his back "as wide as a door" | 3 to 7 |
+| 6 | **The fire** (20:20) | the first real no, and who pays for it. After this nobody can pretend | light the match, put on a log, win a coin from him, hold the bag. Burn it, or don't | heat glows, and stays on what it touched | 3 to 9 |
+| 7 | **Her records** (21:40) | what there is to save: laughing, their mother, a song in every colour there is. Then the needle, the telephone, and "Tonight." | cool her face, share the apple, choose a record, sing, say good night to him, lift the telephone, say yes | music is colour, and it goes round your head | 1 to 7 |
+| 8 | **The house at night** (22:30, 02:10, 03:00) | the count; the plan; it goes well, and then it doesn't | knock back; knock for the hollow board; steal the keys; hide from a man who clicks; throw his coin; try three keys while he makes a noise | a click that isn't yours; a whole house heard at once | 5 to 9 |
+| 9 | **The knife** (03:00) | all is lost at the front door. The next one who pays is Ruth | say good night; fetch it, come back, choose; take her hand | blood has a colour. He does not fall: he goes to his chair, and the bottle goes over | 10 |
+| 10 | **The smoke** (03:10) | the real climax: you go back for Danny, because you are the only one who can see | hear two knocks, go round the fire, open the wardrobe, lead him out by the hand, knock Ruth home, count | smoke hides everything but an echo | 9 |
+| 11 | **The rain, and years later** | past him, through the gate, the road. What remains: a room, a click, a needle, a chair nobody sits in, two knocks | walk, all three; hold on to him; lower the needle; open the door | colour comes back | 6 to 1 |
 
-# What is built (2026-12-25, night)
+# What is built (2026-12-25)
 
-Built: 0, 1c, 2, 3, 4, 7 (old version: chair, keys, lights out), 8 (old version). Half of 11.
-In work, in this order: 5, 1a, 1b, 6, 7, 9, 10, 11.
+All of it, from 0 to 11, and it runs from beginning to end.
 
 New lines are subtitles until there are recordings. The song is their mother's own voice, sung in a booth at the fair: the only one there is. It is made from the humming we already had, so he hums the same tune. To replace it, put `audio/song.mp3` there and run `node tools/gen_song.mjs`.

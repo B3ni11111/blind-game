@@ -1,47 +1,38 @@
 # Echo (working title)
 
-**Read `rules.md` first: it holds the game's logic and wins any argument with the code.**
+**Read `rules.md` first: it holds the game's logic and wins any argument with the code.** Then `docs/story.md`: what every scene is for.
 
-A first-person horror game where you play as a blind person. The screen is black. **Sound is visual**: anything you can hear, you can faintly see (a weak, blurry shape), as strong as it sounds. A tongue click sends an echo out from you along your view as a ring that spreads over everything around you (360°): it captures a sharper dot snapshot of the room. You can look around inside the snapshot while you stand still; it fades the moment you press a movement key. The echo reaches 4 m. Distance controls clarity. Materials are intentionally limited: solid (default), hollow, glass. The "bad person" (wooden right leg, slight limp) is heard and felt through footsteps, and seen only as a silhouette in scans. Tab switches to a sighted view (real lighting) for comparison.
+A first-person horror story. You are Mara, eleven and blind, a guest for one night at your friend Danny's house. The screen is black. **Sound is visual**: anything you can hear, you can faintly see. A tongue click sends an echo out from you as a ring that captures a sharper dot snapshot of the room (360 degrees, 4 m), fixed in the world until you walk. Smells have colours, fire glows by itself, touch draws an outline, one song paints everything. Danny's father (big, unkempt, wooden right leg, hears everything) is kind to guests, and hurts his children. The story is told in twelve chapters; "Free hunt" is the house with only him in it.
 
 ## Stack
 
 - Godot 4.5.1, GDScript, Jolt Physics (raycasts ~40% cheaper than Godot Physics)
-- Visuals are shader-driven: scan dots and sound shapes are MultiMesh billboards on their own visual layers (11 and 12), rendered only in blind mode. No textures, greybox geometry.
-- Sound is placeholder synth (`tools/gen_audio.gd`).
+- Visuals are shader-driven: dots and sound shapes are MultiMesh billboards on their own visual layers (11 dots, 12 sound / smell / fire, 13 black occluders), rendered only in blind mode. No textures. The house is built in code.
+- Sounds are recordings (free libraries, ElevenLabs), listed in `audio/sources.json`. **Never synthesize a sound.** Processing a recording is fine.
+- The integrated GPU is the limit (~1,050,000 fixed dots, of which only the blocks near you are drawn): look at the fps the picture runs print.
 
 ## Rules
 
-- Keep the visual language minimal: monochrome dots, no per-material colors beyond solid/hollow/glass.
-- **If you can hear it, you can see it.** Every sound source (ambient objects, people's steps) is always faintly visible as a blurry, low-resolution shape whose brightness follows how loud it is at the listener. Never as sharp as an echo scan.
-- **Sound level = the object's own loudness x distance (inverse-square, 14 m limit) x what is in the way.** Closed doors (0.12), walls (0.04) and floors (0.05) multiply along the best route through the house: `house.transmission(room_a, room_b)`. Heard volume, muffling and the visual all use it. Footsteps from another floor are floor-borne (min 0.2), dull but the peg's knock survives. Don't hand-tune per door; change the factors or the source's own dB.
-- **Footsteps are plain bumps** (no pings or squeaks); people differ by weight, hardness and rhythm.
-- **Smell is colour.** Only food has colour (broccoli green, apple red, fried chicken orange), shown up close. The only other colours: the bad person's wooden leg and steps (red) and the friend's steps (light green).
-- **Touch is visual**: what you touch shows as a clean white outline while you touch it (held things stay; a door while it swings; the TV, the alarm clock when pressed). `live_layer.touch(obj, seconds)`. Food gives off animated coloured steam.
-- **Looks don't matter, structure does.** The sighted view is a debug view: flat colours, one unshadowed `DirectionalLight3D`, no lamp lighting. Models must have realistic *structure*; small grabbable things are built in `scripts/props.gd` (lathed mugs/bottles, claw hammer, keys...). Everything interactive is in group `interactive` (`house.interactive()`, `house.grabbable()`, doors).
-- **The scan is an instant, 360° snapshot from where you stood**, revealed by one ring going out from you; dots stay lit (no flash, no dimming). It's fixed in the world: looking around shows other parts of it. Scans add up (no reset) and fade the moment a movement key is pressed. Walls hide what's behind them from where you are now.
-- Objects must make physical sense: everything rests on something, hangs from a wall or sits on the ceiling. Run `tools/check_placement.gd` after adding furniture.
-- The bad person must read as a real human silhouette (that's how the player identifies people). Future people can differ in build and step sound.
+- **One law** (`scripts/happen.gd`): whatever happens goes through `law.happen(kind, at, {db, parts, tint, floor, noise, pitch})`, so that it is heard, seen, and heard by *him*. A new kind of sound gets one line in `KINDS`.
+- **Sound level = the object's own loudness x distance (inverse-square, 14 m) x what is in the way.** Closed doors (0.12), walls (0.04) and floors (0.05) multiply along the best route: `house.transmission(room_a, room_b)`. Don't hand-tune per door.
+- **Colour always means something:** smell, whose steps (father red, Danny blue, Ruth yellow, others white), heat, music, blood.
+- **Looks don't matter, structure does.** The sighted view (Tab) is a debug view. Everything rests on something: run `tools/check_placement.gd` after adding furniture.
+- **Every character acts on what they want, think and fear.** Each chapter file begins with "Who wants what".
+- **Violence and fear are shown; nothing sexual, ever, not even as a hint.** Children are always dressed. He never enters a child's room at night.
+- He is part of the evening: scenes make you deal with him. Every scene gives the player a small task that belongs to it. His smell follows his temper (`temper`, `smelt` in `stage.gd`).
+- You can click at any moment; in cinematic ones the echo fades by itself (`stage.gd::echo_stays`).
 
 ## Code map
 
-- `scripts/menu.gd` (`scenes/menu.tscn`, the main scene): main menu, Play -> Tutorial / Level 1; sets `Main.level` and loads `scenes/main.tscn`. Test runs skip it
-- `scripts/stalker.gd`: the bad person's mind (Level 1 only, off in look-and-feel test runs): hears noises (`main.gd::_noise(pos, radius)` -> `hear()`, shortened by `house.transmission`), walks there on a navigation mesh baked at start (`bake()`, agent radius 0.2 so the 1 m stairs connect), opens doors, listens, goes back to his round (`patrol`: `main.gd::BAD_ROUND`, starts upstairs); hiding: `player_hidden` / `knows_hide`; `caught` signal -> `main.gd::_caught`. `npc.gd::follow(path)` / `pace` / `arrived` drive the body
-- `scripts/fear.gd`: your heartbeat and the fear `level` (0..1, from the bad person's distance and what is between you); `main.gd` passes it to `scanner.set_tremble` and `shaders/vignette.gdshader` (edges close in, pulse with `beat`)
-- `scripts/tutorial.gd`: the tutorial's hints, one at a time (`main.gd::_tut(what)` advances them)
-- `scripts/main.gd`: hiding (`_setup_hiding`: wardrobes and bed frames get meta `hide`; `_enter_hide` / `_leave_hide`; `shaders/hide_mask.gdshader`), touch patches (`scanner.set_touch` for the hand, `scanner.add_touch` for footfalls and bumps, 8 slots in `echo_fixed`), `_solo()` (real play and `--stalker`: only the bad person exists), the goal (`_setup_goal`: keys at a random checked spot, `FrontDoor` is the exit, `_try_exit`, `_escape`), endings (`_update_ending`), and it wires everything, input, grab/drop, `--autotest` screenshot run; `static var level` ("tutorial": no people)
-- `scripts/house.gd`: greybox level built in code (boxes/cylinders tagged with echo material)
-- `scripts/player.gd`: first-person walker: slow walk, Shift run, head bob / sway / lean, `stepped` signal for your own footfalls (`main.gd::_on_own_step`). `main.gd::_update_reach` is the reaching hand (`scanner.set_touch`)
-- `scripts/scanner.gd`: the echo. 360° rays (cube map, 21.6k, 6 ms budget per physics tick, random scatter, coarse first) only measure depth into a small cube-map texture per scan. The house's fixed dots (`scripts/world_dots.gd`: scattered surface dots (one per jittered grid cell) + bright lines on sharp edges, ~380k, built at load; the shader gives each its own size, drift and shimmer) are lit on the GPU by a shadow-map test against the last 4 scans (they add up), at distance / 12 m/s (one ring from the listener), range 4 m (`MAX_RANGE`). Scans fade the moment a movement key is pressed (`start_fade()`, 0.6 s). Capture is instant: people and doors are copied into frozen bodies on physics layer 4 for the cast. Plus a detail pass for group `interactive`, people silhouettes (latest scan only) and dim shadow-fill dots from 6 extra vantage points
-- `shaders/echo_fixed.gdshader` (the house's fixed dots), `shaders/echo_detail.gdshader` (interactive things, people's silhouettes, shadow fill; same depth test), `shaders/occluder.gdshader` (the blind view draws the house black so scanned dots behind walls are hidden; `main.gd::_build_occluders`, visual layer 13)
-- `scripts/sound_sight.gd` + `shaders/sound_blur.gdshader`: the senses that aren't the echo: blurry shapes of sound sources (loudness envelope from the WAVs, occlusion by sealed rooms), smell colours, tinted footstep flashes
-- `scripts/props.gd`: realistic small grabbable things; `scripts/outline.gd`: mesh edges (touch outline + structure dots)
-- `scripts/house_upstairs.gd`: the east wing (back hall, stair hall, workshop), the stairs and the whole upstairs floor; `house.gd` holds the room graph (`rooms`, `passages`, `connected`, `room_at`)
-- `scripts/live_layer.gd`: live footstep ripples + held-object touch dots
-- `scripts/npc.gd`: one script for every person (`setup({...})`: build, gait, step sounds and colours, route, peg leg). Smooth lofted human body on a joint skeleton (layer 2, echo material 4; wooden leg 5). Built in `main.gd::_build_people`: bad person, stranger, friend
-- `scripts/house.gd` also holds the palette, ceiling lights, doors (`door()`, `toggle_door()`), and reusable furniture (`chair`, `table`, `shelf`, `plant`, ...)
-- `tools/gen_audio.gd`: synthesizes placeholder sounds into `audio/` (`godot --headless --path . --script res://tools/gen_audio.gd`)
-- `audio/`: tongue click, fan, TV ad, fridge, clock, drip, washer, step_foot, step_peg, step_friend, door_close (used for opening too), step_bad (the bad person's shoe), door_locked, scare, heartbeat, alarm_tick, alarm_ring (replace with real recordings using the same names)
+- `scripts/menu.gd` (main scene, `CHAPTERS`), `settings.gd` / `settings_screen.gd`, `pause.gd`, `cinema.gd` (bars, black, cards, prompts, fonts), `caught.gd`
+- `scripts/main.gd`: wires everything, input, grab / throw, hiding, touch patches, `checkpoint()` (saved chapter), test runs. `static var level`
+- `scripts/story.gd`: the order of the chapters. The chapters are one inheritance chain, each file knowing only those before it: `story/stage.gd` (helpers: `_put`, `_walk`, `_look`, `_sfx`, `_wait_event`, `_hush`, `_shot`, the bot) < `lesson` < `school` (0, 1) < `guest` (2, 3) < `supper` (4) < `wood` (5) < `hearth` (6) < `her_song` < `records` (7) < `night` (8) < `knife` (9) < `smoke` (10) < `rain` (11). Function names must not clash along the chain
+- `scripts/voice.gd`: every line (`LINES`: id -> [who, text]). A line without `audio/voice/<id>.mp3` is a subtitle with a made-up mouth
+- People: `npc.gd` (skeleton, gait, acts, `reach`), `alive.gd` (breathing, looking about, eating, `act_out`), `figure.gd` + `shaders/figure_*` (the body as dots; built by `tools/gen_people.mjs` / `sculpt.mjs`), `stalker.gd` (his ears and his way through the house), `fear.gd`
+- Senses: `scanner.gd` (the echo; 4 slots, depth cube maps; `feel`, `set_whole`, `set_smoke`), `world_dots.gd` (the fixed dots), `sound_sight.gd` (what you hear as light and shapes, smell), `live_layer.gd` (outlines, footprints, scratches), `puff.gd` (a smell or smoke that goes somewhere), `fire.gd` (one light, any number of flames: `small`, `spread`), `weather.gd` (rain, thunder, drips), `chalk.gd`, `blood.gd`
+- The song: `song.gd` (the record, paints rooms), `trip.gd` + `shaders/trip.gdshader` (the room lets go, free camera), `trails.gd` + `trails.glsl` (traces, mirrors)
+- Places: `house.gd` (palette, furniture, doors, room graph), `house_upstairs.gd`, `house_outside.gd`, `house_school.gd` (x 60 to 76), `house_last.gd` (x 118 to 122), `props.gd`, `outline.gd`
+- `tools/`: `test.mjs` (runs a test quietly), `release.mjs` (copies the checked version to `.play`, which `play.bat` starts), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `gen_people.mjs`, the checks below
 
 ## Echo materials
 
@@ -49,24 +40,18 @@ A first-person horror game where you play as a blind person. The screen is black
 
 ## Testing
 
-Godot is on the PATH as `godot` (winget install, 4.5.1).
+**Always through `node tools/test.mjs <seconds> [--headless] <flags>`**: silent, a small window in the corner, ends by itself (exit 124 = the time was up). While the user plays: only `--headless` (pictures need a window). Show finished scenes to the user as a picture sheet.
 
-- `godot --path . -- --autotest=<folder>`: scripted session, saves screenshots to check the look. Add `--level=tutorial` for the tutorial.
-- `godot --path . -- --stalker=<folder>`: he hears a click, investigates, listens, returns; the locked door, the keys, the escape (printed lines). Add `--catch` to stand still and get caught (saves `s02_caught.png`), `--hide` for a wardrobe, under a bed and being found there, `--patrol` to print where his round takes him.
-- `godot --path . -- --menu-shot=<folder>`: screenshots of the main menu and the level list.
-- `godot --path . -- --tour=<folder>`: sighted photo tour of every room (4 directions, doors open), half-size PNGs.
-- `godot --path . -- --model=<folder>`: the three people standing in a row, front/side/back, sighted and scanned.
-- `godot --path . -- --features=<folder>`: food smell, hammer in hand, walking up the stairs, the alarm through a sealed wall, the three people's steps, door highlight.
-- `godot --headless --path . --script res://tools/check_placement.gd`: lists floating objects.
-- `godot --headless --path . --script res://tools/check_acoustics.gd`: prints how much sound survives between rooms (doors shut / open).
-- `godot --headless --path . --script res://tools/bench_rays.gd`: raycast cost.
-- `godot --headless --path . --script res://tools/bench_dots.gd`: how many fixed echo dots the house gets, and the build time.
+- `--story=<folder> --chapter=N [--from=<scene>] [--speed=3] [--only]`: a bot plays a chapter and saves numbered pictures. `--again` (after being caught), `--caught`, `--pause`. Scenes to start from (any other word: from the beginning): 1 `orange fart bell blue bag knocks`; 2 `garden door stairs`; 4 `glass trick`; 5 `back`; 6 `match logs coin burn`; 7 `hear song trip petals tunnel far needle phone yes`; 8 `two board keys dark three`; 9 `fight chair`; 10 `ruth`; 11 `after`. The song runs in real time at any speed.
+- `--stalker=<folder>` (`--catch`, `--hide`, `--patrol`): the free hunt. `--menu-shot=`, `--model=`, `--features=`, `--autotest=`, `--tour=`, `--perf`.
+- `godot --headless --path . --script res://tools/check_placement.gd` (the swing hangs, and the orange lies under a desk: those may float), `check_acoustics.gd`, `bench_rays.gd`, `bench_dots.gd`.
+- After adding or changing a script, shader or sound: `godot --headless --path . --import`. After new recordings: `node tools/gen_mouths.mjs`. A parse error hides: `godot --headless --path . --check-only --script res://scripts/story/<file>.gd`, in the order of the chain.
 
 ## Docs map
 
 - `rules.md`: the game's logic. Read before changing any behaviour.
-- `README.md`: what the game is + how to play the prototype
-- `docs/story.md`: the story map: what every scene is for, and what is built
+- `README.md`: what the game is + how to play
+- `docs/story.md`: the story map: what every scene is for, how it gets worse, what comes back
 - `docs/worklog.md`: decisions and gotchas
 - `docs/ideas.md`: brainstorming sandbox (don't act on it)
-- `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1
+- `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1 (done)

@@ -90,6 +90,10 @@ func _ready() -> void:
 		Cinema.menu_button(CHAPTERS[i], _chapter_box).pressed.connect(_play.bind("story", i))
 	Cinema.menu_button("Free hunt", _chapter_box).pressed.connect(_play.bind("level1", 0))
 	Cinema.menu_button("Back", _chapter_box).pressed.connect(_show_chapters.bind(false))
+	for b in _chapter_box.get_children(): # (there are many: smaller, and higher up)
+		b.custom_minimum_size.y = 34
+		b.add_theme_font_size_override("font_size", 21)
+	_chapter_box.position.y = 226
 	(_main_box.get_child(0) as Button).grab_focus()
 
 	var note := Label.new()

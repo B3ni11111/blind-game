@@ -23,6 +23,7 @@ func _at_night() -> void:
 	danny.foot_sound = "step_soft" # (he is dry, and in his socks)
 	ruth.foot_sound = "step_soft"
 	_click_t = 9.0
+	main.coin = true # (he gave it to you by the fire)
 	if from == "three": # (the end of it only)
 		main.power(false)
 		main.place_player(Vector3(-1.9, 0.05, 1.95), Vector3(-1.75, 0, 3.0), true)

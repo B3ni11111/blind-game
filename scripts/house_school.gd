@@ -119,7 +119,7 @@ func _corridor() -> void:
 	h.box(BELL + Vector3(0, -0.09, 0.03), Vector3(0.12, 0.12, 0.07), House.SOLID, "BellBox")
 	h.paint(House.C_WHITE)
 	for i in 9:
-		h.box(Vector3(60.09, 0.42, -0.5 + i * 0.125), Vector3(0.09, 0.62, 0.07), House.HOLLOW, "Radiator")
+		h.box(Vector3(60.046, 0.42, -0.5 + i * 0.125), Vector3(0.09, 0.62, 0.07), House.HOLLOW, "Radiator")
 	h.cyl(Vector3(60.04, 2.25, 0.0), 0.2, 0.05, House.HOLLOW, "SchoolClock").rotation_degrees.z = 90
 	for x in [62.5, 66.5, 70.5, 74.5]:
 		h.box(Vector3(x, TALL - 0.03, 0), Vector3(1.25, 0.05, 0.16), House.SOLID, "TubeLight").collision_layer = 0

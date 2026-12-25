@@ -2,7 +2,7 @@
 
 The logic of Echo, in one place. If a feature breaks one of these rules, the feature is wrong, not the rule. Change a rule only when the designer says so, and update this file when they do.
 
-This is a **horror story game**. You play a blind person in a house that is not entirely theirs to be alone in. **You never see with light. Everything you perceive arrives through four senses: sound, smell, touch, and the echo you make yourself, and all of it is drawn on a black screen.** The player never sees the lit world (the sighted view exists only so the developer can check what is there).
+This is a **horror story game**. You play **Mara, eleven years old and blind**, who is asked to stay the night at a friend's house (`docs/story.md` is the map of the story). **You never see with light. Everything you perceive arrives through your senses: sound, smell, touch, heat, and the echo you make yourself, and all of it is drawn on a black screen.** The player never sees the lit world (the sighted view exists only so the developer can check what is there).
 
 ---
 
@@ -28,6 +28,14 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **Very loud things still show a little through a wall** (the alarm clock): small and dim, but there.
 - Long way round: sound coming up or down the stairwell is cut by about half a level on top of distance.
 - **Short sounds** (a footstep, a door) leave a brief flash of whatever made them, with the same rules.
+- **A loud place is a bright place.** Noise lights the surfaces around it, dimly and coarsely: a TV shows you half a living room, a full corridor at school shows itself. So the screen is not black all the time. Where it is quiet it is dark, and that is when you long to click.
+- **One law for everything that happens** (`scripts/happen.gd`): a cup put down, a knock, a drop, a thing thrown. It happens somewhere, it is as loud as it is, it shows, and *he* hears it by the same numbers.
+- **Hush.** When a scene holds its breath, the background noise falls away, and with it the light.
+- **Rain draws.** Outside, every drop is a sound: the whole garden is there without a click. **One place by the swing makes no sound in the rain.**
+- **Thunder covers.** While it rolls, nobody hears you.
+- **Hollow things answer differently:** lower and wider. You can find a hollow board by knocking.
+- **At three in the morning it is so quiet that you hear a whole house at once.** (Once, at the front door.)
+- **Only recorded sounds** (ElevenLabs, free libraries). No synthesized ones.
 
 ## 2. Footsteps
 
@@ -38,13 +46,15 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 
 | Who | The bump | Shows as |
 |---|---|---|
-| **The bad person** | a **heavy, slow shoe**: his whole weight, heel then sole. Then the wooden right leg: it **drags a little, then lands with a hard, dry knock**. A marked limp, an uneven rhythm | the wooden leg and its step are **red**; the shoe step is white |
-| **A stranger** | a heavy, slow shoe bump | white |
-| **The friend** | a light, quick bump | **light green** |
+| **The father** | a **heavy, slow shoe**: his whole weight, heel then sole. Then the wooden right leg: it **drags a little, then lands with a hard, dry knock**. A marked limp, an uneven rhythm | **red** |
+| **Danny**, your friend | light and quick (wet from the rain, later in his socks) | **blue** |
+| **Ruth**, his sister | light, even, careful | **yellow** |
+| **Everybody else** | a shoe bump | white |
 
 - **Build changes the silhouette and the weight of the step.** Bigger or heavier people have a different outline and heavier steps. Everyone has a real human silhouette (that is how you read them).
 - **The bad person's steps come through the floor.** Each one makes the dots jump, the more the closer he is (up to about 8 m), and the peg harder than the shoe.
-- **Colour on a step means you know the person.** Only the bad person's right leg and the friend get a colour.
+- **Colour on a step means you know the person.** "I know your steps."
+- **Mouths move** when people talk, and a voice lights its face.
 
 ## 3. The echo (the tongue click)
 
@@ -63,12 +73,16 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - A short cooldown stops click-spamming (0.45 s).
 - Materials are deliberately few (see rule 7): **solid** (default), **hollow** (dots breathe), **glass** (patchy, shimmering), and the **people** materials.
 - The echo catches people as dense, unbroken white dots (never patchy), with a **clear outline of the body as seen from where you stood** (head, shoulders, arms, legs), so a person always reads as a person. Only the wooden leg is red in a scan. People show from your **latest scan only**, so you never see several copies of someone.
+- **You can click at every moment**, also in a cinematic one. But there the echo is gone again after a second or two: the scene has to be enough by itself.
+- **A click goes through smoke** (rule 6). Nothing else does.
+- **He clicks, too.** He learned it from you: slow and wet, a wave in a dirty green light, that is not yours and throws *your* shadow on the wall.
 
 ## 4. Smell is colour
 
-- Food has a smell, and **smell is the only thing that has colour**: broccoli green, an apple red, fried chicken orange, a banana yellow.
-- Smell shows as the **shape of the food in its colour**, and **steam rises from it**, animated, in the same colour. Clearer than sound but **only close up**, and not out of another room or floor.
-- Nothing else is ever coloured, except people's steps (rule 2).
+- What smells has a colour, whether or not it makes a sound: food (an orange, an apple, fried chicken), coffee, chalk dust, whisky (amber).
+- Smell shows as the **shape of the thing in its colour**, and **steam rises from it**, animated, in the same colour. **Only close up**, and not out of another room.
+- **A smell goes somewhere.** It drifts, turns with the draught, thins out and is gone. You can follow one back to where it came from.
+- **The father smells green:** a cloud from his mouth when he speaks, and a haze round him. It follows his temper: hardly there when he is kind, thick when he shouts.
 
 ## 5. Touch is visual
 
@@ -82,27 +96,42 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **Your reaching hand.** Within arm's reach (about 0.75 m) of a wall or a piece of furniture you are facing, your hand is on it: the **patch of surface under your hand** (about 0.75 m around it) shows as dots, with no echo needed, so you can feel your way along.
 - **Your feet.** Each step shows the **patch of floor where you put your foot down** (and the foot of anything standing there) for a moment.
 - **Bumping into things.** Walk into a wall or a piece of furniture and you feel it: the patch you hit shows for a couple of seconds, with a soft thud (which the bad person can hear from 3 m). Things you can use (a door, the TV, something to pick up) show whole, as their outline, while your hand is on them.
-- Touched things have **no colour**: touching tells you the shape, not the smell.
+- **Touching a person** shows them from the place you touch: it spreads from the hand over all of them, and holds as long as you do.
+- What somebody draws or scratches (chalk on a board, a tally inside a wardrobe) you see by its sound, or under your fingers.
+- Touched things have **no colour**: touching tells you the shape, not the smell. (Except what the story gives a colour: his blood on your hands.)
 - E opens and closes doors, picks up and puts down small things, and uses things (TV, alarm clock).
 
-## 6. The house
+## 6. Heat is visual
 
-- Two floors: living room, hallway, kitchen, laundry, back hall, bathroom, study, bedroom, workshop, and upstairs a corridor, landing, guest room, bathroom, kids' room, storage, master bedroom and office.
+- **A fire needs no click.** The flames show by themselves, everything that faces them glows, and whoever stands in front of them throws a shadow up the walls. Embers do it faintly, a match for a moment.
+- **Heat stays on what it touched:** a burnt hand glows, and so does a face that was hit, until something cold is put on it.
+- **You cannot walk into a fire.**
+- **Smoke hides everything you hear and feel the warmth of**, more the further away it is. It rolls under the ceiling toward an open door: follow it, and you are out.
+
+## 6b. Music is colour
+
+- There is one song (their mother's record). **It paints whatever it reaches**, and flows out of the room by the doors and down the stairs. High and low notes have different colours; faces take them on.
+- **Where the father stands the colour goes out.**
+- Once, in Ruth's room, the song lets the whole room go. That is the only place where the camera is not your eyes, and the only one with every colour there is.
+
+## 6c. The house
+
+- Two floors: living room (with the hearth and his armchair), hallway, kitchen, laundry, back hall, bathroom, study, bedroom, workshop, and upstairs a corridor, landing, guest room (yours), bathroom, kids' room, storage, the father's room and Ruth's. In front of it the garden: porch, path, swing, their mother's car, the gate. Far away from it: the school corridor with its storeroom and a classroom, and the room all this is told from.
 - Objects make physical sense: everything rests on something, hangs from a wall, or is mounted on a ceiling. Nothing floats and there is no random clutter.
-- The house is never silent: TV, fan, fridge, clock, dripping tap, washing machine. They all show as faint shapes (rule 1) and help you orient.
-- Doors make a sound (the same thump opening and closing, for now), and that sound is visible too.
-- The **alarm clock** (living room coffee table): press E, it ticks for a few seconds, then rings very loudly. Wind it, go to another room, shut the door, and watch it through the wall.
+- The house is not silent: TV, fan, fridge, clock, dripping tap, washing machine. They all show (rule 1) and help you orient.
+- Two of the stairs creak: the fourth and the ninth.
 
 ## 7. Keep it minimal
 
-- Visual language: **monochrome dots**. Colour is allowed only for smell (rule 4) and the wooden leg / friend's steps (rule 2).
+- Visual language: **monochrome dots**. Colour only ever means something: smell, whose steps, heat, music, blood.
 - **Models are built realistically, but graphics don't matter.** The player never sees textures, colours or lighting: only the **structure** of things (their real shape) shows up, in dots and outlines. So models use flat colours and simple materials, no real lighting: no lamps that light rooms, no shadows. Small things you can pick up get the most careful shapes (a mug with an inside and a handle, a hammer with a claw, keys on a ring), because in an echo the shape is all you get.
 - Echo materials: 1 solid, 2 hollow, 3 glass, 4 person, 5 wooden leg, 6 door. Don't add more without the designer asking.
-- The controls are always on screen at the bottom.
+- What you can do is written on the screen only when you need it, in capitals, with its key.
 - **Tab** shows a debug view (flat, with one light and no shadows) so the developer can see the house. It's not part of the world's logic.
 
 ## 8. Your body
 
+- **You are a child: your eyes are 1.2 m above the floor**, as high as Danny's. Everybody else looks down at you.
 - **You walk slowly and carefully** (about 1.5 m/s). **Shift runs** (3.3 m/s): fast, but loud.
 - The view is a head on a body: it **dips and sways with each step**, leans a little when you turn, and takes a moment to get going and to stop.
 - **Your own footsteps are heard and seen**: a soft bump and a faint ripple at your feet when you walk, louder and stronger when you run.
@@ -110,21 +139,27 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **Your heartbeat** starts when he is near and speeds up as he closes in (about 62 to 150 beats a minute).
 - **Fear shows:** the dots tremble and the edges of the view close in, pulsing with each heartbeat. This is the only warning you get that does not need a click.
 
-## 9. Menu and levels
+## 9. The story
 
-- The game opens on a **main menu**: Play, then pick a level. Esc twice in the game returns to the menu.
-- **Tutorial**: the house with nobody else in it. One hint at a time teaches the click, looking around, walking (and the fade), clicking again, doors and picking things up.
-- **Level 1**: you start in the living room, by the locked front door. The bad person is alone in the house with you, hunting by ear (rule 10). Hide (rule 11), find the keys and get out through the front door (rule 12).
+- The game opens on a **main menu**: Continue, Begin, Chapters, Settings, Quit. Twelve chapters; the one you got to is saved, and being caught starts it again.
+- **Free hunt** (in the chapter list) is the house with only him in it (rules 10 to 12).
+- **Everybody acts on what they want, think and fear in that scene.** Nobody stands about waiting for a line.
+- **It gets worse one step at a time**, and every step is pushed back against before the next. Whoever makes a mistake in this house, **somebody else pays for it**.
+- **He is part of your evening.** You have to deal with him: carry his glass, chop his wood, click for him, say good night.
+- **Every scene gives you something to do** that belongs to it.
+- **The knocks:** one, he is coming; two, all clear.
+- **What he does is violence and fear, and it is shown. Nothing sexual, ever, not even as a hint.** Children are always dressed. He never crosses the threshold of a child's room at night: he stands outside and counts.
 
-## 10. The bad person hunts by ear (Level 1)
+## 10. He hunts by ear
 
 - **He looks for you by sound, and only by sound.** He never knows where you are, only where the last thing he heard came from.
 - **What he can hear, and from how far in open air:** your tongue click (8 m), running (9 m), careful walking (2.5 m), a door you open or close (7 m), the locked front door rattling (9 m), the alarm clock ringing (16 m: a lure). Standing still is silent.
 - **What is in the way counts**, with the same numbers as your own hearing: a closed door, a wall or a floor between you shortens how far a sound carries (a closed door to about a third, a wall to a fifth).
 - **When he hears something he goes there**, round the furniture, through doorways, up the stairs. He **hurries if it was close** (within 4.5 m): then he is faster than your careful walk. He **opens closed doors** in his way, and you hear them.
 - **At the place he stands and listens** for about 4 seconds, then goes back to his round.
-- **His round is simple and far from you.** He starts upstairs, at the far end of the corridor, and stays there for the first 18 seconds: you hear him above you first. Then, in a loop of about a minute and a half: the landing, down the stairs, through the back hall to the kitchen, the hallway (outside the bedroom), and back up. He stops for a few seconds at each. **He never comes into the living room** (where you start, by the front door) unless he hears something.
-- **Level 1 has only him in it** (no stranger, no friend).
+- **His round** at night is below you: kitchen, hallway, living room, back hall, the foot of the stairs, where he listens up. He hums while all is well. When the humming stops, he has heard something. (In the free hunt he starts upstairs, and stays out of the living room.)
+- **With the light off he clicks**, every ten seconds or so, seven metres far. You hear him breathe in first. If nothing stands between you, he has found you: be behind something, or in it.
+- **You can lure him:** anything you throw makes its noise where it lands. The coin he gave you rings.
 - **If he comes within reach (0.85 m) with nothing between you, he has you.** Touch is visual: for a moment you see all of him, outlined, right in your face. Then black, "He found you.", and the level starts again.
 - So: click as little as you dare, move away from where you clicked, then stand still while he passes.
 
@@ -135,19 +170,14 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **Hidden, he cannot find you**, even standing right next to you... **unless he hears a sound come from your hiding place.** Getting into a wardrobe is heard from 4 m, sliding under a bed from 2 m, and a click from inside from 5 m (muffled). If he heard it, he knows: he comes, opens it, and has you.
 - So hide before he is close, and then be silent. Your heart will tell you how near he is.
 
-## 12. The key and the front door (Level 1)
+## 12. The keys and the front door
 
 - **The front door** (living room, south wall) is the way out, and it is locked. Trying it without the key rattles it loudly.
-- **The keys** are left in one of several places in the house, different each time. Pick them up (E) and carry them to the front door: E on the door with the keys in your hand and you are out.
+- **The keys:** in the story they lie on the washing machine, which makes them jingle. In the free hunt they are in one of several places, different each time. Pick them up (E) and carry them to the front door: E on the door with the keys in your hand.
+- At the front door there are three keys on the ring, and the lock is loud: try them while something else makes a noise.
 
-## 13. Decided by the designer, not built yet (2026-11-10)
+## 13. Not yet (ideas that follow the rules but aren't built)
 
-- **People are not mannequins.** Clothes, hair, hands and shoes (a different outline per person), correct proportions, a natural walk, and a cleaner outline with less fill.
-- **The house:** keep the rooms; rebuild the staircase properly and fix furniture that sits in odd places.
-
-## 14. Not yet (ideas that follow the rules but aren't built)
-
-- A story where you must tell people apart by build and step sound alone.
-- Cinematic scenes (see `docs/ideas.md`).
+- More slang, curses and references to today in what the kids say (`docs/ideas.md`).
+- Recordings for the newer lines (they are subtitles, with a mouth that moves), and the father's own voice.
 - The echo wave itself being weakened by closed doors.
-- The story: this is the sandbox; the horror is still to be written on top of these rules.
