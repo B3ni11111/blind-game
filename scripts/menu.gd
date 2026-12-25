@@ -78,7 +78,10 @@ func _ready() -> void:
 		saved = clampi(int(f.get_value("story", "chapter", 0)), 0, CHAPTERS.size() - 1)
 	_main_box = Cinema.menu_box(self)
 	if saved > 0:
-		Cinema.menu_button("Continue", _main_box).pressed.connect(_play.bind("story", saved))
+		var kept := bool(f.get_value("story", "coin", false))
+		Cinema.menu_button("Continue", _main_box).pressed.connect(func():
+			_play("story", saved)
+			Main.coin = kept)
 	Cinema.menu_button("Begin", _main_box).pressed.connect(_play.bind("story", 0))
 	Cinema.menu_button("Chapters", _main_box).pressed.connect(_show_chapters.bind(true))
 	_settings_button = Cinema.menu_button("Settings", _main_box)
@@ -151,6 +154,7 @@ func _play(which: String, chapter: int) -> void:
 		return
 	_going = true
 	Main.level = which
+	Main.coin = false
 	Main.chapter = chapter
 	var tw := create_tween()
 	tw.tween_property(_black, "color:a", 1.0, 0.9)

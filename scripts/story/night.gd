@@ -63,8 +63,7 @@ func _at_night() -> void:
 			voice.say("n_hums")
 			await _wait(6.0)
 			voice.say("n_jingle")
-		cinema.prompt("HIS KEYS     FOLLOW THE JINGLING")
-		get_tree().create_timer(9.0, false).timeout.connect(func(): cinema.prompt(""))
+		_goal("HIS KEYS     FOLLOW THE JINGLING", func(): return _seen.has("keys"), 9.0)
 		if bot:
 			_bot_night()
 		await _until(func(): return _seen.has("keys"), 1.0e9)
@@ -153,9 +152,7 @@ func _lights_out() -> void:
 	await voice.say("n_off")
 	await _shot("32_dark")
 	if _night == "dark":
-		cinema.prompt("THE FRONT DOOR" + ("     RIGHT CLICK: THROW HIS COIN" if main.coin else ""))
-		await _wait(6.0)
-		cinema.prompt("")
+		_goal("THE FRONT DOOR" + ("     RIGHT CLICK: THROW HIS COIN" if main.coin else ""), func(): return _seen.has("exit"), 7.0)
 
 
 ## You clicked in the dark. If he is where the echo reached, there he is.

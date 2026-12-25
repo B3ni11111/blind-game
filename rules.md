@@ -126,7 +126,7 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - Visual language: **monochrome dots**. Colour only ever means something: smell, whose steps, heat, music, blood.
 - **Models are built realistically, but graphics don't matter.** The player never sees textures, colours or lighting: only the **structure** of things (their real shape) shows up, in dots and outlines. So models use flat colours and simple materials, no real lighting: no lamps that light rooms, no shadows. Small things you can pick up get the most careful shapes (a mug with an inside and a handle, a hammer with a claw, keys on a ring), because in an echo the shape is all you get.
 - Echo materials: 1 solid, 2 hollow, 3 glass, 4 person, 5 wooden leg, 6 door. Don't add more without the designer asking.
-- What you can do is written on the screen only when you need it, in capitals, with its key.
+- What you can do is written on the screen only when you need it, in capitals, with its key. It goes away by itself, **comes back if you take long**, and the pause screen says it, too.
 - **Tab** shows a debug view (flat, with one light and no shadows) so the developer can see the house. It's not part of the world's logic.
 
 ## 8. Your body

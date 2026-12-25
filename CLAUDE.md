@@ -26,13 +26,13 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 
 - `scripts/menu.gd` (main scene, `CHAPTERS`), `settings.gd` / `settings_screen.gd`, `pause.gd`, `cinema.gd` (bars, black, cards, prompts, fonts), `caught.gd`
 - `scripts/main.gd`: wires everything, input, grab / throw, hiding, touch patches, `checkpoint()` (saved chapter), test runs. `static var level`
-- `scripts/story.gd`: the order of the chapters. The chapters are one inheritance chain, each file knowing only those before it: `story/stage.gd` (helpers: `_put`, `_walk`, `_look`, `_sfx`, `_wait_event`, `_hush`, `_shot`, the bot) < `lesson` < `school` (0, 1) < `guest` (2, 3) < `supper` (4) < `wood` (5) < `hearth` (6) < `her_song` < `records` (7) < `night` (8) < `knife` (9) < `smoke` (10) < `rain` (11). Function names must not clash along the chain
+- `scripts/story.gd`: the order of the chapters. The chapters are one inheritance chain, each file knowing only those before it: `story/stage.gd` (helpers: `_put`, `_walk`, `_look`, `_sfx`, `_wait_event`, `_goal`, `_hush`, `_shot`, the bot) < `lesson` < `school` (0, 1) < `guest` (2, 3) < `supper` (4) < `wood` (5) < `hearth` (6) < `her_song` < `records` (7) < `night` (8) < `knife` (9) < `smoke` (10) < `rain` (11). Function names must not clash along the chain
 - `scripts/voice.gd`: every line (`LINES`: id -> [who, text]). A line without `audio/voice/<id>.mp3` is a subtitle with a made-up mouth
 - People: `npc.gd` (skeleton, gait, acts, `reach`), `alive.gd` (breathing, looking about, eating, `act_out`), `figure.gd` + `shaders/figure_*` (the body as dots; built by `tools/gen_people.mjs` / `sculpt.mjs`), `stalker.gd` (his ears and his way through the house), `fear.gd`
 - Senses: `scanner.gd` (the echo; 4 slots, depth cube maps; `feel`, `set_whole`, `set_smoke`), `world_dots.gd` (the fixed dots), `sound_sight.gd` (what you hear as light and shapes, smell), `live_layer.gd` (outlines, footprints, scratches), `puff.gd` (a smell or smoke that goes somewhere), `fire.gd` (one light, any number of flames: `small`, `spread`), `weather.gd` (rain, thunder, drips), `chalk.gd`, `blood.gd`
 - The song: `song.gd` (the record, paints rooms), `trip.gd` + `shaders/trip.gdshader` (the room lets go, free camera), `trails.gd` + `trails.glsl` (traces, mirrors)
 - Places: `house.gd` (palette, furniture, doors, room graph), `house_upstairs.gd`, `house_outside.gd`, `house_school.gd` (x 60 to 76), `house_last.gd` (x 118 to 122), `props.gd`, `outline.gd`
-- `tools/`: `test.mjs` (runs a test quietly), `release.mjs` (copies the checked version to `.play`, which `play.bat` starts), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `gen_people.mjs`, the checks below
+- `tools/`: `test.mjs` (runs a test quietly), `release.mjs` (copies the checked version to `.play`, which `play.bat` starts), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `lines.mjs` (which lines still wait for a voice), `gen_people.mjs`, the checks below
 
 ## Echo materials
 

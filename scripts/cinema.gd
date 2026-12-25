@@ -28,6 +28,7 @@ var _small: Label
 var _sub_tw: Tween
 var _prompt_tw: Tween
 var _prompt_text := ""
+var goal := ""                  # what you are out to do (story/stage.gd `_goal`). The pause screen says it, too
 
 
 static func serif(spacing := 1, italic := false) -> Font:

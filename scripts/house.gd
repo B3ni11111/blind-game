@@ -547,10 +547,6 @@ func _records() -> void:
 		x += w
 		n += 1
 	record_player(UP_THERE + Vector3(-1.72, 0.765, -2.85))
-	# the last piece of a broken plate (on the floor when the story puts it there)
-	paint(C_WHITE)
-	var piece := interactive(box(Vector3(0, -30, 0), Vector3(0.1, 0.012, 0.07), GLASS, "PlatePiece"))
-	piece.set_meta("tell", "piece")
 	# the one that is taken out: its sleeve, and the disc (off the stage until then)
 	paint(C_BLACK)
 	for part in [interactive(cyl(Vector3(0, -30, 0), 0.15, 0.004, SOLID, "Disc")), interactive(box(Vector3(0, -30, 0), Vector3(0.314, 0.314, 0.012), SOLID, "Sleeve"))]:

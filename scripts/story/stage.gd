@@ -165,6 +165,30 @@ func _wait_event(what: String, hint := "", every := 9.0, nag := Callable(), limi
 	cinema.prompt("")
 
 
+var _goal_n := 0
+
+
+## What you are out to do, until `done`. It shows, goes away, and comes back when you take long.
+func _goal(text: String, done: Callable, shown := 8.0) -> void:
+	_goal_n += 1
+	var mine := _goal_n
+	cinema.goal = text
+	cinema.prompt(text)
+	var t := 0.0
+	while mine == _goal_n and not done.call():
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if t > shown and cinema._prompt_text == text:
+			cinema.prompt("")
+		elif t > shown + 30.0 and cinema._prompt_text == "" and not cinema.shut:
+			t = 0.0
+			cinema.prompt(text)
+	if mine == _goal_n:
+		cinema.goal = ""
+		if cinema._prompt_text == text:
+			cinema.prompt("")
+
+
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, false).timeout
 

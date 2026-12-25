@@ -44,8 +44,7 @@ func _the_garden() -> void:
 	main.player.careful = 0.62
 	cinema.bars(false)
 	may_use = true
-	cinema.prompt("THE GATE")
-	get_tree().create_timer(6.0, false).timeout.connect(func(): cinema.prompt(""))
+	_goal("THE GATE", func(): return main.player.global_position.z > 12.0, 6.0)
 	if bot:
 		_bot_go(Vector3(-2.0, 0, 7.4))
 	await _until(func(): return main.player.global_position.z > 7.1, 1.0e9)
@@ -98,6 +97,8 @@ func _the_garden() -> void:
 	main.player.led_speed = 1.0
 	main.player.led = PackedVector3Array([Vector3(-2.0, 0, 14.6)])
 	await _wait(1.6)
+	# the tune he took from them. She takes it back
+	_sfx("hum_ruth", ruth.head.global_position, [ruth], 3.0)
 	cinema.black(1.0, 4.0)
 	await _wait(4.2)
 	_in_hand.clear()
@@ -111,7 +112,9 @@ func _the_garden() -> void:
 	main.player.careful = 1.0
 	_hush(1.0, 5.0)
 	await voice.say("n_road")
-	await _wait(1.2)
+	await _wait(0.6)
+	await voice.say("n_hum")
+	await _wait(1.6)
 	await voice.say("n_saw")
 	await _wait(2.0)
 
@@ -122,6 +125,8 @@ func _years_later() -> void:
 	main.power(true)
 	main.player.led = PackedVector3Array()
 	main.place_player(Last.SEAT, Last.DISC, true, 1.12)
+	if main.coin: # (you never threw it)
+		_prop("Coin").global_position = Vector3(118.15, 1.117, 0.67)
 	_hush(0.25, 0.5)
 	await _wait(0.8)
 	await cinema.card("", "YEARS LATER", 2.4, 30)

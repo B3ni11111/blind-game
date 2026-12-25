@@ -64,13 +64,13 @@ func _where_is_he() -> void:
 	main.release_player()
 	cinema.bars(false)
 	may_use = true
-	cinema.prompt("DANNY     A CLICK GOES THROUGH SMOKE")
-	get_tree().create_timer(8.0, false).timeout.connect(func(): cinema.prompt(""))
+	var to_him := func() -> float: return Vector2(main.player.global_position.x - IN_THERE.x, main.player.global_position.z - IN_THERE.z).length()
+	_goal("DANNY     A CLICK GOES THROUGH SMOKE", func(): return to_him.call() < 1.2)
 	if bot:
 		_bot_smoke()
 	var t := 0.0
 	var fell := false
-	while Vector2(main.player.global_position.x - IN_THERE.x, main.player.global_position.z - IN_THERE.z).length() > 1.2:
+	while to_him.call() > 1.2:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		if t > 6.0:

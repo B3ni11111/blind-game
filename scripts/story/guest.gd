@@ -639,9 +639,14 @@ func _jumps(p: Node3D, at: Vector3) -> void:
 	await tw.finished
 	_splash(at, 4.5, 0.9, p.step_color)
 	p.become("", 0.1)
+	p.watch = main.player.camera # (did you see?)
+	_look(p.global_position + Vector3(0, 0.92, 0), 0.45)
 	await _wait(0.5)
 	await _shot("12da_it_is_a_rule")
+	await _wait(0.5)
+	p.watch = null
 	_walk(p, [here + Vector3(0.1, 0, -0.35)], 1.3)
+	_look(here + Vector3(0.1, 0.9, -0.35), 0.9)
 
 
 func _you_jump(at: Vector3) -> void:
@@ -649,6 +654,7 @@ func _you_jump(at: Vector3) -> void:
 	var eyes: float = pl.eye_height
 	var here: Vector3 = pl.global_position
 	pl.led = PackedVector3Array()
+	_look(at + Vector3(0.1, 0.35, 0), 0.3)
 	var tw := create_tween()
 	tw.tween_property(pl, "eye_height", eyes - 0.16, 0.16).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(pl, "eye_height", eyes + 0.42, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -695,11 +701,13 @@ func _his_handshake() -> void:
 		create_tween().tween_property(pl.camera, "rotation:x", pl.camera.rotation.x + (0.035 if i == 0 else -0.035), 0.16)
 		father.hold_at = {true: at + Vector3(0, 0.035 if i == 0 else -0.035, 0)}
 		await _wait(0.2)
-	await _look(_head(father), 1.4)
+	_look(at.lerp(_head(father), 0.42), 0.7) # his hand, and him behind it
+	await _wait(0.5)
 	voice.say("n_grip")
 	await _wait(1.2)
 	await _shot("14b_there_was_some_left_over")
-	await _wait(2.6)
+	await _wait(1.9)
+	await _look(_head(father), 1.0)
 	await voice.say("f_letgo")
 	await _wait(1.3)
 	await voice.say("n_letgo")

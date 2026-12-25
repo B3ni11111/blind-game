@@ -54,7 +54,7 @@ const SAVE := "user://story_3.cfg"
 static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
 var story: Story = null
 var weather: Weather
-var coin := false                # he gave you a coin (story/hearth.gd): it can be thrown
+static var coin := false         # he gave you a coin (story/hearth.gd): it can be thrown
 var fire: Fire                   # the hearth in the living room
 var song: Song                   # their mother's record: music, and its colours
 var mother: Npc                  # nobody: what her voice makes out of colour (story/records.gd)
@@ -212,6 +212,7 @@ func checkpoint(c: int) -> void:
 	if _story_shots == "":
 		var f := ConfigFile.new()
 		f.set_value("story", "chapter", c)
+		f.set_value("story", "coin", coin)
 		f.save(SAVE)
 
 

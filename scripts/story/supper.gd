@@ -287,8 +287,7 @@ func _his_glass() -> void:
 	_carry_full(glass)
 	main.release_player()
 	cinema.bars(false)
-	cinema.prompt("WALK SLOWLY     STAND STILL WHEN IT SWAYS")
-	get_tree().create_timer(7.0, false).timeout.connect(func(): if not _full.is_empty(): cinema.prompt(""))
+	_goal("TAKE IT TO HIM     WALK SLOWLY, STAND STILL WHEN IT SWAYS", func(): return _full.is_empty(), 7.0)
 	# she goes ahead with the bread. Her steps are the way
 	_walk(ruth, [Vector3(12.1, 0, 0.2), Vector3(10.4, 0, 0.0), Vector3(7.4, 0, 0.0), Vector3(4.6, 0, 0.0), Vector3(2.95, 0, -0.35), Vector3(2.7, 0, -1.6), Vector3(2.45, 0, -2.3)], 0.72)
 	if bot:

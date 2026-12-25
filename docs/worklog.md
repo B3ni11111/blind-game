@@ -30,6 +30,8 @@
 - `act_out` waits until the person stands still. `_put` resets a pose, `become(act, seconds)` blends into one.
 - Additive colours burn white: `trails.glsl` limits them; keep `set_whole` near 0.13.
 - A camera that is not the player's takes the ears with it: give the player an `AudioListener3D` (night.gd `_whole`).
+- A camera that looks down tilts everybody at the edge of the picture: look at people level, from the chest up.
+- The whole story, played by the bot without a break, takes 40 minutes (`--chapter=0 --speed=4 --headless`: about 11 minutes, the song keeps its own time).
 - A headless run has no pictures: "save_png on a null value" there is not a bug.
 - `play.bat` must keep its CRLF line ends.
 - Bot runs walk by themselves and press E; what a player does by hand (looking for the board, trying keys too early) has to be tried by a player.

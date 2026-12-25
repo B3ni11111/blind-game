@@ -21,6 +21,15 @@ func _ready() -> void:
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dark)
 	_box = Cinema.menu_box(self)
+	var goal: String = main.cinema.goal if main.cinema.goal != "" else main.cinema._prompt_text
+	if goal != "": # what you were doing
+		var now := Label.new()
+		now.text = goal
+		now.add_theme_font_override("font", Cinema.serif(3))
+		now.add_theme_font_size_override("font_size", 17)
+		now.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+		now.position = _box.position + Vector2(4, -74)
+		add_child(now)
 	Cinema.menu_button("Continue", _box).pressed.connect(go_on)
 	Cinema.menu_button("Settings", _box).pressed.connect(_open_settings)
 	Cinema.menu_button("Main menu", _box).pressed.connect(_leave)
