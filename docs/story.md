@@ -85,4 +85,4 @@ T = tension, 0 to 10.
 
 All of it, from 0 to 11, and it runs from beginning to end.
 
-New lines are subtitles until there are recordings. The song is their mother's own voice, sung in a booth at the fair: the only one there is. It is made from the humming we already had, so he hums the same tune. To replace it, put `audio/song.mp3` there and run `node tools/gen_song.mjs`.
+New lines are subtitles until there are recordings. The song is their mother's own voice, sung in a booth at the fair: the only one there is. It is made from the humming we already had, so he hums the same tune. To replace it: take away `audio/song.ogg` and `audio/song_clean.ogg`, put `audio/song.mp3` there (and `audio/song_clean.mp3`, the voice alone, if you have it), and run `node tools/gen_song.mjs`. `node tools/lines.mjs` says which lines still wait for a voice.
