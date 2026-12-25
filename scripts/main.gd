@@ -788,6 +788,11 @@ func _build_audio() -> void:
 		add_child(mother)
 		mother.scale = Vector3.ONE * 1.05
 		mother.figure.remove_from_group("figures")
+		mother.life = Alive.new()
+		mother.life.p = mother
+		mother.life.law = law
+		mother.life.hold = true # (she does what a scene asks of her, and nothing else)
+		add_child(mother.life)
 		for way in mother.figure._inst:
 			mother.figure._inst[way].visible = way == "live"
 		for b in mother.find_children("*", "CollisionObject3D", true, false):

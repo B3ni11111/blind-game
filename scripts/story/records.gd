@@ -1,18 +1,18 @@
-extends "res://scripts/story/hearth.gd"
+extends "res://scripts/story/her_song.gd"
 
-# --- 6. Her records -----------------------------------------------------------
+# --- 7. Her room ----------------------------------------------------------------
 # Who wants what:
-#   Ruth         has just paid for a plate. She picks up every last piece of it, because the next
-#                thing that is wrong in this room will be her fault too. She wants eleven minutes
-#                without him, and then she wants to give this girl something. There is one thing in
-#                the house worth giving.
-#   Danny        wants nobody to be angry. For the length of one song he forgets to listen.
+#   Ruth         has a hand on her face that is not hers, and does not want it talked about. She has
+#                had a plan since winter, and one thing is missing in it. She is making up her mind.
+#   Danny        wants everybody to laugh again. He has saved what is left of his school bag.
 #   you          want to be of use.
-#   their father sits on the edge of his bath with the tap open, and listens through it.
-const BY_THE_RECORDS := Vector3(-2.15, 0.05, -1.98)
+#   their father sits on the edge of his bath with the tap open, and listens through it. He does not
+#                come into their rooms. He stands at the door, and what he wants is brought to him.
 
 
 var _spines: Array = []          # the records in their row: [x, the record]
+
+
 var _spine := -1                 # the one under your finger
 var _take := false               # (the bot: E)
 
@@ -31,7 +31,7 @@ func _choose_a_record() -> StaticBody3D:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		if bot: # its hand goes there and back
-			var at := Vector3(-2.15 + 0.62 * sin(t * 0.9), 0.5, main.house.RECORDS_Z)
+			var at := Vector3(14.15 + 0.62 * sin(t * 0.9), UP + 0.5, main.house.RECORDS_Z)
 			main.player.look_at(Vector3(at.x, main.player.global_position.y, at.z), Vector3.UP)
 			main.player.camera.rotation.x = -0.58
 			_take = t > 5.4
@@ -63,7 +63,7 @@ func _under_your_finger() -> int:
 	if ahead.z > -0.1:
 		return -1
 	var at: Vector3 = cam.global_position + ahead * ((main.house.RECORDS_Z - cam.global_position.z) / ahead.z)
-	if at.y < 0.12 or at.y > 0.86 or at.x < _spines[0][0] - 0.1 or at.x > _spines[-1][0] + 0.1:
+	if at.y < UP + 0.12 or at.y > UP + 0.86 or at.x < _spines[0][0] - 0.1 or at.x > _spines[-1][0] + 0.1:
 		return -1
 	var best := 0
 	for i in _spines.size():
@@ -79,7 +79,7 @@ func _hue_of(i: int) -> float: # along the row they go round from the cold side 
 func _feel_spine(i: int, seconds: float, heard: bool) -> void:
 	var r: StaticBody3D = _spines[i][1]
 	main.live.touch(r, maxf(seconds, 0.3), Color.from_hsv(fposmod(_hue_of(i), 1.0), 0.62, 1.0))
-	main.scanner.add_touch(Vector3(r.global_position.x, 0.5, main.house.RECORDS_Z), 0.17, 0.6)
+	main.scanner.add_touch(Vector3(r.global_position.x, UP + 0.5, main.house.RECORDS_Z), 0.17, 0.6)
 	if heard:
 		_sfx("flick", r.global_position + Vector3(0, 0, 0.16), [], randf_range(-3.0, 2.0))
 
@@ -97,8 +97,8 @@ func _play_it(record: StaticBody3D) -> void:
 	main.live.touch(sleeve, 5.2, tint)
 	var tw := create_tween()
 	tw.tween_property(sleeve, "global_position", sleeve.global_position + Vector3(0, 0.03, 0.34), 0.8).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(sleeve, "global_transform", Transform3D(Basis(Vector3.UP, 0.25), Vector3(lerpf(sleeve.global_position.x, -2.0, 0.6), 0.84, -2.42)), 1.0).set_trans(Tween.TRANS_SINE)
-	_look(Vector3(-1.95, 0.8, -2.45), 1.6)
+	tw.tween_property(sleeve, "global_transform", Transform3D(Basis(Vector3.UP, 0.25), Vector3(lerpf(sleeve.global_position.x, 14.3, 0.6), UP + 0.84, 1.38)), 1.0).set_trans(Tween.TRANS_SINE)
+	_look(Vector3(14.35, UP + 0.8, 1.35), 1.6)
 	await _wait(2.1)
 	await _shot("42b_that_one")
 	ruth.hold_at = {true: sleeve.global_position + Vector3(0.17, 0.0, 0.0), false: sleeve.global_position + Vector3(0.1, -0.16, 0.02)}
@@ -123,7 +123,7 @@ func _play_it(record: StaticBody3D) -> void:
 	for i in 9:
 		await _wait(0.18)
 		ruth.hold_at[true] = disc.global_position + Vector3(0.13, 0.03, 0.06)
-	create_tween().tween_property(sleeve, "global_transform", Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, PI / 2), Vector3(-2.45, 0.775, -2.84)), 0.9)
+	create_tween().tween_property(sleeve, "global_transform", Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, PI / 2), Vector3(13.85, UP + 0.775, 0.96)), 0.9)
 	ruth.hold_at = {true: arm.to_global(Vector3(0.02, 0.05, 0.22))}
 	main.live.touch(arm, 2.6)
 	await _wait(0.8)
@@ -138,147 +138,6 @@ func _play_it(record: StaticBody3D) -> void:
 	await _wait(0.8)
 
 
-## Then the needle.
-func _the_needle() -> void:
-	main.house.toggle_door(main.house.find_child("BathroomDoor", true, false))
-	await _wait(1.3)
-	_put(father, Vector3(5.45, 0, -0.75), Vector3(5.45, 0, 1))
-	_walk(father, [Vector3(5.3, 0, -0.05), Vector3(4.25, 0, 0.0)], 0.8)
-	await _wait(0.9)
-	# Danny hears it first. He lets go of her
-	_dancing = 0.0
-	for p in [danny, ruth]:
-		p.partner = null
-		p.become("", 0.4)
-	danny.watch = father.head
-	main.player.frozen = true
-	cinema.bars(true, 1.0)
-	_look(Vector3(4.2, 1.5, 0.0), 1.1)
-	await _wait(0.9)
-	ruth.watch = father.head
-	main.scanner.feel(danny, danny.hand_l.global_position, 1.6) # and pulls you out of the way
-	main.player.led_speed = 1.5
-	main.player.led = PackedVector3Array([Vector3(-0.9, 0, 1.6)])
-	_walk(danny, [Vector3(-0.3, 0, 1.95)], 1.5)
-	main.song.shadow = father
-	main.song.shadow_r = 1.0
-	await _until(func(): return father.nav_path.is_empty(), 6.0)
-	_face(father, main.song.global_position)
-	father.act = "still" # he listens to her
-	var stands := Vector3(0.1, 0, -0.62) # she stands between him and the needle
-	create_tween().tween_property(main.mother, "global_position", stands, 2.4).set_trans(Tween.TRANS_SINE)
-	_face(main.mother, father.global_position)
-	_look(_head(father), 0.8)
-	await _wait(3.0)
-	await _shot("48_he_listens")
-	_walk(father, [Vector3(1.9, 0, 0.0), stands, Vector3(-0.35, 0, -0.9), Vector3(-1.45, 0, -2.2)], 0.72)
-	create_tween().tween_property(main.song, "shadow_r", 2.3, 8.0) # and where he walks, it goes out
-	_walk(ruth, [Vector3(0.55, 0, 0.75)], 0.8) # she gives way
-	var through := false
-	while not father.nav_path.is_empty(): # nobody moves but their eyes
-		_look(_head(father), 0.3)
-		await _wait(0.2)
-		if not through and father.global_position.distance_to(stands) < 0.85: # he walks right through her
-			through = true
-			await _shot("48b_he_walks_through_her")
-			_ghost(0.0, 0.7)
-	_face(father, main.song.global_position)
-	father.hold_at = {true: main.house.DISC_AT + Vector3(0.12, 0.08, 0.08)}
-	await _look(main.house.DISC_AT + Vector3(0, 0.2, 0), 0.7)
-	await _wait(0.9)
-	await _shot("49_his_hand")
-	_sfx("needle_off", main.song.global_position, [], 2.0)
-	main.song.tear_off()
-	_hush(0.93, 0.12)
-	father.hold_at = {}
-	create_tween().tween_property(main.house.find_child("ToneArm", true, false), "rotation:y", 0.0, 0.25)
-	await _wait(3.4)
-	# and then his steps, in the dark, coming up to Ruth
-	_look(Vector3(-0.3, 1.3, 0.0), 1.0)
-	await _walk(father, [Vector3(-0.85, 0, -1.3), Vector3(-0.1, 0, 0.15)], 0.6)
-	_face(father, ruth.global_position)
-	father.watch = ruth.head
-	await _wait(0.5)
-	_one_breath()
-	_look(_head(father), 0.9)
-	await _wait(2.0)
-	voice.say("f_water")
-	await _wait(1.5)
-	await _shot("50_through_a_little_water")
-	await _wait(2.4)
-	await voice.say("f_only")
-	_hush(0.4, 2.0)
-	await _wait(1.0)
-	await voice.say("f_room")
-	await _wait(1.9) # that was all he said
-	_walk(ruth, [Vector3(1.9, 0, 0.45), Vector3(4.6, 0, 0.3), Vector3(10.6, 0, 0.0), Vector3(11.4, 0, 1.0)], 1.0)
-	# the record goes with him, and nobody could be more careful with it
-	await _walk(father, [Vector3(-0.85, 0, -1.3), Vector3(-1.45, 0, -2.2)], 0.8)
-	_face(father, main.song.global_position)
-	await _wait(0.3)
-	var sleeve: Node3D = main.house.find_child("Sleeve", true, false)
-	var disc: Node3D = main.house.find_child("Disc", true, false)
-	_look(main.house.DISC_AT + Vector3(0, 0.25, 0), 1.0)
-	main.live.touch(disc, 4.0)
-	for i in 3: # he wipes the dust off it with his sleeve
-		_sfx("cloth", disc.global_position, [], 2.0)
-		father.hold_at = {true: disc.global_position + Vector3(0.1 - 0.12 * (i % 2), 0.05, 0.05)}
-		await _wait(0.55)
-	voice.say("n_careful")
-	await _wait(1.6)
-	_sfx("sleeve", disc.global_position, [sleeve, disc], 5.0)
-	await _wait(1.2)
-	father.hold_at = {}
-	for part in [sleeve, disc]:
-		part.global_position.y = -30.0
-	await _wait(1.0)
-	_walk(father, [Vector3(-0.7, 0, -1.0), Vector3(1.9, 0, 0.1), Vector3(4.6, 0, 0.0), Vector3(9.6, 0, 0.0), Vector3(11.2, 0, 0.4)], 0.95)
-	await _wait(1.4)
-	hum.play() # with her tune in his mouth
-	while father.global_position.x < 2.4:
-		_look(_head(father), 0.3)
-		await _wait(0.3)
-	_look(_head(danny), 0.9)
-	await voice.say("d_okay")
-	await _until(func(): return father.nav_path.is_empty(), 9.0)
-	danny.life.not_listening()
-	danny.life.hold = true
-	await _wait(1.2)
-	_sfx("slam", Vector3(11.4, 0.8, 0.6), [], 2.0) # behind two walls
-	await _wait(2.0)
-	await voice.say("n_didnt")
-	await _wait(0.6)
-	await cinema.black(1.0, 1.6)
-	main.player.frozen = false
-	danny.life.hold = false
-
-
-var _dancing := 0.0              # how long they have been turning round each other (0: they are not)
-
-
-func _dances(delta: float) -> void:
-	if main.mother.visible and _dancing <= 0.0:
-		main.mother.rotation.z = 0.03 * sin(Time.get_ticks_msec() * 0.0011)
-	if _dancing <= 0.0:
-		return
-	delta *= main.song.player.pitch_scale
-	_dancing += delta
-	var a := 0.4 * _dancing * smoothstep(0.0, 2.0, _dancing)
-	var mid := Vector3(-0.15, 0, 0.9)
-	for k in [0, 1]:
-		var p: Node3D = [danny, ruth][k]
-		var to := Vector3(sin(a + PI * k), 0, cos(a + PI * k)) * 0.36
-		p.global_position = p.global_position.lerp(mid + to, minf(1.0, delta * 5.0))
-		_face(p, mid)
-		if fmod(_dancing + 0.35 * k, 1.21) < delta: # their feet, on the beat
-			main.law.happen("step_soft", p.global_position, {"db": -2.0, "ring": "soft"})
-	if main.mother.visible: # and she goes round the two of them
-		var b := PI + 0.45 - 0.24 * _dancing
-		var at := mid + Vector3(sin(b), 0, cos(b)) * 1.25
-		main.mother.global_position = main.mother.global_position.lerp(at, minf(1.0, delta * 1.4))
-		_face(main.mother, mid)
-
-
 # The telephone. Who wants what:
 #   Ruth        wants a grown-up in this house tonight. She cannot call: he would hear her voice.
 #   her father  cut the line when the storm began. He is at the table, humming, and he hears the
@@ -288,7 +147,9 @@ func _the_telephone() -> void:
 	var receiver: Node3D = main.house.find_child("Receiver", true, false)
 	var hook := receiver.global_transform
 	main.set_tv(false)
+	main.scanner.clear()
 	main.place_player(Vector3(5.45, 0.05, -0.15), Vector3(6.3, 0, -0.1), true)
+	main.fire.burn = 0.16
 	_put(ruth, Vector3(6.25, 0, -0.1), Vector3(5.4, 0, -0.15))
 	_put(father, Vector3(0.75, 0, -0.5), Vector3(1.5, 0, -1.4))
 	ruth.life.hold = false
@@ -390,183 +251,7 @@ func _the_telephone() -> void:
 	await _wait(0.8)
 
 
-func _her_records() -> void:
-	if from == "phone":
-		await _the_telephone()
-		return
-	_no_plate()
-	main.scanner.clear()
-	danny.foot_sound = "step_soft"
-	main.place_player(Vector3(0.35, 0.05, 0.9), Vector3(2.3, 0, -0.8), true)
-	_put(danny, Vector3(-0.6, 0, 0.7), Vector3(-1.5, 0, 3.0))
-	danny.life.not_listening()
-	danny.life.hold = true
-	_put(ruth, Vector3(2.55, 0, -0.45), Vector3(2.4, 0, -1.6), "kneel")
-	_put(father, Vector3(5.4, 0, -2.75), Vector3(5.4, 0, -3.6))
-	_hush(0.3, 1.5)
-	if from in ["song", "needle"]:
-		_put(danny, Vector3(-0.35, 0, -0.9), Vector3(-1.7, 0, -2.8))
-		_put(ruth, Vector3(-1.12, 0, -2.15), Vector3(-1.7, 0, -2.8))
-		main.place_player(BY_THE_RECORDS, Vector3(-2.15, 0, -3), true, 0.98)
-		cinema.black(0.0, 0.3)
-		_run_the_bath(true)
-		main.song.hue = 0.58
-		main.song.play()
-		if from == "needle":
-			main.song.many = 1.0
-			main.song._far = 9.0
-			_put(main.mother, Vector3(-1.0, 0, -1.3), Vector3(0, 0, 1.0))
-			main.mother.figure._mat.live.set_shader_parameter("ghost", 1.0)
-			_dancing = 6.0
-			await _wait(1.0)
-			_dancing = 0.0
-		else:
-			await _her_song()
-		await _the_needle()
-		return
-	var bits := [Vector3(2.42, 0.03, -1.2), Vector3(2.66, 0.03, -1.05), Vector3(2.3, 0.03, -0.95), Vector3(2.55, 0.03, -1.3)]
-	var sweep := func(n: int) -> void:
-		for i in n:
-			var at: Vector3 = bits[i % bits.size()]
-			ruth.hold_at = {true: at + Vector3(0, 0.04, 0)}
-			await _wait(0.42)
-			_sfx("cup", at, [], -11.0)
-			await _wait(0.4)
-	await cinema.card("TWENTY TO TEN", "HER RECORDS", 1.8)
-	cinema.bars(true, 0.1)
-	sweep.call(5)
-	await cinema.black(0.0, 1.6)
-	await _look(Vector3(2.45, 0.35, -1.0), 1.2)
-	await _wait(1.6)
-	await _shot("40_the_pieces")
-	# the tap squeaks, and then the water runs. You can hear the two of them breathe out
-	_sfx("swing", Vector3(4.75, 0.9, -3.0), [], -4.0)
-	await _wait(0.5)
-	_run_the_bath(true)
-	hum.play()
-	_hush(0.0, 3.0)
-	await _look(Vector3(4.2, 1.2, -1.9), 1.1)
-	await _wait(0.7)
-	danny.life.hold = false
-	danny.life.act_out([{"t": 0.8, "r": "free", "l": "free", "lean": 0.1}])
-	_face(danny, main.player.global_position)
-	_look(_head(danny), 1.0)
-	await voice.say("d_bath")
-	ruth.hold_at = {}
-	_look(_head(ruth), 1.0)
-	await voice.say("r_eleven")
-	await _wait(0.6)
-	await voice.say("r_piece")
-	await _find_the_piece()
-	await _what_is_behind_it()
-	var record: StaticBody3D = await _choose_a_record()
-	await _play_it(record)
-	await _her_song()
-	await _the_needle()
-	await _the_telephone()
-	# that night you did as she said
-	_sfx("chair_scrape", main.player.global_position + Vector3(0, 0.3, 0.6), [], -6.0)
-	await _wait(1.9)
-
-
 var _bath: AudioStreamPlayer3D    # the water: while it runs he cannot hear them, they think
-
-
-func _run_the_bath(on: bool) -> void:
-	if _bath == null:
-		_bath = _player_3d(2.6, 24.0)
-		_bath.stream = main.Weather._loop("res://audio/gutter_loop.wav")
-		_bath.volume_db = 3.0
-		_bath.global_position = Vector3(4.75, 0.6, -3.0)
-		main.sound_sight.add_light(_bath, 2.8, 1.3)
-	if on:
-		_bath.play()
-	else:
-		_bath.stop()
-
-
-## Ruth's plate is not on the table any more, and neither is what was on it.
-func _no_plate() -> void:
-	var plate: Node3D = main.house.find_child("RuthPlate", true, false)
-	if plate == null or plate.global_position.y < -10.0:
-		return
-	var on_it := get_tree().get_nodes_in_group("smell").filter(func(n): return n.global_position.distance_to(plate.global_position) < 0.17)
-	main.sound_sight.stop_smelling(on_it)
-	for n in on_it + [plate]:
-		main.scanner.forget(n)
-		n.global_position.y = -30.0
-
-
-## One piece is missing. Glass answers a click by itself, very high: that is how you find it.
-func _find_the_piece() -> void:
-	var piece: Node3D = main.house.find_child("PlatePiece", true, false)
-	piece.global_position = Vector3(-1.85, 0.008, -2.36)
-	piece.rotation.y = 0.6
-	main.release_player()
-	cinema.bars(false)
-	may_use = true
-	_seen.clear()
-	cinema.prompt("SPACE     CLICK, AND FIND THE LAST PIECE")
-	var clicks := 0
-	var t := 0.0
-	while not _seen.has("piece"):
-		await get_tree().process_frame
-		var before := t
-		t += get_process_delta_time()
-		if int(_seen.get("scan", 0)) > clicks:
-			clicks = _seen.scan
-			var d: float = main.player.global_position.distance_to(piece.global_position)
-			await _wait(0.1 + d / 12.0)
-			_sfx("cup", piece.global_position, [piece], -5.0)
-			if clicks == 1:
-				voice.say("n_glass")
-			if d < 2.4:
-				cinema.prompt("E     PICK IT UP")
-		if before < 24.0 and t >= 24.0:
-			voice.say("r_bywall")
-		if bot and t > 1.2:
-			main._do_scan()
-			await _wait(2.5)
-			await _bot_go(Vector3(-1.95, 0, -1.5))
-			main._do_scan()
-			await _look(piece.global_position, 0.4)
-			await _wait(0.5)
-			await _shot("41_the_last_piece")
-			main._toggle_grab()
-			await get_tree().process_frame
-			if not _seen.has("piece"):
-				print("ERROR: the bot could not pick up the piece")
-				_seen["piece"] = 1
-	may_use = false
-	cinema.prompt("")
-	piece.global_position.y = -30.0
-	_sfx("cup", main.player.global_position + Vector3(0, 0.6, 0), [], -6.0)
-
-
-## Your fingers are still there, and behind where the piece lay there is something else.
-func _what_is_behind_it() -> void:
-	cinema.bars(true, 1.0)
-	main.player.led_speed = 0.8
-	main.player.led = PackedVector3Array([BY_THE_RECORDS])
-	_look(Vector3(-2.15, 0.5, main.house.RECORDS_Z), 1.0)
-	await _until(func(): return main.player.led.is_empty(), 5.0)
-	main.player.seated = true
-	create_tween().tween_property(main.player, "eye_height", 0.98, 1.0).set_trans(Tween.TRANS_SINE)
-	_collect_spines()
-	voice.say("n_spines")
-	for i in 7:
-		_feel_spine(18 + i, 1.4, true)
-		await _wait(0.2)
-	ruth.become("", 0.9)
-	_walk(ruth, [Vector3(1.6, 0, 0.1), Vector3(-0.4, 0, -0.5), Vector3(-0.5, 0, -1.4), Vector3(-1.12, 0, -2.15)], 1.02)
-	_walk(danny, [Vector3(-0.5, 0, 0.1), Vector3(-0.35, 0, -0.9)], 0.7)
-	await _until(func(): return ruth.nav_path.is_empty(), 9.0)
-	_face(ruth, Vector3(-2.0, 0, -2.5))
-	await _look(_head(ruth), 0.9)
-	await _wait(1.0) # she could say: leave those
-	_look(Vector3(-2.15, 0.52, main.house.RECORDS_Z), 1.0)
-	voice.say("r_moms")
-	cinema.bars(false)
 
 
 func _collect_spines() -> void:
@@ -577,95 +262,483 @@ func _collect_spines() -> void:
 	_spines.sort_custom(func(a, b): return a[0] < b[0])
 
 
-func _many(to: float, seconds: float) -> void: # how many colours there are at once
-	create_tween().tween_property(main.song, "many", to, seconds)
+func _her_records() -> void:
+	main.scanner.clear()
+	danny.foot_sound = "step_soft"
+	ruth.foot_sound = "step_soft"
+	if from == "phone":
+		await _the_telephone()
+		await _then_we_go_ourselves()
+		return
+	if from == "yes":
+		await _then_we_go_ourselves()
+		return
+	_put(father, Vector3(5.4, 0, -2.75), Vector3(5.4, 0, -3.6))
+	main.set_tv(false)
+	if from in ["song", "trip", "petals", "tunnel", "far", "needle"]:
+		_put(danny, Vector3(13.2, UP, 2.4), Vector3(14.2, UP, 1.0))
+		_put(ruth, Vector3(14.85, UP, 1.75), Vector3(14.5, UP, 0.9))
+		main.place_player(BY_THE_RECORDS, main.house.DISC_AT, true)
+		cinema.black(0.0, 0.3)
+		_run_the_bath(true)
+		main.song.hue = 0.58
+		main.song.play()
+		if from == "song":
+			await _her_song()
+		else:
+			main.song.many = 1.0
+			main.song._far = 9.0
+			_put(ruth, RUG + Vector3(0.36, 0, 0), RUG)
+			_put(danny, RUG - Vector3(0.36, 0, 0), RUG)
+			ruth.partner = danny
+			danny.partner = ruth
+			for p in [ruth, danny]:
+				p.become("dance", 0.1)
+			_ring = [ruth, danny]
+			_dancing = 3.0
+			if from in ["trip", "petals", "tunnel", "far"]:
+				_look(RUG + Vector3(0, 1.0, 0), 0.4)
+				await _wait(1.0)
+				_begin_the_trip()
+				await _the_trip()
+			await _wait(1.0)
+		await _the_needle()
+		await _the_telephone()
+		await _then_we_go_ourselves()
+		return
+	# Ruth on her bed, Danny with his ear on the door. The water runs in the wall
+	main.place_player(Vector3(12.6, UP + 0.05, 2.9), Vector3(11.2, UP, 3.4), true, 1.05)
+	_put(ruth, Vector3(11.2, UP + 0.06, 3.45), Vector3(12.6, UP, 3.2), "sit")
+	_put(danny, Vector3(12.45, UP, 1.1), Vector3(12.45, UP, 0.0), "still")
+	ruth.figure.strike(false, main.player.camera.global_position, 0.2)
+	ruth.figure.hand_heat = 0.5
+	ruth.life.act_out([{"t": 0.2, "look": Vector3(-0.35, 0.3, 0.0), "lean": 0.3}, {"t": 60.0, "look": Vector3(-0.35, 0.3, 0.0), "lean": 0.3}])
+	_hush(0.3, 0.1)
+	await cinema.card("TWENTY TO TEN", "HER ROOM", 1.8)
+	cinema.bars(true, 0.1)
+	_look(_head(ruth), 0.1)
+	await cinema.black(0.0, 1.8)
+	await _wait(1.2)
+	await _shot("40_her_room")
+	# the tap squeaks, far below, and then the water runs, up through the wall. You can hear the two of them breathe out
+	_sfx("swing", Vector3(10.35, UP + 0.5, 0.95), [], -8.0)
+	await _wait(0.5)
+	_run_the_bath(true)
+	hum.play()
+	_hush(0.0, 3.0)
+	await _look(Vector3(10.4, UP + 1.0, 1.0), 1.1)
+	await _wait(0.8)
+	danny.act = ""
+	_face(danny, main.player.global_position)
+	_look(_head(danny), 1.0)
+	await voice.say("d_bath")
+	_look(_head(ruth), 1.0)
+	await voice.say("r_eleven")
+	await _wait(0.6)
+	if from != "hear": # (pictures of the records only)
+		await _something_cold()
+		await _what_is_left_of_the_bag()
+	await _something_to_hear()
+	var record: StaticBody3D = await _choose_a_record()
+	await _play_it(record)
+	await _her_song()
+	await _the_needle()
+	await _the_telephone()
+	await _then_we_go_ourselves()
+	_sfx("chair_scrape", main.player.global_position + Vector3(0, 0.3, 0.6), [], -6.0)
+	await _wait(1.2)
 
 
-func _ghost(to: float, seconds: float) -> void: # their mother, as far as the song can make her
-	var m: ShaderMaterial = main.mother.figure._mat.live
-	var tw := create_tween()
-	tw.tween_method(func(v: float): m.set_shader_parameter("ghost", v), float(m.get_shader_parameter("ghost") if m.get_shader_parameter("ghost") != null else 0.0), to, seconds)
-	if to <= 0.0:
-		tw.tween_callback(func(): _away(main.mother))
+func _run_the_bath(on: bool) -> void:
+	if _bath == null:
+		_bath = _player_3d(1.6, 12.0)
+		_bath.stream = main.Weather._loop("res://audio/gutter_loop.wav")
+		_bath.volume_db = -3.0
+		_bath.global_position = Vector3(10.3, UP + 1.0, 0.95) # (the pipe goes up through the corner of her room)
+		main.sound_sight.add_light(_bath, 2.2, 1.0)
+	if on:
+		_bath.play()
+	else:
+		_bath.stop()
 
 
-## Her voice. First it is only colour. Then they begin to talk about her, for the first time in a
-## year, and with everything they remember there are more colours, until she is nearly there.
-func _her_song() -> void:
-	main.song.many = 0.1
-	await _wait(2.4)
-	await _shot("43_the_first_notes")
-	await voice.say("n_colour")
-	create_tween().tween_property(main.player, "eye_height", main.player.EYE_HEIGHT, 1.6).set_trans(Tween.TRANS_SINE)
-	_walk(ruth, [Vector3(-0.5, 0, -1.2), Vector3(-0.1, 0, 0.5)], 0.8)
-	_walk(danny, [Vector3(-0.15, 0, 1.25)], 0.8)
+## "Put something cold on that," he said. There is a bowl on her table. You are the one who can see
+## where it hurts: the hand on her face still glows.
+func _something_cold() -> void:
+	await voice.say("r_bowl")
+	var bowl := _prop("RuthBowl")
+	var cloth := _prop("WetCloth")
+	cloth.global_position = bowl.global_position + Vector3(0, 0.07, 0)
+	bowl.set_meta("tell", "bowl")
 	main.release_player()
-	_many(0.4, 5.0)
-	await _until(func(): return ruth.nav_path.is_empty(), 7.0)
-	_face(ruth, danny.global_position)
-	_face(danny, ruth.global_position)
-	if bot:
-		_bot_go(Vector3(-1.9, 0, 2.2))
-		await _look(Vector3(-0.3, 0.9, -0.6), 0.6)
-	await voice.say("d_toast")
-	_laughs(ruth)
-	await voice.say("r_toast")
-	_laughs(danny)
-	await _shot("44_they_remember")
-	_many(0.75, 6.0)
-	await voice.say("d_voices")
-	await _wait(0.3)
-	create_tween().tween_property(main.song, "hue", 1.06, 2.0) # (oranges)
-	await voice.say("r_oranges")
-	# and out of everything that hangs in the air, she comes together
-	_put(main.mother, Vector3(-1.0, 0, -0.75), Vector3(-0.15, 0, 0.9))
-	_ghost(1.0, 6.0)
-	_many(1.0, 5.0)
-	await _wait(2.5)
-	if bot:
-		await _look(Vector3(-0.8, 1.0, -0.6), 0.5)
-	await voice.say("n_her")
-	await _wait(1.0)
-	await _shot("45_she_is_nearly_there")
-	await voice.say("r_dance")
-	for pair in [[ruth, danny], [danny, ruth]]:
-		pair[0].partner = pair[1]
-		pair[0].become("dance", 0.7)
-	_dancing = 0.001
-	await _wait(5.0)
-	await _shot("46_dancing")
-	if bot:
-		await _bot_go(Vector3(1.0, 0, 2.3))
-		await _look(Vector3(-1.6, 1.0, -2.0), 0.4)
-		await _wait(1.0)
-		await _shot("46b_the_whole_room")
-	# the little lever: forty-five instead of thirty-three
-	var plate: Node3D = main.house.find_child("Platter", true, false)
-	plate.set_meta("tell", "lever")
-	_seen.clear()
+	cinema.bars(false)
 	may_use = true
-	await voice.say("d_lever")
-	cinema.prompt("E     THE LITTLE LEVER, BESIDE THE RECORD")
-	if bot:
-		await _bot_go(Vector3(-1.75, 0, -1.7))
-		await _look(plate.global_position, 0.4)
-		main._toggle_grab()
-	await _until(func(): return _seen.has("lever"), 14.0) # (if you don't, he does it himself)
-	cinema.prompt("")
-	plate.remove_meta("tell")
+	_seen.clear()
+	cinema.prompt("SPACE     CLICK, AND FIND THE BOWL")
+	var t := 0.0
+	while not _seen.has("bowl"):
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if _seen.has("scan") and main.player.global_position.distance_to(bowl.global_position) < 2.2:
+			cinema.prompt("E     THE WET CLOTH")
+		if bot and t > 1.5:
+			main._do_scan()
+			await _bot_go(Vector3(12.2, UP, 4.0))
+			await _look(bowl.global_position, 0.4)
+			await _wait(0.4)
+			main._toggle_grab()
+			await get_tree().process_frame
+			if not _seen.has("bowl"):
+				print("ERROR: the bot could not reach the bowl")
+				_seen["bowl"] = 1
+	bowl.remove_meta("tell")
+	_sfx("drop", bowl.global_position, [bowl], 6.0)
+	_sfx("cloth", bowl.global_position, [cloth], 4.0)
+	main.take(cloth)
+	cinema.prompt("BRING IT TO RUTH")
+	t = 0.0
+	while main.player.global_position.distance_to(ruth.global_position) > 1.25:
+		await get_tree().process_frame
+		t -= get_process_delta_time()
+		if t < 0.0: # it drips
+			t = randf_range(0.5, 0.9)
+			_sfx("drop", main.player.hold_point.global_position - Vector3(0, 0.8, 0), [], -4.0)
+		if bot:
+			await _bot_go(Vector3(12.05, UP, 3.2))
 	may_use = false
-	_sfx("flick", main.song.global_position, [plate], 8.0)
-	create_tween().tween_property(main.song.player, "pitch_scale", 1.5, 0.6)
+	cinema.bars(true, 1.0)
+	main.scanner.start_fade()
+	main.player.seated = true
+	cinema.prompt("")
+	_look(_head(ruth), 0.7)
+	ruth.life.act_out([{"t": 0.5, "look": Vector3(-0.1, 0.0, 0.0), "lean": 0.1, "r": ruth.global_position + ruth.global_basis * Vector3(0.12, 0.95, -0.42)}, {"t": 1.6, "look": Vector3(-0.1, 0.0, 0.0), "lean": 0.1, "r": ruth.global_position + ruth.global_basis * Vector3(0.12, 0.95, -0.42)},
+		{"t": 0.6, "r": "free", "look": Vector3(-0.05, 0.3, 0.0), "lean": 0.1}, {"t": 30.0, "look": Vector3(-0.05, 0.3, 0.0), "lean": 0.1}])
+	await voice.say("r_give") # she holds out her hand for it, and takes it back
 	await _wait(0.9)
+	await voice.say("r_youdo")
+	main.player.led_speed = 0.6
+	main.player.led = PackedVector3Array([ruth.global_position + ruth.global_basis * Vector3(0.1, 0, -0.78)])
+	await _until(func(): return main.player.led.is_empty(), 3.0)
+	main.player.seated = true
+	var cheek := func() -> Vector3: return ruth.head.global_transform * Vector3(0.075, 0.05, -0.06)
+	_look(cheek.call(), 0.7)
+	_zoom(48.0, 1.2)
+	cinema.prompt("HOLD E     GENTLY, ON THE HAND")
+	var on_it := 0.0
+	var shot := false
+	var still := 0.0
+	main.player.hold_point.set_meta("was", main.player.hold_point.position)
+	while ruth.figure.hand_heat > 0.03 and still < 14.0:
+		await get_tree().process_frame
+		var d := get_process_delta_time()
+		var down: bool = bot or Input.is_physical_key_pressed(KEY_E)
+		still += 0.0 if down else d
+		on_it = move_toward(on_it, 1.0 if down else 0.0, d * 2.2)
+		var rest: Vector3 = main.player.hold_point.get_meta("was")
+		main.player.hold_point.position = rest.lerp(main.player.camera.to_local(cheek.call()), on_it * 0.93)
+		if on_it > 0.95: # it goes out under your hand
+			if ruth.figure.hand_heat >= 0.499:
+				_sfx("cloth", cheek.call(), [], 0.0)
+				_sfx("gasp", _head(ruth), [], -8.0)
+				ruth.figure._mat.live.set_shader_parameter("touch_v", 0.07) # (your hand learns her face slowly, from there)
+				ruth.figure._mat.live.set_shader_parameter("gain", 0.4)
+				main.scanner.feel(ruth, cheek.call(), 12.0)
+			ruth.figure.hand_heat = maxf(0.0, ruth.figure.hand_heat - d * 0.12)
+			if ruth.figure.hand_heat < 0.32 and not shot:
+				shot = true
+				await _shot("41_you_can_see_where")
+				voice.say("n_goesout")
+	ruth.figure.hand_heat = 0.0
+	ruth.figure._mat.live.set_shader_parameter("touch_v", 5.0)
+	ruth.figure._mat.live.set_shader_parameter("gain", 1.0)
+	cinema.prompt("")
+	main.player.hold_point.position = main.player.hold_point.get_meta("was")
+	_zoom(75.0, 1.2)
+	_put_away("WetCloth")
+	ruth.life.act_out([{"t": 0.8, "look": Vector3(0.0, 0.0, 0.0), "lean": 0.0}])
+	await _wait(0.9)
+	await voice.say("r_better")
+	await _wait(0.7)
+
+
+## He burnt it, and baked an apple in it. It is the first time that evening that somebody laughs.
+func _what_is_left_of_the_bag() -> void:
+	var apple := _prop("BakedApple")
+	_look(_head(danny), 0.9)
+	_carried[apple] = [danny, Vector3(0.0, -0.02, -0.05), true]
+	await _walk(danny, [Vector3(12.05, UP, 2.55)], 0.8)
+	_face(danny, ruth.global_position)
+	danny.life.act_out([{"t": 0.5, "r": danny.global_position + danny.global_basis * Vector3(0.05, 0.92, -0.34)}, {"t": 6.0, "r": danny.global_position + danny.global_basis * Vector3(0.05, 0.92, -0.34)}])
+	await _wait(0.7)
+	main.sound_sight.add_smell([apple], Color(1.0, 0.4, 0.08), 1.5)
+	var warm := Puff.let_out(main, [[apple.global_position, 0.0], [apple.global_position + Vector3(0.05, 0.22, 0.05), 1.4], [_head(ruth) + Vector3(0.25, 0.12, 0.0), 4.2], [Vector3(12.0, UP + 1.75, 2.9), 7.5], [Vector3(12.9, UP + 2.2, 3.4), 12.0]],
+		Color(1.0, 0.42, 0.07), 0.9, 0.4, 0.12)
+	warm.stream(7.0)
+	await voice.say("d_apple")
+	_look(_head(ruth), 0.7)
+	await voice.say("r_donteat")
+	_look(_head(danny), 0.6)
+	danny.life.act_out([{"t": 0.5, "r": _head(danny) + danny.global_basis * Vector3(0, -0.04, -0.07), "mouth": 0.3}, {"t": 0.35, "r": _head(danny) + danny.global_basis * Vector3(0, -0.04, -0.06), "mouth": 0.0, "begin": ["slurp", 0.0, "mouth"], "chew": true},
+		{"t": 0.5, "r": danny.global_position + danny.global_basis * Vector3(0.05, 0.92, -0.34), "chew": true}, {"t": 1.6, "r": danny.global_position + danny.global_basis * Vector3(0.05, 0.92, -0.34), "chew": true}])
+	await _wait(2.4) # everybody waits
+	await _shot("41b_it_is_good")
+	await voice.say("d_itsgood")
+	await _wait(0.5)
+	voice.say("d_baked")
+	await _wait(2.6)
+	_look(_head(ruth), 0.7)
+	ruth.life.act_out([{"t": 0.2, "look": Vector3(0.12, 0.0, 0.0), "mouth": 0.35, "lean": -0.05}, {"t": 0.5, "look": Vector3(0.2, 0.0, 0.05), "mouth": 0.4, "lean": -0.1}, {"t": 0.4, "look": Vector3(-0.1, 0.0, 0.0), "mouth": 0.2, "lean": 0.15}])
+	_sfx("giggle", _head(ruth), [], 2.0)
+	main.sound_sight.pulse(_head(ruth), 1.6, 3.4, 1.6)
+	main.sound_sight.pulse(Vector3(12.2, UP + 2.4, 3.0), 1.3, 3.0, 2.4) # (all the way up to the ceiling)
+	await _wait(1.0)
 	_laughs(ruth)
 	_laughs(danny)
-	await voice.say("r_chipmunk")
-	await _wait(2.2)
-	await _shot("47_the_wrong_speed")
-	_sfx("flick", main.song.global_position, [plate], 8.0)
-	create_tween().tween_property(main.song.player, "pitch_scale", 1.0, 0.9)
-	await _wait(3.0)
-	# somewhere in this the water has stopped. Nobody notices
+	await voice.say("n_laugh")
+	await _shot("41c_she_laughs")
+	# and there is a bite left for you
+	_look(apple.global_position, 0.7)
+	danny.life.act_out([{"t": 0.6, "r": main.player.camera.global_position + Vector3(-0.32, -0.3, -0.02)}, {"t": 20.0, "r": main.player.camera.global_position + Vector3(-0.32, -0.3, -0.02)}])
+	await voice.say("d_bite")
+	may_use = true
+	await _wait_event("use", "E     TAKE A BITE", 7.0, func(): voice.say("d_goon"), 16.0)
+	may_use = false
+	cinema.prompt("")
+	_sfx("slurp", main.player.camera.global_position + Vector3(0, -0.1, 0), [], -4.0)
+	_carried.erase(apple)
+	main.sound_sight.stop_smelling([apple])
+	_put_away("BakedApple")
+	danny.life.act_out([{"t": 0.6, "r": "free"}])
+	await _wait(0.8)
+	await voice.say("n_best")
+	await _wait(0.6)
+
+
+## She could leave it at that. She looks at the cabinet.
+func _something_to_hear() -> void:
+	ruth.become("", 0.9)
+	_look(_head(ruth), 0.5)
+	await _wait(0.8)
+	await voice.say("r_hear")
+	_face(danny, ruth.global_position)
+	await voice.say("d_notallowed")
+	_walk(ruth, [Vector3(12.6, UP, 2.9), Vector3(14.3, UP, 2.2), Vector3(14.88, UP, 1.8)], 1.0)
+	_walk(danny, [Vector3(12.9, UP, 2.2), Vector3(13.2, UP, 2.1)], 0.7)
+	main.player.led_speed = 1.0
+	main.player.led = PackedVector3Array([Vector3(13.2, UP, 2.5), BY_THE_RECORDS])
+	_look(Vector3(14.15, UP + 0.7, main.house.RECORDS_Z), 1.6)
+	await _until(func(): return main.player.led.is_empty() and ruth.nav_path.is_empty(), 9.0)
+	_face(ruth, Vector3(14.4, UP, 1.0))
+	_face(danny, Vector3(14.2, UP, 1.0))
+	main.player.seated = true
+	create_tween().tween_property(main.player, "eye_height", 0.98, 1.0).set_trans(Tween.TRANS_SINE)
+	await _look(Vector3(14.15, UP + 0.52, main.house.RECORDS_Z), 0.8)
+	voice.say("r_moms")
+	cinema.bars(false)
+
+
+## He does not come in. He never does. He stands where the door was, and what he wants is brought to him.
+func _the_needle() -> void:
+	var door: Node3D = _prop("RuthDoor")
+	# somewhere in this the water has stopped. Two of the stairs are hollow. Nobody notices
 	_run_the_bath(false)
 	hum.stop()
-	await _wait(6.5)
+	await _wait(2.4)
+	for tread in [4, 9]:
+		main.law.happen("creak", Vector3(16.7, tread * 0.18, 4.3 - (tread - 0.5) * 0.21875), {"db": 4.0, "tint": Color(0.8, 0.05, 0.03)})
+		await _wait(1.7)
+	_put(father, Vector3(12.45, UP, 0.42), Vector3(12.7, UP, 3.0))
+	father.act = "still"
+	father.figure._mat.live.set_shader_parameter("rim", 1.0)
+	smelt = 0.7
+	if not door.get_meta("open"):
+		_sfx("door_creak", door.global_position, [door], 0.0)
+		main.house.toggle_door(door)
+	await _wait(0.7)
+	# Danny hears it first. He lets go of her
+	_dancing = 0.0
+	_ring = []
+	for p in [danny, ruth]:
+		p.partner = null
+		p.become("", 0.4)
+	main.player.frozen = true
+	cinema.bars(true, 0.8)
+	main.song.shadow = father
+	main.song.shadow_r = 0.6
+	create_tween().tween_property(main.song, "shadow_r", 1.7, 6.0) # where he stands, it goes out
+	main.player.led_speed = 0.7
+	main.player.led = PackedVector3Array([Vector3(13.45, UP, 3.25)])
+	_look(Vector3(12.45, UP + 1.45, 0.4), 0.9)
+	danny.watch = father.head
+	ruth.watch = father.head
+	_walk(danny, [Vector3(12.75, UP, 3.55)], 1.2)
+	_walk(ruth, [Vector3(13.35, UP, 2.1)], 0.9)
+	# and somebody stands between him and them. Nobody sees her
+	_her = ""
+	_she_is(1.0)
+	_put(main.mother, Vector3(12.1, UP, 1.45), father.global_position)
+	_ghost(1.0, 1.6)
+	await _wait(2.8)
+	_face(ruth, father.global_position)
+	_face(danny, father.global_position)
+	await _shot("48_he_listens")
+	await _wait(1.6)
+	await voice.say("f_water")
+	await _wait(0.9)
+	voice.say("n_threshold")
+	await _wait(2.8)
+	await voice.say("f_only")
+	await _wait(1.2)
+	await voice.say("f_room")
+	_sting("sting_soft", -12.0)
+	# it is she who has to do it
+	_look(_head(ruth), 0.6)
+	await _wait(0.9)
+	_walk(ruth, [Vector3(13.8, UP, 2.4), Vector3(14.75, UP, 1.72)], 0.62)
+	_after(ruth, func(): return ruth.nav_path.is_empty(), 6.0)
+	await _until(func(): return ruth.nav_path.is_empty(), 6.0)
+	_face(ruth, main.house.DISC_AT)
+	var arm: Node3D = _prop("ToneArm")
+	_look(main.house.DISC_AT + Vector3(0, 0.1, 0), 0.8)
+	ruth.hold_at = {true: arm.to_global(Vector3(0.02, 0.05, 0.22))}
+	main.live.touch(arm, 4.0)
+	await _wait(1.1)
+	await _shot("49_her_hand")
+	_sfx("needle_off", main.song.global_position, [], 0.0)
+	main.song.tear_off()
+	_ghost(0.0, 0.5)
+	_hush(0.93, 0.12)
+	create_tween().tween_property(arm, "rotation:y", 0.0, 0.25)
+	await _wait(2.6)
+	await voice.say("f_needle")
+	await _wait(1.5)
+	_sfx("flick", main.house.DISC_AT, [arm], 14.0) # a very small sound, for that
+	main.live.touch(ruth.hand_r if ruth.hand_r is MeshInstance3D else arm, 0.6)
+	await _wait(1.4)
+	# she brings it to him
+	ruth.hold_at = {true: ruth.global_position + ruth.global_basis * Vector3(0.1, 0.98, -0.35)}
+	father.act = ""
+	var palm := Vector3(12.5, UP + 0.98, 0.92)
+	father.hold_at = {true: palm}
+	ruth.hold_at = {}
+	_walk(ruth, [Vector3(13.7, UP, 1.75), Vector3(12.75, UP, 1.5), Vector3(12.55, UP, 1.42)], 0.55)
+	await _after(ruth, func(): return ruth.global_position.x < 13.1, 7.0)
+	main.player.led_speed = 0.5 # you go with her, as far as you dare
+	main.player.led = PackedVector3Array([Vector3(13.3, UP, 2.3)])
+	await _after(ruth, func(): return ruth.nav_path.is_empty(), 5.0)
+	_face(ruth, father.global_position)
+	ruth.hold_at = {true: palm + Vector3(0, 0.03, 0.02)}
+	_look(palm + Vector3(0, 0.12, 0), 0.8)
+	_zoom(52.0, 1.4)
+	await _wait(1.0)
+	temper = 0.7
+	main.scanner.feel(ruth, palm, 7.0)
+	main.scanner.feel(father, palm, 7.0)
+	_dread(-14.0, 1.2)
+	father.hold_at = {true: palm + Vector3(0, 0.05, 0.0), false: palm + Vector3(0.02, -0.04, 0.02)}
+	ruth.life.act_out([{"t": 0.4, "look": Vector3(-0.3, 0.6, 0.1), "lean": 0.3}, {"t": 5.0, "look": Vector3(-0.35, 0.6, 0.1), "lean": 0.35}])
+	await _wait(0.5)
+	_sfx("gasp", _head(ruth), [], -4.0)
+	await _wait(0.8)
+	await _shot("50_he_holds_on")
+	await voice.say("n_burnthand")
+	await _wait(1.0)
+	await voice.say("f_quiet")
+	father.hold_at = {}
+	ruth.hold_at = {}
+	temper = 0.2
+	_dread(-60.0, 2.5)
+	_zoom(75.0, 1.4)
+	ruth.life.act_out([{"t": 0.8, "look": Vector3.ZERO, "lean": 0.1}])
+	ruth.backwards = true
+	_walk(ruth, [Vector3(12.75, UP, 2.55)], 0.6)
+	_look(_head(father), 1.0)
+	await _wait(1.6)
+	ruth.backwards = false
+	await voice.say("f_night")
+	await _wait(0.4)
+	_look(_head(danny), 0.6)
+	await voice.say("d_night")
+	_look(_head(ruth), 0.6)
+	await _wait(0.6)
+	await voice.say("r_night")
+	# and he goes on standing there
+	_look(_head(father), 0.9)
+	_face(father, main.player.global_position)
+	father.watch = main.player.camera
+	await _wait(1.8)
+	_one_breath()
+	may_use = true
+	await _wait_event("use", "E     SAY GOOD NIGHT", 8.0, func():
+		father.life.act_out([{"t": 0.7, "look": Vector3(0.0, 0.0, 0.22), "lean": 0.12}, {"t": 6.0, "look": Vector3(0.0, 0.0, 0.22), "lean": 0.12}])
+		voice.say("f_guest"), 20.0)
+	may_use = false
+	cinema.prompt("")
+	await voice.say("m_night")
+	await _wait(0.9)
+	await _shot("50b_good_night")
+	await voice.say("f_manners")
+	await _wait(0.9)
+	await voice.say("f_open")
+	father.watch = null
+	_hush(0.3, 2.0)
+	_walk(father, [Vector3(12.45, UP, 0.0), Vector3(15.6, UP, 0.0), Vector3(16.7, UP, 0.8)], 0.8)
+	await _wait(1.6)
+	hum.play() # with her tune in his mouth
+	await _until(func(): return father.nav_path.is_empty(), 8.0)
+	hum.stop()
+	_away(father)
+	await _wait(1.2)
+	_look(_head(danny), 0.9)
+	_face(danny, main.house.DISC_AT)
+	await voice.say("d_pin")
+	_face(ruth, danny.global_position)
+	await _wait(0.5)
+	await voice.say("d_dark")
+	await _wait(1.8)
+	await cinema.black(1.0, 1.6)
+	main.player.frozen = false
+	_hush(0.0, 0.5)
+
+
+## Upstairs again, in the dark. Whispers light only the lips.
+func _then_we_go_ourselves() -> void:
+	main.scanner.clear()
+	main.player.camera.fov = 75.0
+	_put(father, Vector3(0.75, 0, -0.5), Vector3(1.5, 0, -1.4))
+	main.place_player(Vector3(12.6, UP + 0.05, 3.1), Vector3(11.7, UP, 3.1), true, 0.92)
+	ruth.watch = main.player.camera
+	_put(ruth, Vector3(11.72, UP, 3.05), Vector3(12.6, UP, 3.1), "kneel")
+	_put(danny, Vector3(11.95, UP, 3.95), Vector3(12.5, UP, 3.2))
+	for p in [ruth, danny]:
+		p.life.hold = true
+	_hush(0.75, 0.2)
+	_look(_head(ruth), 0.1)
+	await cinema.black(0.0, 1.6)
+	await voice.say("r_whatsaid")
+	await _wait(0.7)
+	await voice.say("m_cut")
+	await _wait(2.4) # nobody says anything
+	await voice.say("r_ourselves")
+	_look(_head(danny), 0.7)
+	await voice.say("d_ruth")
+	_look(_head(ruth), 0.7)
+	await voice.say("r_winter")
+	await _wait(0.4)
+	await voice.say("m_what")
+	ruth.watch = main.player.camera
+	await _wait(0.9)
+	await _shot("51_only_one_thing")
+	await voice.say("r_dark")
+	_hush(1.0, 0.8)
+	await _wait_event("scan", "SPACE     SHOW HER", 8.0, func(): voice.say("r_canyou"))
+	cinema.prompt("")
+	await _wait(1.4)
+	await _shot("52_always_dark")
+	await voice.say("m_always")
+	await _wait(1.6)
+	ruth.watch = null
+	for p in [ruth, danny]:
+		p.life.hold = false
+	await cinema.black(1.0, 1.4)
+	_hush(0.0, 0.3)

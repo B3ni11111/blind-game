@@ -579,8 +579,9 @@ func reach(right: bool, wrist: Vector3, k := 1.0, out := 0.45) -> void:
 	var ha := hand_r if right else hand_l
 	var was := [sh.quaternion, el.quaternion]
 	var from := sh.global_position
-	var a := el.position.length()
-	var b := ha.position.length()
+	var big := global_basis.get_scale().x
+	var a := el.position.length() * big
+	var b := ha.position.length() * big
 	var far := clampf(from.distance_to(wrist), absf(a - b) + 0.02, (a + b) * 0.998)
 	var dir := (wrist - from).normalized()
 	var pole := global_basis * Vector3(out if right else -out, -0.75, 0.3)
@@ -595,6 +596,8 @@ func reach(right: bool, wrist: Vector3, k := 1.0, out := 0.45) -> void:
 	el.global_basis = _along(fore, hinge) * _along(ha.position.normalized(), Vector3.RIGHT).transposed()
 	sh.quaternion = was[0].slerp(sh.basis.get_rotation_quaternion(), k)
 	el.quaternion = was[1].slerp(el.basis.get_rotation_quaternion(), k)
+	sh.scale = Vector3.ONE # (whoever is bigger than life has arms to match)
+	el.scale = Vector3.ONE
 
 
 static func _along(bone: Vector3, hinge: Vector3) -> Basis:

@@ -112,6 +112,7 @@ func _ready() -> void:
 	paint(C_WOOD)
 	interactive(cyl(Vector3(0, -30, 0), 0.085, 0.3, SOLID, "WoodWhole"))
 	food(Props.school_bag(self, "DannysBag", Vector3(0, -30, 0)), Color(1.0, 0.16, 0.1))
+	interactive(sph(Vector3(0, -30, 0), 0.036, SOLID, "BakedApple"))
 	Props.shoes(self, "YourShoes", Vector3(0, -30, 0), C_RED).remove_from_group("grabbable")
 	preload("res://scripts/house_last.gd").new().build(self)
 	_register_rooms()

@@ -205,11 +205,14 @@ func _reset() -> void:
 	main.prints = 0.0
 	temper = 0.0
 	smelt = 1.0
-	for n in ["Axe", "Coin", "WoodBasket", "WoodPiece0", "WoodPiece1", "WoodPiece2", "WoodWhole", "DannysBag", "DannysNote"]:
+	for n in ["Axe", "Coin", "WoodBasket", "WoodPiece0", "WoodPiece1", "WoodPiece2", "WoodWhole", "DannysBag", "DannysNote", "WetCloth", "BakedApple", "Disc", "Sleeve"]:
 		_put_away(n)
 	main.fire.burn = 0.0
+	if main.has_meta("trip") and main.get_meta("trip").on:
+		main.get_meta("trip").end()
 	main.player.camera.fov = 75.0
 	main.fire.arm = null
+	father.figure._mat.live.set_shader_parameter("rim", 0.0)
 	ruth.hand_to = null
 	main.power(true)
 	_hold(false)
@@ -513,7 +516,8 @@ func _reeks(delta: float) -> void:
 
 
 func _prop(name: String) -> Node3D:
-	return main.house.find_child(name, true, false)
+	var n: Node3D = main.house.find_child(name, true, false)
+	return n if n else main.player.find_child(name, true, false) # (it may be in your hand)
 
 
 ## Out of the world, until a scene wants it.

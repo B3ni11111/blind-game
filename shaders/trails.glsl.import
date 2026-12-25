@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://drpca47rcnxdq"
+path="res://.godot/imported/trails.glsl-5eff64270f9684e0f0d1434be443f819.res"
+
+[deps]
+
+source_file="res://shaders/trails.glsl"
+dest_files=["res://.godot/imported/trails.glsl-5eff64270f9684e0f0d1434be443f819.res"]
+
+[params]
+

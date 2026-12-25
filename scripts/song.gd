@@ -15,6 +15,7 @@ const Shader_ := preload("res://shaders/song_cloud.gdshader")
 const GRAINS := 2000
 const WISPS := 38
 const AGAIN := [49.5, 17.64]     # the last verse is over: on from the second one (s)
+const LOUD := 2.0                # dB
 
 var player: AudioStreamPlayer3D
 var hue := 0.62
@@ -36,6 +37,8 @@ var _high := 64.0
 var _note_rate := 20.0
 var _cloud: MultiMeshInstance3D
 var _live := false
+var tune: ImageTexture           # all of it, before and after now: r = note (0 low .. 1 high), g = how loud
+var tune_len := 1.0              # s
 
 
 func setup() -> void:
@@ -44,7 +47,7 @@ func setup() -> void:
 		if ResourceLoader.exists("res://audio/song.%s" % kind):
 			player.stream = load("res://audio/song.%s" % kind)
 			break
-	player.volume_db = 2.0
+	player.volume_db = LOUD
 	player.unit_size = 2.6
 	player.max_distance = 24.0
 	player.bus = &"Music"
@@ -55,6 +58,11 @@ func setup() -> void:
 		_low = j.low
 		_high = j.high
 		_note_rate = j.rate
+	var row := PackedFloat32Array()
+	for n in _notes:
+		row.append_array([clampf((n[0] - _low) / maxf(_high - _low, 1.0), 0.0, 1.0), pow(float(n[1]), 0.7)])
+	tune = ImageTexture.create_from_image(Image.create_from_data(_notes.size(), 1, false, Image.FORMAT_RGF, row.to_byte_array()))
+	tune_len = _notes.size() / _note_rate
 	_past.resize(PAST * 4)
 	_tex = ImageTexture.create_from_image(_image())
 	var mm := MultiMesh.new()

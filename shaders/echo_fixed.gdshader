@@ -42,6 +42,14 @@ uniform float tremble = 0.0;         // fear: the dots shake (0..1)
 uniform float rain_out = 0.0;
 uniform float rain_reach = 30.0;
 uniform vec4 rain_quiet = vec4(0.0); // (x0, z0, x1, z1) a place where the ground is soft, and the rain makes no sound
+// A room that lets go of itself (scripts/trip.gd): its walls come down like petals, with whatever
+// stands against them, and the ceiling goes up like smoke.
+uniform float trip = 0.0;            // how far (0..1)
+uniform float trip_bare = 0.0;       // 1: it is not there at all
+uniform float trip_on = 0.0;         // while it does, there is nothing else in the world
+uniform float trip_beat = 0.0;       // how loud she sings
+uniform vec3 trip_lo = vec3(0.0);
+uniform vec3 trip_hi = vec3(1.0);
 #include "res://shaders/song.gdshaderinc"
 #include "res://shaders/fire_light.gdshaderinc"
 
@@ -67,6 +75,37 @@ vec4 fetch(int k, ivec2 tc) {
 	if (k == 1) return texelFetch(scan1, tc, 0);
 	if (k == 2) return texelFetch(scan2, tc, 0);
 	return texelFetch(scan3, tc, 0);
+}
+
+vec3 let_go(vec3 p, float h, float h2, out float there) {
+	vec3 mid = vec3((trip_lo.x + trip_hi.x) * 0.5, trip_lo.y, (trip_lo.z + trip_hi.z) * 0.5);
+	vec3 far = vec3(trip_hi - trip_lo) * vec3(0.5, 1.0, 0.5);
+	vec3 q = p - mid;
+	there = 1.0 - trip_bare;
+	if (any(greaterThan(abs(q - vec3(0.0, far.y * 0.5, 0.0)), far * vec3(1.0, 0.5, 1.0) + 0.09))) {
+		there = 0.0;
+		return p;
+	}
+	if (q.y > far.y - 0.1) {
+		float k = smoothstep(0.0, 1.0, trip * 1.5 - h * 0.5);
+		float a = k * (1.2 + 2.2 * h2) + 0.1 * k * TIME;
+		q.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q.xz * (1.0 + 1.7 * k * h);
+		q.y += k * (0.6 + 4.0 * h2);
+		there *= 1.0 - 0.6 * k;
+	} else {
+		vec2 in_ = far.xz - abs(q.xz);
+		bool x = in_.x < in_.y;
+		float d = max(x ? in_.x : in_.y, 0.0);
+		float s = x ? sign(q.x) : sign(q.z);
+		float w = smoothstep(1.15, 0.45, d) * smoothstep(0.0, 0.06, q.y);
+		float e = trip * trip * (3.0 - 2.0 * trip);
+		float a = w * (e * 1.62 + 0.05 * trip * sin(TIME * 1.1 + (x ? q.z : q.x) * 1.5) + 0.12 * trip_beat * smoothstep(0.0, 0.1, trip) * (0.3 + q.y * 0.4));
+		float from = x ? far.x : far.z;
+		float o = from - d * cos(a) + q.y * sin(a);
+		q.y = q.y * cos(a) + d * sin(a);
+		if (x) q.x = s * o; else q.z = s * o;
+	}
+	return mid + q;
 }
 
 void vertex() {
@@ -161,7 +200,7 @@ void vertex() {
 		heard = max(heard, rain_out * drops * smoothstep(rain_reach, rain_reach - 2.0, dc));
 	}
 	// a surface facing away from you now (the far side of a wall): not seen from here
-	bool away = !edge && dot(nrm, to_cam) < 0.0;
+	bool away = !edge && dot(nrm, to_cam) < 0.0 && trip < 0.02;
 	if (away) { best = 0.0; heard = 0.0; }
 	float is_heard = heard / max(heard + best * 1.5, 1e-4);
 	v_light = max(best, heard);
@@ -185,6 +224,11 @@ void vertex() {
 			v_light = top;
 			v_tint = sum / max(top, 1e-4);
 		}
+	}
+	if (trip_on > 0.5) {
+		float there;
+		wpos = let_go(wpos, h, hash(wpos.xy * 5.3 + wpos.z * 2.9), there);
+		v_light *= there;
 	}
 	vec4 vc = VIEW_MATRIX * vec4(wpos, 1.0);
 	float cam_d = max(-vc.z, 0.05);

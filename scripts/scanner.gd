@@ -576,6 +576,23 @@ func start_fade(only_finished := false) -> void:
 		_slot_fade[k] = clock
 
 
+## A room comes apart, and there is nothing else in the world (scripts/trip.gd). `from`, `to`: its
+## corners (the same twice: it is over).
+var _trip_box := AABB()
+
+func comes_apart(from: Vector3, to: Vector3) -> void:
+	_trip_box = AABB(from, to - from)
+	_fixed_mat.set_shader_parameter("trip_lo", from)
+	_fixed_mat.set_shader_parameter("trip_hi", to)
+	_fixed_mat.set_shader_parameter("trip_on", 1.0 if from != to else 0.0)
+
+
+func let_go(open: float, bare: float, beat: float) -> void:
+	_fixed_mat.set_shader_parameter("trip", open)
+	_fixed_mat.set_shader_parameter("trip_bare", bare)
+	_fixed_mat.set_shader_parameter("trip_beat", beat)
+
+
 ## Only the blocks that could be in view are drawn: another floor only from the stairs (or its
 ## walls from the garden), the garden only when you can be in it.
 func _choose_blocks() -> void:
@@ -584,6 +601,11 @@ func _choose_blocks() -> void:
 	var far := roundi(at.x / 60.0) # (the house, the school, and the last room are a long way from each other)
 	for f in _fixed:
 		var part: Vector3i = f[0]
+		if _trip_box.size.x > 0.0:
+			var a := Vector3(part.x, 0, part.z) * WorldDots.BLOCK
+			f[1].visible = part.y == (1 if _trip_box.position.y > 2.0 else 0) and a.x < _trip_box.end.x + 0.2 and a.x + WorldDots.BLOCK > _trip_box.position.x - 0.2 \
+				and a.z < _trip_box.end.z + 0.2 and a.z + WorldDots.BLOCK > _trip_box.position.z - 0.2
+			continue
 		if roundi(part.x * WorldDots.BLOCK / 60.0) != far:
 			f[1].visible = false
 			continue

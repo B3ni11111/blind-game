@@ -28,6 +28,9 @@ uniform float smell = 0.0;
 uniform float gain = 1.0;
 uniform float loud = 0.0;      // a loud place (echo_fixed.gdshader)
 uniform float ghost = 0.0;     // somebody who is only remembered: made of the music (0 scattered .. 1 there)
+uniform float rim = 0.0;       // a black shape against all that colour: only the edge of him shows
+uniform float big = 1.0;       // she can be as big as she likes
+uniform float foot = 0.0;      // (and where she stands)
 uniform mat4 hand_xf;          // a hand has struck here, flat: from the world to that hand (x across, y along the fingers)
 uniform float hand_k = 0.0;    // and how hot it still is
 varying vec3 v_col;
@@ -53,6 +56,7 @@ void vertex() {
 	vec3 n;
 	float sp;
 	dot_of(MODEL_MATRIX, p, n, sp);
+	sp *= big;
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	float cam_d = distance(cam, p);
 	vec3 to_cam = (cam - p) / max(cam_d, 1e-3);
@@ -101,9 +105,16 @@ void vertex() {
 	if (ghost > 0.001) {
 		float mine = smoothstep(cd.x * 0.6, cd.x * 0.6 + 0.4, ghost); // they gather one by one
 		vec3 off = normalize(vec3(fract(cd.x * 91.7), fract(cd.x * 37.3), fract(cd.x * 53.9)) - 0.5);
-		vec4 note = texture(song_past, vec2(song_src.w - (0.2 + 0.9 * p.y) / song_span, 0.5));
-		painted = hue_turn(note.rgb, p.y * 2.6 + off.x * 1.4 - TIME * 0.35) * (0.35 + 1.1 * note.a) * mine * mine * (0.35 + 0.65 * cd.z) * (0.5 + 0.9 * pow(1.0 - max(nv, 0.0), 1.5));
-		p += off * (1.0 - mine) * (0.4 + 1.8 * fract(cd.x * 17.0)) + 0.014 * vec3(sin(TIME * 0.7 + cd.x * 41.0), sin(TIME * 0.5 + cd.x * 67.0), cos(TIME * 0.6 + cd.x * 29.0));
+		float up = (p.y - foot) / big;
+		vec4 note = texture(song_past, vec2(song_src.w - (0.2 + 0.9 * up) / song_span, 0.5));
+		bool face = cd.y < 0.5 || cd.y > 2.5; // she sings: it is that which lights her face, from the lips
+		painted = hue_turn(note.rgb, up * 2.6 + off.x * (face ? 0.25 : 1.4) - TIME * 0.35) * (0.35 + 1.1 * note.a) * mine * mine * (0.35 + 0.65 * cd.z) * (0.5 + 0.9 * pow(1.0 - max(nv, 0.0), 1.5));
+		vec3 lv = mouth + (blow * 0.1 + vec3(0.0, -0.035, 0.0)) * big - p;
+		float ld = length(lv) / big;
+		vec3 word = texture(song_past, vec2(song_src.w - 0.03 / song_span, 0.5)).rgb;
+		painted *= cd.y > 1.5 && cd.y < 2.5 ? 0.62 : (face ? 0.35 : 1.0);
+		if (face) painted += mix(word, vec3(1.0, 0.9, 0.8) * max(word.r, max(word.g, word.b)), 0.4) * (0.55 + voice) * mine * mine * (0.05 + 3.4 * pow(max(dot(n, lv / max(length(lv), 1e-3)), 0.0), 1.3)) * open / (1.0 + ld * ld * 42.0);
+		p += (face ? 0.1 : 1.0) * big * (off * (1.0 - mine) * (0.4 + 1.8 * fract(cd.x * 17.0))) + (face ? 0.0012 : 0.014) * big * vec3(sin(TIME * 0.7 + cd.x * 41.0), sin(TIME * 0.5 + cd.x * 67.0), cos(TIME * 0.6 + cd.x * 29.0));
 		felt = 0.0;
 		heard = 0.0;
 	}
@@ -112,6 +123,7 @@ void vertex() {
 		if (warm > 0.003) warm *= mix(0.06, 1.0, fire_past_them(p));
 		painted += fire_tint(p) * (wood ? vec3(1.0, 0.35, 0.3) : vec3(1.0)) * warm * (0.25 + 1.25 * warm) * open * 1.7;
 	}
+	if (rim > 0.001 && cd.y < 6.5) painted += vec3(0.8, 0.07, 0.035) * rim * (0.03 + 1.3 * pow(1.0 - max(nv, 0.0), 3.0)) * (wood ? 1.8 : 1.0) * open;
 	bool burnt = false;
 	if (hand_k > 0.003 && (cd.y < 0.5 || cd.y > 1.5 && cd.y < 2.5)) { // (hair does not hide it)
 		vec3 q = (hand_xf * vec4(p, 1.0)).xyz;
@@ -123,7 +135,7 @@ void vertex() {
 	}
 	float lit = max(painted.r, max(painted.g, painted.b));
 	bool on = nv > -0.08 && cd.x < (burnt ? share * 4.0 : share) && max(max(felt, heard), lit) > 0.004;
-	v_soft = burnt ? 0.25 : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
+	v_soft = burnt || ghost > 0.5 && (cd.y < 0.5 || cd.y > 2.5) ? 0.25 : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
 	v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85 - 0.75 * loud) * heard * gain : tint * felt * gain) + painted;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);

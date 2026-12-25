@@ -340,6 +340,7 @@ func _master_bedroom() -> void:
 ## Ruth's room. What is left of their mother in this house is in here: her records along the north
 ## wall (house.gd::_records), and her piano. The lid of the piano is nailed down.
 func _ruths_room() -> void:
+	h._records()
 	h.ceiling_light(Vector3(12.8, F, 2.9), 5.0, 0.7)
 	h.paint(House.C_WOOD)
 	h.box(Vector3(10.78, F + 0.2, 3.85), Vector3(1.0, 0.4, 2.0), House.SOLID, "RuthBed")
@@ -366,6 +367,10 @@ func _ruths_room() -> void:
 	h.paint(House.C_WHITE)
 	h.cyl(Vector3(13.42, F + 0.83, 4.72), 0.05, 0.14, House.GLASS, "CoinJar")
 	h.box(Vector3(12.75, F + 0.775, 4.62), Vector3(0.22, 0.03, 0.3), House.SOLID, "RuthBook")
+	h.interactive(h.cyl(Vector3(13.1, F + 0.805, 4.58), 0.12, 0.09, House.GLASS, "RuthBowl"))
+	h.interactive(h.cyl(Vector3(0, -30, 0), 0.058, 0.022, House.SOLID, "WetCloth")).set_meta("hold_rot", Vector3(78, 0, 0))
+	h.paint(House.C_METAL)
+	h.cyl(Vector3(10.27, F + 1.3, 0.9), 0.045, 2.6, House.HOLLOW, "RuthPipe") # (the bath's water comes up through it)
 	h.rug(Vector3(12.9, F, 2.75), 2.5, 2.0, House.C_RED)
 	h.picture(Vector3(10.22, F + 1.5, 2.2), 0.5, 0.4, "x")
 	# paper stars, on threads

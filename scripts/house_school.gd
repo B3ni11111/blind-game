@@ -245,7 +245,7 @@ func _classroom() -> void:
 	h.box(Vector3(61.5, 0.785, 6.5), Vector3(0.24, 0.03, 0.32), House.SOLID, "CopyBooks").rotation_degrees.y = 12
 	for r in 3:
 		for a in 3:
-			_desk(Vector3(ROWS[r], 0, AISLES[a]), 0.505 if r == 1 and a == 2 else 0.45)
+			_desk(Vector3(ROWS[r], 0, 3.9 if r == 2 and a == 0 else AISLES[a]), 0.505 if r == 1 and a == 2 else 0.45) # (Danny has moved his up to yours)
 	# the door you came in by, coats, and what every classroom has at the back
 	h.paint(House.C_WOOD)
 	h.box(Vector3(62.6, 1.04, 1.73), Vector3(0.94, 2.06, 0.05), House.HOLLOW, "ClassDoorInside")
