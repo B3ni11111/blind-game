@@ -33,6 +33,7 @@ var scanner: Scanner
 var npc: Npc            # the bad person
 var people: Array[Npc] = []
 var kids: Array[Npc] = []        # the other children at school (story/school.gd)
+var prints := 0.0                # how long a footprint goes on glowing (s): on a hard floor, when it matters whose it is
 var live: LiveLayer
 var sound_sight: SoundSight
 var law: Happen          # everything that happens is heard, seen and overheard through this
@@ -719,6 +720,8 @@ func _on_step(pos: Vector3, right: bool, who: Npc) -> void:
 	var seen := law.happen(who.peg_sound if peg else who.foot_sound, pos + Vector3(0, 0.03, 0), {"floor": true, "tint": tint,
 		"ring": "hard" if peg else "soft", "db": (who.peg_db if peg else who.foot_db) + linear_to_db(who.step_scale)})
 	who.figure.flash_leg(right, seen, tint)
+	if prints > 0.0:
+		live.add_print(pos, who.global_rotation.y, tint, prints, right)
 	var occ := sound_sight.step_occlusion(pos)
 	if who == npc:
 		if randf() < 0.14: # a board that has had enough of him

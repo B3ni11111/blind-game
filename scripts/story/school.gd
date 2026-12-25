@@ -1,4 +1,4 @@
-extends "res://scripts/story/stage.gd"
+extends "res://scripts/story/lesson.gd"
 
 # --- 0. The first click ---------------------------------------------------------
 # It is told from here: the last room (house_last.gd). You will come back to it.
@@ -25,22 +25,8 @@ func _prologue() -> void:
 	await cinema.black(1.0, 1.0)
 
 
-# --- 1. School ------------------------------------------------------------------
-# Who wants what:
-#   Danny       wants his bag, and is ashamed that he doesn't dare to fetch it. And since the winter he
-#               has been looking for somebody who isn't afraid of the dark. He doesn't say why.
-#   you         have never been asked over by anybody.
-#   the others  want to go home, and to laugh once more before they do.
-
-const School := preload("res://scripts/house_school.gd")
-
-
 var _crowd: Array = []            # [player, its light]: everybody at once
-
-
 var _bell: AudioStreamPlayer3D
-
-
 var _knocked := 0                 # how many times you have just knocked
 
 
@@ -48,8 +34,13 @@ func _school() -> void:
 	main.scanner.clear()
 	danny.foot_sound = "step_soft"
 	var store: StaticBody3D = main.house.find_child("StoreDoor", true, false)
-	if not from in ["bag", "knocks"]:
+	if not from in ["bell", "blue", "bag", "knocks"]:
+		await _the_lesson()
+	_bag_to(School.BAG)
+	if not from in ["blue", "bag", "knocks"]:
 		await _the_bell()
+	if not from in ["bag", "knocks"]:
+		await _blue_steps(store)
 	if from != "knocks":
 		await _his_bag(store)
 	else:
@@ -66,20 +57,16 @@ func _the_bell() -> void:
 	_everybody(true)
 	for c in _crowd:
 		c[0].volume_db = -80.0
-	if _bell == null:
-		_bell = _player_3d(3.4, 26.0)
-		_bell.stream = load("res://audio/school_bell.wav")
-		_bell.global_position = School.BELL
-		main.sound_sight.add_light(_bell, 7.0, 1.6)
 	_yard_doors(true)
 	# two of them are still talking, by the lockers
 	_put(main.kids[3], Vector3(66.75, 0, -0.62), Vector3(67.6, 0, -0.5))
 	_put(main.kids[4], Vector3(67.5, 0, -0.5), Vector3(66.7, 0, -0.6))
 	main.scanner.set_loud(1.0)
-	await cinema.card("FRIDAY, TEN PAST THREE", "SCHOOL", 1.8)
+	if from == "bell":
+		await cinema.card("FRIDAY, TEN PAST THREE", "SCHOOL", 1.8)
+		await _wait(0.6)
 	cinema.bars(true, 0.1)
-	await _wait(0.6)
-	_bell.play()
+	_the_bell_rings()
 	_rings() # and all of the corridor answers it
 	cinema.black(0.0, 0.08)
 	for c in _crowd:
@@ -111,10 +98,8 @@ func _the_bell() -> void:
 	await _wait(3.4)
 	_yard_doors(false)
 	create_tween().tween_method(main.scanner.set_loud, 1.0, 0.0, 1.4)
-	await _wait(1.4)
-	_everybody(false)
-	await voice.say("n_home")
 	await _wait(1.0)
+	_everybody(false)
 
 
 ## Every stroke of the bell goes down the corridor as a ring of light.
@@ -447,13 +432,6 @@ func _the_knocks() -> void:
 	await _wait(0.8)
 
 
-func _laughs(p: Node3D) -> void: # with the shoulders, and hardly a sound
-	var out := []
-	for i in 4:
-		out += [{"t": 0.13, "lean": 0.2, "mouth": 0.3}, {"t": 0.14, "lean": 0.06, "mouth": 0.12}]
-	p.life.act_out(out + [{"t": 0.4, "lean": 0.0, "mouth": 0.0}])
-
-
 ## Knock `n` times on the locker (E), and then leave it at that. If it is another number, he says it again.
 func _you_knock(n: int, again: String) -> void:
 	may_use = true
@@ -486,3 +464,183 @@ func _you_knock(n: int, again: String) -> void:
 		await voice.say(again)
 	cinema.prompt("")
 	may_use = false
+
+
+func _the_bell_rings() -> void:
+	if _bell == null:
+		_bell = _player_3d(3.4, 26.0)
+		_bell.stream = load("res://audio/school_bell.wav")
+		_bell.global_position = School.BELL
+		main.sound_sight.add_light(_bell, 7.0, 1.6)
+	_bell.play()
+
+
+func _the_bell_stops() -> void:
+	_bell.stop()
+
+
+# --- 1b. Blue steps ------------------------------------------------------------------
+# Danny wants to win, once. What it teaches: everybody's steps are white, and his are not. It is
+# how you will know, tonight, who is coming.
+
+func _blue_steps(store: StaticBody3D) -> void:
+	var bag := _prop("SchoolBag")
+	var lily: Node3D = main.kids[LILY]
+	var sam: Node3D = main.kids[SAM]
+	_hush(0.15, 0.6)
+	create_tween().tween_method(main.scanner.set_loud, 0.0, 0.26, 1.5) # (they are still out there, in the yard)
+	main.prints = 3.2
+	cinema.bars(true)
+	if from == "blue":
+		main.place_player(Vector3(64.6, 0.05, 0.95), Vector3(70.0, 0, 0), true)
+		cinema.black(0.0, 0.3)
+	main.player.led_speed = 1.0
+	main.player.led = PackedVector3Array([Vector3(66.0, 0.05, 0.1)])
+	# the last of them go by
+	_runs(BEN, 0.1, [Vector3(60.7, 0, -0.7), Vector3(66.0, 0, -0.85), Vector3(73.5, 0, -0.6)], 1.35)
+	_runs(TOM, 1.0, [Vector3(60.7, 0, 0.9), Vector3(66.0, 0, 1.05), Vector3(73.5, 0, 0.7)], 1.3)
+	await _wait(1.6)
+	_look(Vector3(69.5, 0.35, 0.0), 1.4)
+	await voice.say("n_steps")
+	await _shot("01d_white_steps")
+	main.player.seated = true
+	# and three who think you don't know. One of them is on his toes
+	danny.step_scale = 0.8
+	for p in [[lily, 60.9, 0.9], [sam, 60.7, -0.95], [danny, 61.6, -0.5]]:
+		_put(p[0], Vector3(p[1], 0, p[2]), Vector3(66, 0, p[2]))
+	_carried[bag] = [danny, "back"]
+	main.prints = 4.5
+	_walk(lily, [Vector3(65.8, 0, 1.1), Vector3(68.2, 0, 0.9)], 1.5)
+	_walk(sam, [Vector3(66.0, 0, -1.1), Vector3(68.2, 0, -0.9)], 1.55)
+	_walk(danny, [Vector3(65.4, 0, -0.75), Vector3(67.2, 0, -0.45), Vector3(68.7, 0, 0.0)], 1.0)
+	await _wait(1.7)
+	await voice.say("n_except")
+	await _until(func(): return danny.nav_path.is_empty() and sam.nav_path.is_empty() and lily.nav_path.is_empty(), 6.0)
+	await _shot("01e_blue_steps")
+	# round they go
+	_walk(danny, [Vector3(68.0, 0, 0.45), Vector3(67.8, 0, 1.0)], 1.1)
+	await _walk(lily, [Vector3(68.9, 0, 0.6), Vector3(68.5, 0, 0.0)], 1.6)
+	_walk(sam, [Vector3(67.4, 0, -0.5), Vector3(67.5, 0, 0.3), Vector3(67.9, 0, 1.0)], 1.7)
+	await _walk(danny, [Vector3(68.9, 0, 0.8), Vector3(69.0, 0, -0.5), Vector3(68.0, 0, -1.0)], 1.35)
+	await _until(func(): return sam.nav_path.is_empty(), 4.0)
+	for p in [danny, lily, sam]:
+		_face(p, main.player.global_position)
+		p.life.act_out([{"t": 0.3, "l": "mouth"}, {"t": 30.0, "l": "mouth"}])
+	await _wait(0.5)
+	await voice.say("v_principal")
+	_giggles(LILY)
+	var said := {}
+	while true:
+		var i := await _turn_to(func(): return [_head(danny), _head(lily), _head(sam)], "MOUSE     WHICH ONE IS DANNY?", 0.8, 9.0, said)
+		if i == 0:
+			break
+		said[i] = true
+		_giggles([0, LILY, SAM][i])
+		await voice.say(["", "l_nope", "s_nope"][i])
+		for k in 3: # he cannot stand still either
+			_on_his_spot(danny)
+			await _wait(0.35)
+	for p in [danny, lily, sam]:
+		p.life.act_out([{"t": 0.3, "l": "free", "r": "free"}])
+	await voice.say("m_know")
+	await _shot("01f_i_know_your_steps")
+	voice.say("l_again")
+	await _wait(0.6)
+	_giggles(LILY)
+	_giggles(SAM)
+	await _wait(1.3)
+	for k in [[lily, 1.0], [sam, 0.4]]:
+		_runs(LILY if k[0] == lily else SAM, 0.2, [k[0].global_position, Vector3(71.0, 0, k[1]), Vector3(75.8, 0, k[1] * 0.5)], 1.5)
+	danny.step_scale = 1.0
+	_walk(danny, [Vector3(67.5, 0, -0.35)], 1.0)
+	_after(danny, func(): return danny.nav_path.is_empty(), 3.0)
+	await voice.say("d_toes")
+	_face(danny, main.player.global_position)
+	await voice.say("m_blue")
+	await voice.say("d_hop")
+	for k in 3:
+		await _hops(danny, danny.global_position + Vector3(0.12, 0, 0.3))
+	voice.say("m_silly")
+	await _shot("01g_blue_and_silly")
+	await _wait(1.9)
+	await voice.say("d_limp")
+	await _he_limps()
+	await voice.say("m_limp")
+	await _wait(0.3)
+	await voice.say("n_limp")
+	await _wait(0.6)
+	await _they_take_his_bag(store, bag)
+	main.prints = 0.0
+
+
+func _on_his_spot(p: Node3D) -> void:
+	main._on_step(p.global_position + p.global_basis * Vector3(randf_range(-0.12, 0.12), 0, 0), randf() < 0.5, p)
+
+
+func _hops(p: Node3D, to: Vector3) -> void:
+	var here: Vector3 = p.global_position
+	var tw := create_tween()
+	tw.tween_method(func(k: float): p.global_position = here.lerp(to, k) + Vector3(0, 0.3 * 4.0 * k * (1.0 - k), 0), 0.0, 1.0, 0.36)
+	await tw.finished
+	for right in [true, false]:
+		main._on_step(to + p.global_basis * Vector3(0.08 if right else -0.08, 0, 0), right, p)
+	await _wait(0.16)
+
+
+## One foot, and then the other one, dragged after it. Down the corridor and back.
+func _he_limps() -> void:
+	var limp: float = danny.limp
+	danny.limp = 0.6
+	_after(danny, func(): return danny.nav_path.is_empty(), 7.0)
+	for to in [Vector3(69.2, 0, -0.5), Vector3(67.8, 0, -0.1)]:
+		while danny.global_position.distance_to(to) > 0.3:
+			var step: Vector3 = (to - danny.global_position).normalized() * 0.34
+			danny.life.lean = 0.5
+			await _walk(danny, [danny.global_position + step], 0.75)
+			await _wait(0.16)
+			_sfx("knock", danny.global_position, [], -9.0) # (his heel: he does it very well)
+			await _wait(0.2)
+	danny.limp = limp
+	_face(danny, main.player.global_position)
+	await _shot("01h_what_if_i_limp")
+
+
+## Tom has been laughed at, and Danny asked the question.
+func _they_take_his_bag(store: StaticBody3D, bag: Node3D) -> void:
+	var tom: Node3D = main.kids[TOM]
+	var ben: Node3D = main.kids[BEN]
+	_put(tom, Vector3(61.2, 0, -0.5), Vector3(67, 0, -0.4))
+	_put(ben, Vector3(60.6, 0, 0.4), Vector3(67, 0, 0.4))
+	_walk(ben, [Vector3(66.4, 0, 1.15), Vector3(71.0, 0, 0.3)], 2.2)
+	voice.say("tm_fetch")
+	await _walk(tom, [Vector3(65.6, 0, -0.8), danny.global_position + Vector3(-0.35, 0, -0.35)], 2.3)
+	_sfx("cloth", danny.global_position + Vector3(0, 0.8, 0), [], 6.0)
+	_carried[bag] = [tom, Vector3(0.06, -0.47, 0.0), true]
+	danny.life.flinch()
+	_after(tom, func(): return tom.nav_path.is_empty(), 5.0)
+	main.house.toggle_door(store)
+	get_tree().create_timer(0.7, false).timeout.connect(func(): voice.say("d_giveit"))
+	await _walk(tom, [Vector3(69.5, 0, -0.35), Vector3(71.4, 0, -0.75)], 2.3)
+	_face(tom, Vector3(72.0, 0, -5.0))
+	_carried.erase(bag)
+	_walk(danny, [Vector3(69.0, 0, -0.1), Vector3(70.5, 0, -0.4)], 2.0)
+	await _flies(bag, Vector3(72.6, 0.3, -4.6), 0.6, 0.35, Vector3(2.0, 4.0, 0.0))
+	_sfx("land_soft", Vector3(72.6, 0.1, -4.6), [], 8.0)
+	_sfx("bump", Vector3(73.4, 0.2, -4.6), [], 8.0)
+	await _shot("01i_fetch")
+	_bag_to(School.BAG)
+	main.house.toggle_door(store)
+	await _wait(0.3)
+	_sfx("slam", School.DOOR + Vector3(0.47, 1.1, 0.0), [store], -5.0)
+	for k in [[TOM, 0.3], [BEN, -0.2]]:
+		_giggles(k[0])
+		_runs(k[0], 0.25, [main.kids[k[0]].global_position, Vector3(75.7, 0, k[1])], 2.3)
+	await _wait(1.6)
+	create_tween().tween_method(main.scanner.set_loud, 0.26, 0.0, 2.6)
+	_look(Vector3(75.0, 1.2, 0.0), 1.5)
+	await _wait(1.6)
+	await cinema.black(1.0, 0.9)
+	await voice.say("n_home")
+	main.place_player(Vector3(66.0, 0.05, 0.1), Vector3(75.0, 0, 0), true)
+	await _wait(0.7)
+	cinema.black(0.0, 0.4)

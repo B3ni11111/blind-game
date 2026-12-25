@@ -1,7 +1,8 @@
 extends RefCounted
-## School, a long way from the house (x 60 to 76): one corridor with lockers, and the storeroom of the
-## gym behind the last of them. Uses the house's builders. West is a blank wall, east (x 76) are the
-## doors to the yard, with the rain on the glass round them.
+## School, a long way from the house (x 60 to 76): one corridor with lockers, a classroom on its south
+## side (x 60 to 68.4, z 1.7 to 7.7), and the storeroom of the gym behind the last of the lockers. Uses
+## the house's builders. West is a blank wall, east (x 76) are the doors to the yard, with the rain on
+## the glass round them.
 
 const House := preload("res://scripts/house.gd")
 const Props := preload("res://scripts/props.gd")
@@ -13,7 +14,16 @@ const LAST_LOCKER := Vector3(70.26, 1.12, -1.06)   # the one Danny knocks on
 const DOOR := Vector3(71.0, 0.0, -1.6)             # the storeroom's (0.95 wide)
 const DUMMY := Vector3(72.0, 0.0, -5.5)
 const BAG := Vector3(74.9, 0.0, -5.72)
+const APPLE := Vector3(0.08, 0.47, 0.1)            # on top of it (from the bag)
 const BALL := Vector3(70.95, 0.12, -4.9)
+const BOARD := Vector3(60.07, 1.62, 4.6)           # the middle of the blackboard, which everybody faces
+const ROWS := [62.75, 64.25, 65.75]                # the desks (x), from the board to the back
+const AISLES := [3.0, 4.6, 6.2]                    # (z), from the corridor to the windows
+const BEHIND := 0.58                               # from a desk to whoever sits at it
+const YOURS := Vector3(66.33, 0.05, 4.6)
+const VENT := Vector3(65.4, 2.32, 7.78)            # the little window at the top
+const COFFEE := Vector3(61.36, 0.78, 5.72)
+const ORANGE := Vector3(63.2, 0.56, 5.86)          # under a desk, where nobody can see it
 
 var h: Node3D
 
@@ -26,6 +36,7 @@ func build(house: Node3D) -> void:
 	_way_out()
 	_storeroom()
 	_his_bag()
+	_classroom()
 
 
 func _wall(x0: float, x1: float, z0: float, z1: float, y0 := 0.0, y1 := TALL) -> void:
@@ -189,13 +200,100 @@ func _his_bag() -> void:
 	Props.add(b, h, Props.torus(0.035, 0.008), House.C_DARKWOOD, Vector3(0, 0.43, 0), Vector3(90, 0, 0))
 	b.set_meta("tell", "bag")
 	h.paint(House.C_RED)
-	h.food(h.interactive(h.sph(BAG + Vector3(0.08, 0.47, 0.1), 0.037, House.SOLID, "BagApple")), Color(1.0, 0.16, 0.1))
+	h.food(h.interactive(h.sph(BAG + APPLE, 0.037, House.SOLID, "BagApple")), Color(1.0, 0.16, 0.1))
+	h.paint(House.C_WHITE)
+	h.interactive(h.box(Vector3(64, -30, 4), Vector3(0.09, 0.012, 0.065), House.SOLID, "DannysNote")) # (school/lesson.gd)
 	var ball := Props.ball(h, "GymBall", BALL - Vector3(0, 0.12, 0))
 	ball.remove_from_group("grabbable")
 	ball.collision_layer = 0
 
 
+## Nine desks, a blackboard, the rain on two long windows, and paper bats: this week it is bats.
+func _classroom() -> void:
+	h.paint(House.C_TILE)
+	h.box(Vector3(64.2, -0.05, 4.75), Vector3(8.8, 0.1, 6.2), House.SOLID, "ClassFloor")
+	h.paint(House.C_CEIL)
+	h.box(Vector3(64.2, TALL + 0.05, 4.75), Vector3(8.8, 0.1, 6.2), House.SOLID, "ClassCeiling")
+	h.paint(House.C_WALL)
+	_wall(59.8, 60.0, 1.7, 7.9)
+	_wall(68.4, 68.6, 1.7, 7.9)
+	_wall(60.0, 68.4, 7.7, 7.9, 0.0, 0.95)
+	_wall(60.0, 68.4, 7.7, 7.9, 2.58, TALL)
+	for x in [[60.0, 61.0], [63.4, 64.2], [66.6, 68.4]]:
+		_wall(x[0], x[1], 7.7, 7.9, 0.95, 2.58)
+	h.box(Vector3(62.2, 1.765, 7.8), Vector3(2.4, 1.63, 0.03), House.GLASS, "ClassLeftWindow")
+	h.box(Vector3(65.4, 1.5, 7.8), Vector3(2.4, 1.1, 0.03), House.GLASS, "ClassRightWindow")
+	h.paint(House.C_WHITE)
+	h.box(Vector3(65.4, 2.08, 7.8), Vector3(2.4, 0.06, 0.07), House.SOLID, "ClassTransom")
+	h.box(Vector3(62.2, 1.765, 7.8), Vector3(0.05, 1.63, 0.06), House.SOLID, "ClassMullion")
+	h.box(Vector3(65.4, 1.5, 7.8), Vector3(0.05, 1.1, 0.06), House.SOLID, "ClassMullion")
+	h.box(Vector3(63.8, 0.96, 7.62), Vector3(5.9, 0.04, 0.2), House.SOLID, "ClassSill")
+	var vent: Node3D = h.group(Vector3(VENT.x, 2.12, VENT.z))
+	vent.name = "ClassVent"
+	h.box(Vector3(0, 0.22, 0), Vector3(2.32, 0.42, 0.025), House.GLASS, "VentPane", vent)
+	# the blackboard, and what is under it
+	h.paint(House.C_DARKWOOD)
+	h.box(Vector3(60.03, BOARD.y, BOARD.z), Vector3(0.06, 1.3, 3.6), House.SOLID, "Blackboard")
+	h.paint(House.C_WOOD)
+	h.box(Vector3(60.1, 0.94, BOARD.z), Vector3(0.12, 0.03, 3.6), House.SOLID, "ChalkTray")
+	h.cyl(Vector3(60.04, 2.62, 4.6), 0.17, 0.05, House.HOLLOW, "ClassClock").rotation_degrees.z = 90
+	h.table(Vector3(61.5, 0.75, 6.15), Vector3(0.7, 0.04, 1.35), House.C_WOOD)
+	h.chair(Vector3(60.75, 0, 6.3), -90.0)
+	var cup := Props.mug(h, "TeacherMug", COFFEE - Vector3(0, 0.005, 0), House.C_WHITE)
+	cup.remove_from_group("grabbable")
+	h.paint(House.C_WHITE)
+	h.box(Vector3(61.5, 0.785, 6.5), Vector3(0.24, 0.03, 0.32), House.SOLID, "CopyBooks").rotation_degrees.y = 12
+	for r in 3:
+		for a in 3:
+			_desk(Vector3(ROWS[r], 0, AISLES[a]), 0.505 if r == 1 and a == 2 else 0.45)
+	# the door you came in by, coats, and what every classroom has at the back
+	h.paint(House.C_WOOD)
+	h.box(Vector3(62.6, 1.04, 1.73), Vector3(0.94, 2.06, 0.05), House.HOLLOW, "ClassDoorInside")
+	h.paint(House.C_BEIGE)
+	h.box(Vector3(68.1, 0.45, 6.7), Vector3(0.5, 0.9, 1.5), House.HOLLOW, "ClassCupboard")
+	h.cyl(Vector3(68.08, 0.91, 6.95), 0.09, 0.02, House.SOLID, "GlobeFoot")
+	h.cyl(Vector3(68.08, 0.96, 6.95), 0.012, 0.1, House.SOLID, "GlobeStem")
+	h.sph(Vector3(68.08, 1.17, 6.95), 0.17, House.HOLLOW, "Globe")
+	h.box(Vector3(68.37, 1.5, 3.6), Vector3(0.03, 0.1, 2.6), House.SOLID, "ClassHooks")
+	h.paint(House.C_FABRIC)
+	for z in [2.6, 3.05, 3.9, 4.45]:
+		h.box(Vector3(68.3, 1.1, z), Vector3(0.12, 0.7 - 0.08 * sin(z * 5.0), 0.36), House.SOLID, "ClassCoat").rotation_degrees.x = 3.0 * sin(z * 9.0)
+	# somebody cut them out on Wednesday, and stood on a table to hang them up
+	for b in [[63.5, 2.28, 3.75, 20.0], [64.6, 2.42, 5.3, -35.0], [62.3, 2.38, 5.35, 65.0], [65.6, 2.33, 3.6, -10.0]]:
+		var g: Node3D = h.group(Vector3(b[0], b[1], b[2]), b[3])
+		h.paint(House.C_WHITE)
+		h.cyl(Vector3(0, (TALL - b[1]) / 2.0, 0), 0.003, TALL - b[1], House.SOLID, "BatThread", g).collision_layer = 0
+		h.box(Vector3.ZERO, Vector3(0.05, 0.03, 0.12), House.SOLID, "PaperBat", g)
+		for s in [-1, 1]:
+			h.box(Vector3(s * 0.11, 0.03, 0.01), Vector3(0.19, 0.008, 0.11), House.SOLID, "PaperWing", g).rotation_degrees.z = s * 22.0
+	h.paint(Color(0.95, 0.5, 0.1))
+	h.food(h.interactive(h.sph(ORANGE, 0.036, House.SOLID, "Orange")), Color(1.0, 0.42, 0.02))
+	h.food(cup, Color(0.62, 0.3, 0.14))
+
+
+## A desk for one, and its chair: open at the back, so that you see who sits in it, all of them.
+func _desk(at: Vector3, seat: float) -> void:
+	h.paint(House.C_WOOD)
+	h.box(at + Vector3(0, 0.7, 0), Vector3(0.5, 0.03, 0.66), House.SOLID, "DeskTop")
+	h.box(at + Vector3(-0.02, 0.57, 0), Vector3(0.42, 0.015, 0.58), House.SOLID, "DeskShelf")
+	h.paint(House.C_METAL)
+	for x in [-0.21, 0.21]:
+		for z in [-0.29, 0.29]:
+			h.box(at + Vector3(x, 0.343, z), Vector3(0.03, 0.686, 0.03), House.SOLID, "DeskLeg")
+	var c := at + Vector3(BEHIND, 0, 0)
+	for x in [-0.17, 0.18]:
+		for z in [-0.17, 0.17]:
+			h.box(c + Vector3(x, seat / 2.0 - 0.01, z), Vector3(0.024, seat - 0.02, 0.024), House.SOLID, "SeatLeg")
+	for z in [-0.17, 0.17]:
+		h.box(c + Vector3(0.19, seat + 0.17, z), Vector3(0.022, 0.36, 0.022), House.SOLID, "SeatPost")
+	h.paint(House.C_WOOD)
+	h.box(c + Vector3(0, seat - 0.012, 0), Vector3(0.38, 0.024, 0.38), House.SOLID, "SeatBoard")
+	h.box(c + Vector3(0.19, seat + 0.3, 0), Vector3(0.02, 0.13, 0.38), House.SOLID, "SeatBack")
+
+
 static func register_rooms(house: Node3D) -> void:
+	house.add_room("class", 59.9, 68.5, 1.6, 7.86)
+	house.link("school", "class", "", 0.12)
 	house.add_room("school", X0, X1 + 0.05, -1.6, 1.6)
 	house.add_room("store", 70.1, 75.5, -6.3, -1.6)
 	house.add_room("yard", X1 + 0.05, X1 + 16.0, -7.0, 7.0)

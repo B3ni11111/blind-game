@@ -25,6 +25,7 @@ var _wires: Array = []     # a line you follow with your hand: {pts, until}
 var _drops: Array = []     # falling water: {from, to, time, t}
 var _chips: Array = []     # splinters of something that broke: {pos, v, floor, t, seed}
 var _ripples: Array = [] # each: {pos, t, seed, peg, tint, strength}
+var _prints: Array = []  # each: {pos, yaw, t, life, tint, side}
 var _time := 0.0
 
 
@@ -33,6 +34,26 @@ var _time := 0.0
 func add_ripple(world_pos: Vector3, peg := false, tint := Color.WHITE, strength := 1.0) -> void:
 	_ripples.append({"pos": world_pos + Vector3(0, 0.01, 0), "t": 0.0, "seed": randf() * 10.0,
 		"peg": peg, "tint": tint, "strength": strength})
+
+
+## A footprint that stays for a while, in the colour of whoever left it.
+const SOLE := [[0.0, 0.1], [-0.022, 0.082], [0.022, 0.082], [0.0, 0.062], [-0.026, -0.015], [0.004, -0.02], [0.03, -0.015], [-0.034, -0.052], [-0.004, -0.058],
+	[0.03, -0.055], [-0.03, -0.09], [0.0, -0.098], [0.026, -0.088], [-0.012, -0.124], [0.012, -0.122]]
+
+func add_print(pos: Vector3, yaw: float, tint: Color, seconds: float, right: bool) -> void:
+	_prints.append({"pos": pos + Vector3(0, 0.008, 0), "yaw": yaw, "tint": tint, "life": seconds, "t": 0.0, "side": 1.0 if right else -1.0})
+
+
+func _draw_prints() -> void:
+	var cam_pos := camera.global_position
+	for f in _prints:
+		var far := cam_pos.distance_to(f.pos)
+		if far > FEEL_RANGE:
+			continue
+		var a := pow(1.0 - float(f.t) / float(f.life), 1.3) * pow(1.0 - far / FEEL_RANGE, 0.5)
+		var turn := Basis(Vector3.UP, f.yaw)
+		for q in SOLE:
+			_draw_world_dot(f.pos + turn * Vector3(q[0] * 1.15 * f.side, 0, q[1] * 1.15), clampf(5.2 / maxf(far, 0.8), 1.1, 3.4), a, f.tint)
 
 
 ## A drop of water falling from `from` to `to` (it lands after `time` seconds): the drop on its
@@ -85,6 +106,9 @@ func _process(delta: float) -> void:
 	for r in _ripples:
 		r.t += delta
 	_ripples = _ripples.filter(func(r): return r.t < RIPPLE_LIFE)
+	for f in _prints:
+		f.t += delta
+	_prints = _prints.filter(func(f): return f.t < f.life)
 	for d in _drops:
 		d.t += delta
 	_drops = _drops.filter(func(d): return d.t < d.time + 0.55)
@@ -104,6 +128,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if camera == null:
 		return
+	_draw_prints()
 	_draw_ripples()
 	_draw_drops()
 	for w in _wires:

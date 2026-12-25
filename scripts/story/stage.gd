@@ -3,18 +3,20 @@ extends Node
 ## The story, chapter by chapter (see rules.md; what each scene is for: docs/story.md). main.gd builds
 ## the world and calls `event()` when the player does something; these scripts move the people, the
 ## sound and the picture. One file per part, each extending the one before it, so that they all share
-## what is here: stage (this: staging, waiting, the test bot) < school < guest < supper < records <
-## night < knife < rain < story.gd (the order of the chapters, and what runs every frame).
+## what is here: stage (this: staging, waiting, the test bot) < lesson < school < guest < supper < wood <
+## hearth < records < night < knife < rain < story.gd (the order of the chapters, and what runs every frame).
 ##
 ##  0 The First Click      black, the narrator, your first click
-##  1 School               find Danny in the noise, his bag in the dark storeroom, the knocks
+##  1 School               the last lesson, blue steps, his bag in the dark storeroom, the knocks
 ##  2 The Guest            the garden in the rain, his father, the stairs that talk
 ##  3 Hide and Seek        the wardrobe
 ##  4 Supper               his glass, your click, the plate, the wall
-##  5 Her Records          their mother's song, the needle, the telephone
-##  6 The House at Night   the chair, the plan, the hollow board, his keys, his own click
-##  7 The Knife            the front door, his hand, Ruth, the counter
-##  8 The Rain             the garden again, and him in it. Years later
+##  5 The Wood             the axe, the logs, his back
+##  6 The Fire             the coin, the school bag, the first No
+##  7 Her Records          their mother's song, the needle, the telephone
+##  8 The House at Night   the chair, the plan, the hollow board, his keys, his own click
+##  9 The Knife            the front door, his hand, Ruth, the counter
+## 10 The Rain             the garden again, and him in it. Years later
 ##
 ## Every chapter sets up everything it needs, so any of them can be started from (being
 ## caught starts the chapter again). `bot` plays it by itself for tests (--story=<folder>;
@@ -200,9 +202,10 @@ func _reset() -> void:
 	main.player.careful = 1.0
 	_put_down_the_glass()
 	_carried.clear()
+	main.prints = 0.0
 	temper = 0.0
 	smelt = 1.0
-	for n in ["Axe", "Coin", "WoodBasket", "WoodPiece0", "WoodPiece1", "WoodPiece2", "WoodWhole", "DannysBag"]:
+	for n in ["Axe", "Coin", "WoodBasket", "WoodPiece0", "WoodPiece1", "WoodPiece2", "WoodWhole", "DannysBag", "DannysNote"]:
 		_put_away(n)
 	main.fire.burn = 0.0
 	main.player.camera.fov = 75.0
@@ -452,12 +455,17 @@ var _asked_for := ""         # what the player is being asked to do now (_wait_e
 
 
 # --- Something in somebody's arms ----------------------------------------------
-var _carried := {}           # a thing -> [who has it, how it hangs from their right hand]
+var _carried := {}           # a thing -> [who has it, how it hangs from their right hand, always seen?]
 
 
 func _carry_things() -> void:
 	for thing in _carried:
 		var p: Node3D = _carried[thing][0]
+		if _carried[thing][1] is String and _carried[thing][1] == "back": # a school bag
+			thing.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.shoulder_l.global_position.lerp(p.shoulder_r.global_position, 0.5) + p.global_basis.orthonormalized() * Vector3(0, -0.4, 0.17))
+			if p.visible:
+				main.live.touch(thing, 0.13, Color(0.32, 0.35, 0.42))
+			continue
 		if _carried[thing][1] is String: # a long handle, in both hands: the left one near its end
 			var low: Vector3 = p.hand_l.global_position
 			var up: Vector3 = (p.hand_r.global_position - low).normalized()
@@ -466,7 +474,9 @@ func _carry_things() -> void:
 			if thing.visible and p.visible:
 				main.live.touch(thing, 0.13)
 			continue
-		thing.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.hand_r.global_position + p.global_basis * _carried[thing][1])
+		thing.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.hand_r.global_position + p.global_basis.orthonormalized() * _carried[thing][1])
+		if _carried[thing].size() > 2 and p.visible: # (to be seen even when nothing sounds)
+			main.live.touch(thing, 0.13, Color(0.45, 0.48, 0.55))
 
 
 ## The world gets smaller, round one thing.
