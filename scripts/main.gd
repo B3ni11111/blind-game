@@ -31,6 +31,7 @@ var player: Player
 var scanner: Scanner
 var npc: Npc            # the bad person
 var people: Array[Npc] = []
+var kids: Array[Npc] = []        # the other children at school (story/school.gd)
 var live: LiveLayer
 var sound_sight: SoundSight
 var law: Happen          # everything that happens is heard, seen and overheard through this
@@ -47,11 +48,12 @@ static var level := "story"
 static var chapter := 0          # the story's chapter to start from (also where you go when caught)
 static var again := false        # you were caught here: this time without the chapter's opening
 static var had_keys := false     # ...and you already had his keys
-const SAVE := "user://story.cfg"
+const SAVE := "user://story_2.cfg"
 static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
 var story: Story = null
 var weather: Weather
 var song: Song                   # their mother's record: music, and its colours
+var mother: Npc                  # nobody: what her voice makes out of colour (story/records.gd)
 var cinema: Cinema
 var voice: Voice
 var keys: StaticBody3D
@@ -600,6 +602,11 @@ func _build_people() -> void:
 			"foot_sound": "step_wet", "step_color": Color(0.55, 1.0, 0.55), "waypoints": []})
 		_person("Ruth", {"who": "sister", "look": "ruth", "speed": 1.15, "step_interval": 0.5,
 			"step_color": Color(0.6, 0.78, 1.0), "waypoints": []})
+		for k in [["danny", 0.94], ["ruth", 0.84], ["danny", 1.07], ["ruth", 0.76], ["danny", 0.87]]: # whoever else goes to school
+			var kid := _person("Kid%d" % kids.size(), {"who": "kid", "look": k[0], "speed": 1.2, "step_interval": 0.4,
+				"foot_sound": "step_own", "foot_db": 14.0, "step_color": Color(0.9, 0.9, 1.0), "waypoints": []})
+			kid.scale = Vector3.ONE * float(k[1])
+			kids.append(kid)
 		return
 	if _solo():
 		var solo := FATHER.duplicate()
@@ -758,9 +765,22 @@ func _build_audio() -> void:
 	sound_sight.add_source(_parts(["Washer", "WasherDoor"]), washer, 1.0)
 	song = Song.new()
 	add_child(song)
-	song.setup(house.DISC_AT + Vector3(0.03, 0.02, 0.05))
+	song.setup()
 	for p in people:
 		song.paints(p.figure._mat.live)
+	if level == "story":
+		mother = Npc.new()
+		mother.setup({"who": "mother", "look": "ruth"})
+		add_child(mother)
+		mother.scale = Vector3.ONE * 1.05
+		mother.figure.remove_from_group("figures")
+		for way in mother.figure._inst:
+			mother.figure._inst[way].visible = way == "live"
+		for b in mother.find_children("*", "CollisionObject3D", true, false):
+			b.collision_layer = 0
+		song.paints(mother.figure._mat.live)
+		mother.position = Vector3(0, -40, 0)
+		mother.visible = false
 	weather = Weather.new()
 	weather.house = house
 	weather.sound_sight = sound_sight
@@ -975,6 +995,7 @@ func _build_ui() -> void:
 	sound_sight.scanner = scanner
 	weather.scanner = scanner
 	song.paints(scanner._fixed_mat)
+	song.play_in("living")
 	Scanner.build_occluders(house)
 
 
@@ -1087,6 +1108,8 @@ func _toggle_grab() -> void:
 		if not story.may_use:
 			return
 		_tell("use")
+		if not player.seated and _touch_the_story():
+			return
 		if held and held.name == "Knife" and npc.act in ["fight", "pin"] and player.global_position.distance_to(npc.global_position) < 2.0:
 			_tell("stab")
 			return
@@ -1108,6 +1131,11 @@ func _toggle_grab() -> void:
 		body = body.get_meta("hide_ref")
 	if body is Node and body.has_meta("hide"):
 		_enter_hide(body)
+		return
+	if house.is_door(body) and body.has_meta("locked"): # (meta: what you hear when you try it)
+		live.touch(body, 1.2)
+		law.happen(body.get_meta("locked"), cam.global_position - cam.global_basis.z * 0.6, {"parts": [body], "noise": 7.0})
+		_tell("locked")
 		return
 	if house.is_door(body):
 		_noise((body as Node3D).global_position, 7.0)
@@ -1136,6 +1164,27 @@ func _toggle_grab() -> void:
 		body = _nearest_grabbable_along(from, -cam.global_transform.basis.z)
 	if body:
 		take(body)
+
+
+## Something the story put there (meta `tell`), near where you reach: all it does is go on with it.
+func _touch_the_story() -> bool:
+	var cam := player.camera
+	var from := cam.global_position
+	var best: Node3D = null
+	var miss := 0.34
+	for n in get_tree().get_nodes_in_group("interactive"):
+		if not n.has_meta("tell") or (n as Node3D).global_position.y < -10.0:
+			continue
+		var to: Vector3 = n.global_position - from
+		var along := to.dot(-cam.global_basis.z)
+		if along > 0.1 and along < GRAB_RANGE and (to + cam.global_basis.z * along).length() < miss:
+			miss = (to + cam.global_basis.z * along).length()
+			best = n
+	if best == null:
+		return false
+	live.touch(best, 1.2)
+	_tell(best.get_meta("tell"))
+	return true
 
 
 ## It is in your hand now.

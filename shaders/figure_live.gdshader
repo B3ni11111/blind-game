@@ -24,6 +24,8 @@ uniform vec3 blow = vec3(0.0, 0.0, -1.0); // the way they face
 uniform float rain = 0.0;
 uniform float smell = 0.0;
 uniform float gain = 1.0;
+uniform float loud = 0.0;      // a loud place (echo_fixed.gdshader)
+uniform float ghost = 0.0;     // somebody who is only remembered: made of the music (0 scattered .. 1 there)
 varying vec3 v_col;
 varying float v_soft;
 
@@ -67,7 +69,7 @@ void vertex() {
 			float fall = 1.0 - ad / amb_r[k];
 			heard += amb[k].w * fall * fall * (0.1 + 0.9 * pow(max(dot(n, av / max(ad, 0.01)), 0.0), 1.2));
 		}
-		heard = min(heard * 1.5, 0.65) * open * (0.72 + 0.28 * sin(now * (1.2 + cd.x * 2.6) + cd.x * 50.0));
+		heard = min(heard * 1.5, 0.65 + 0.7 * loud) * open * (0.72 + 0.28 * sin(now * (1.2 + cd.x * 2.6) + cd.x * 50.0));
 	}
 	// rain: a spark wherever a drop hits
 	if (rain > 0.001) {
@@ -78,10 +80,19 @@ void vertex() {
 	if (cd.y > 6.5) heard = 0.0;
 	// music: its colours lie on them as on everything else
 	vec3 painted = cd.y > 6.5 ? vec3(0.0) : song_at(p, n, now) * open * 1.5;
+	if (ghost > 0.001) {
+		float mine = smoothstep(cd.x * 0.6, cd.x * 0.6 + 0.4, ghost); // they gather one by one
+		vec3 off = normalize(vec3(fract(cd.x * 91.7), fract(cd.x * 37.3), fract(cd.x * 53.9)) - 0.5);
+		vec4 note = texture(song_past, vec2(song_src.w - (0.2 + 0.9 * p.y) / song_span, 0.5));
+		painted = hue_turn(note.rgb, p.y * 2.6 + off.x * 1.4 - TIME * 0.35) * (0.35 + 1.1 * note.a) * mine * mine * (0.35 + 0.65 * cd.z) * (0.5 + 0.9 * pow(1.0 - max(nv, 0.0), 1.5));
+		p += off * (1.0 - mine) * (0.4 + 1.8 * fract(cd.x * 17.0)) + 0.014 * vec3(sin(TIME * 0.7 + cd.x * 41.0), sin(TIME * 0.5 + cd.x * 67.0), cos(TIME * 0.6 + cd.x * 29.0));
+		felt = 0.0;
+		heard = 0.0;
+	}
 	float lit = max(painted.r, max(painted.g, painted.b));
 	bool on = nv > -0.08 && cd.x < share && max(max(felt, heard), lit) > 0.004;
 	v_soft = max(heard, lit * 0.6) > felt ? 1.0 : 0.0;
-	v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85) * heard * gain : tint * felt * gain) + painted;
+	v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85 - 0.75 * loud) * heard * gain : tint * felt * gain) + painted;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);
 	vc.xy += shake_of(cd.x) + VERTEX.xy * size;

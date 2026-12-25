@@ -10,14 +10,16 @@ extends Node3D
 
 const PAST := 256                # how many moments back it remembers...
 const RATE := 10.0               # ...at this many a second
-const SPREAD := 0.25             # m/s: how fast the paint spreads, at first
+const SPREAD := 0.5             # m/s: how fast the paint spreads, at first
 const Shader_ := preload("res://shaders/song_cloud.gdshader")
-const GRAINS := 1500
-const WISPS := 30
+const GRAINS := 2000
+const WISPS := 38
+const AGAIN := [49.5, 17.64]     # the last verse is over: on from the second one (s)
 
 var player: AudioStreamPlayer3D
 var hue := 0.62
 var on := false
+var many := 0.15                 # how many colours at once (0..1): the more they remember, the more there are
 var shadow: Node3D               # whoever puts the colour out where they walk...
 var shadow_r := 0.0              # ...and how far round them
 var _mats: Array[ShaderMaterial] = []
@@ -36,8 +38,7 @@ var _cloud: MultiMeshInstance3D
 var _live := false
 
 
-func setup(at: Vector3) -> void:
-	global_position = at
+func setup() -> void:
 	player = AudioStreamPlayer3D.new()
 	for kind in ["ogg", "mp3", "wav"]:
 		if ResourceLoader.exists("res://audio/song.%s" % kind):
@@ -111,6 +112,7 @@ func colour(note: float) -> Color:
 
 func play(from := 0.0) -> void:
 	_past.fill(0.0)
+	player.pitch_scale = 1.0
 	_far = 0.0
 	_torn = false
 	shadow = null
@@ -132,9 +134,41 @@ func note_now() -> Array:
 	return _notes[i] if player.playing and i >= 0 and i < _notes.size() else [_low, 0.0]
 
 
+## Where it can be played: where the disc is, then the rooms the colour gets to from there:
+## [a corner, the other corner, where it comes in, from which room]
+const PLACES := {
+	"living": [Vector3(-1.72, 0.9, -2.8),
+		[Vector3(-4.25, 0.0, -3.08), Vector3(4.1, 2.6, 3.08)],
+		[Vector3(4.1, 0.0, -0.75), Vector3(10.3, 2.6, 0.75), Vector3(4.1, 1.0, 0.0), 0]],
+}
+
+func play_in(place: String) -> void:
+	var p: Array = PLACES[place]
+	global_position = p[0]
+	var lo := PackedVector4Array()
+	var hi := PackedVector4Array()
+	var way_in := PackedVector4Array()
+	for i in 7:
+		var r: Array = p[i + 1] if i + 1 < p.size() else [Vector3.ZERO, Vector3.ZERO]
+		var from: Vector3 = r[2] if r.size() > 2 else p[0]
+		var way := 0.0
+		if r.size() > 2:
+			var was := way_in[int(r[3])]
+			way = lo[int(r[3])].w + from.distance_to(Vector3(was.x, was.y, was.z))
+		lo.append(Vector4(r[0].x, r[0].y - 0.1, r[0].z, way))
+		hi.append(Vector4(r[1].x, r[1].y + 0.15, r[1].z, 0.0))
+		way_in.append(Vector4(from.x, from.y, from.z, 0.0))
+	for m in _mats:
+		m.set_shader_parameter("song_lo", lo)
+		m.set_shader_parameter("song_hi", hi)
+		m.set_shader_parameter("song_in", way_in)
+
+
 func _process(delta: float) -> void:
 	if not _live:
 		return
+	if player.playing and player.get_playback_position() > AGAIN[0]:
+		player.seek(player.get_playback_position() - AGAIN[0] + AGAIN[1])
 	_clock += delta
 	while _clock > 1.0 / RATE:
 		_clock -= 1.0 / RATE
@@ -162,4 +196,5 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("song_dark", dark)
 		m.set_shader_parameter("song_src", Vector4(global_position.x, global_position.y, global_position.z, (_i + 0.5 + _clock * RATE) / PAST))
 		m.set_shader_parameter("song_far", _far)
+		m.set_shader_parameter("song_many", many)
 		m.set_shader_parameter("song_k", _k if _live else 0.0)

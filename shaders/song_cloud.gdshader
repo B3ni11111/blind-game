@@ -11,6 +11,7 @@ uniform sampler2D noise : filter_linear, repeat_enable;
 varying vec4 v_c;
 varying float v_wisp;
 varying float v_seed;
+varying vec3 v_at;
 
 void vertex() {
 	vec4 c = INSTANCE_CUSTOM;
@@ -35,7 +36,8 @@ void vertex() {
 	float k = born.a * smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(LIFE * 0.55, LIFE, age)) * smoothstep(song_far, song_far - 0.8, d) * min(song_k * 1.4, 1.0);
 	k *= song_left(p) * (wisp_ ? 0.5 * smoothstep(0.25, 1.1, -vc.z) / (0.5 + 1.3 * open) : 1.0);
 	vc.xy += VERTEX.xy * size;
-	v_c = vec4(born.rgb, k);
+	v_at = (INV_VIEW_MATRIX * vc).xyz;
+	v_c = vec4(hue_turn(born.rgb, (fract(one * 5.3) - 0.5) * 6.0 * song_many), k * (1.0 + 0.6 * song_many));
 	v_wisp = wisp_ ? 1.0 : 0.0;
 	v_seed = one;
 	POSITION = k > 0.003 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
@@ -57,5 +59,6 @@ float silk(vec2 uv, float seed, float t) {
 
 void fragment() {
 	float s = v_wisp > 0.5 ? silk(UV, v_seed, TIME) : 1.0 - smoothstep(0.35, 1.0, length(UV - 0.5) * 2.0);
-	ALBEDO = v_c.rgb * v_c.a * s;
+	vec3 room = smoothstep(vec3(0.0), vec3(0.5, 0.35, 0.5), min(v_at - song_lo[0].xyz, song_hi[0].xyz - v_at));
+	ALBEDO = v_c.rgb * v_c.a * s * room.x * room.y * room.z;
 }

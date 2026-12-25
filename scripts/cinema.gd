@@ -17,7 +17,7 @@ void fragment() {
 
 const WHO := { # a name over a line only when it is someone new to the ear; the narrator has none
 	"danny": Color(0.72, 1.0, 0.72), "ruth": Color(0.72, 0.85, 1.0), "father": Color(1.0, 0.66, 0.6),
-	"narrator": Color(0.9, 0.92, 0.96)}
+	"narrator": Color(0.9, 0.92, 0.96), "kid": Color(0.85, 0.85, 0.78)}
 
 var _bars: Array[ColorRect] = []
 var _black: ColorRect

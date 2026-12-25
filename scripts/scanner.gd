@@ -66,6 +66,8 @@ const FACES := [
 
 var camera: Camera3D
 var reach := MAX_RANGE           # (the menu's corridor is seen from further away)
+var _far := MAX_RANGE            # how far the one that is being cast carries
+var _far_of := PackedFloat32Array([4.0, 4.0, 4.0, 4.0])
 var exclude: Array[RID] = []
 var clock := 0.0
 
@@ -148,6 +150,7 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_s_clouds.append(_instance(_cloud(quad, SHADOW_MAX), smat))
 		_s_mats.append(smat)
 	# the fixed dots of the house
+	var began := Time.get_ticks_msec()
 	var dots := WorldDots.build(house, func(b: Node) -> bool:
 		return b.is_in_group("interactive") or _is_person(b))
 	_fixed_mat = ShaderMaterial.new()
@@ -156,7 +159,6 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_fixed_mat.set_shader_parameter("scan%d" % k, _texs[k])
 	_fixed_mat.set_shader_parameter("face_res", FACE_RES)
 	_fixed_mat.set_shader_parameter("wave_speed", WAVE_SPEED)
-	_fixed_mat.set_shader_parameter("max_dist", reach)
 	_fixed_mat.set_shader_parameter("texel_angle", deg_to_rad(90.0 / FACE_RES))
 	_push_slots()
 	for part: Vector3i in dots.parts:
@@ -169,7 +171,7 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		var block := _instance(fmm, _fixed_mat)
 		block.custom_aabb = AABB(Vector3(part.x * WorldDots.BLOCK, -0.3 if part.y == 0 else 2.5, part.z * WorldDots.BLOCK), Vector3(WorldDots.BLOCK, 3.2, WorldDots.BLOCK)).grow(0.25)
 		_fixed.append([part, block])
-	print("echo: %d fixed dots" % dots.count)
+	print("echo: %d fixed dots (%.1f s)" % [dots.count, (Time.get_ticks_msec() - began) / 1000.0])
 
 	_query.collision_mask = RAY_MASK
 	_query.exclude = exclude
@@ -237,6 +239,7 @@ func _instance(mm: MultiMesh, mat: ShaderMaterial) -> MultiMeshInstance3D:
 
 func _push_slots() -> void:
 	_fixed_mat.set_shader_parameter("origin", _origins)
+	_fixed_mat.set_shader_parameter("max_dist", _far_of)
 	_fixed_mat.set_shader_parameter("basis_x", _bx)
 	_fixed_mat.set_shader_parameter("basis_z", _bz)
 	_fixed_mat.set_shader_parameter("t0", _t0s)
@@ -296,19 +299,27 @@ func can_scan() -> bool:
 	return clock - _last_scan >= COOLDOWN
 
 
-func scan() -> bool:
-	if not can_scan():
+## Your click. Or, with `from`, the echo of something else: from there, `far` metres round, and only
+## for `hold` seconds. (What it throws a shadow of includes you.)
+func scan(from := Vector3.INF, far := 0.0, hold := 0.0) -> bool:
+	var yours := from == Vector3.INF
+	if not can_scan() if yours else _scanning:
 		return false
 	# Scans add up: this one takes the oldest slot; the others stay as they are.
 	_cur = (_cur + 1) % SLOTS
-	_last_scan = clock
+	if yours:
+		_last_scan = clock
 	_scan_start = clock
 	_scanning = true
 	_next = 0
-	_origin = camera.global_position
+	_origin = camera.global_position if yours else from
+	_far = reach if yours else far
+	_far_of[_cur] = _far
 	# Yaw only: the cube is aligned with the body, so "front" is where you face.
 	_basis = Basis(Vector3.UP, camera.global_rotation.y)
 	_freeze()
+	if not yours:
+		_freeze_you()
 	_query.from = _origin
 	_live.from = _origin
 	_imgs[_cur].fill(Color(0, 0, 0, 0))
@@ -317,16 +328,17 @@ func scan() -> bool:
 	_bx[_cur] = _basis.x
 	_bz[_cur] = _basis.z
 	_t0s[_cur] = _wave_t0()
-	_slot_fade[_cur] = NEVER
+	_slot_fade[_cur] = NEVER if yours else clock + hold
 	_slot_used[_cur] = true
 	_fades[_cur] = 1.0
 	_push_slots()
 	for m in [_d_mats[_cur], _s_mats[_cur]]:
 		m.set_shader_parameter("origin", _origin)
+		m.set_shader_parameter("max_dist", _far)
 		m.set_shader_parameter("basis_x", _basis.x)
 		m.set_shader_parameter("basis_z", _basis.z)
 	for fig in get_tree().get_nodes_in_group("figures"):
-		fig.capture(_origin, _basis, _texs[_cur], _wave_t0(), {"max_dist": reach, "wave_speed": WAVE_SPEED,
+		fig.capture(_origin, _basis, _texs[_cur], _wave_t0(), {"max_dist": _far, "wave_speed": WAVE_SPEED,
 			"face_res": FACE_RES, "texel_angle": deg_to_rad(90.0 / FACE_RES)})
 	_build_detail()
 	_build_shadow_origins()
@@ -365,7 +377,7 @@ func _build_detail() -> void:
 		if body == null or body.collision_layer == 0: # (held things have no layer)
 			continue
 		var xf := body.global_transform
-		if xf.origin.distance_to(_origin) > reach + 1.0:
+		if xf.origin.distance_to(_origin) > _far + 1.0:
 			continue
 		var pts := _object_points(body)
 		var mat_id := float(body.get_meta("echo_material", 1))
@@ -375,7 +387,7 @@ func _build_detail() -> void:
 				break
 			var w: Vector3 = xf * p
 			var dist := _origin.distance_to(w)
-			if dist > reach:
+			if dist > _far:
 				continue
 			_put(_dbuf, n, w, dist, mat_id)
 			n += 1
@@ -497,6 +509,35 @@ func add_touch(pos: Vector3, radius: float, seconds: float) -> void:
 	_touch_fall[k] = 1.0 / maxf(seconds, 0.05)
 
 
+## A loud place is a bright place: how much of a light its noise is (0..1).
+func set_loud(k: float) -> void:
+	_fixed_mat.set_shader_parameter("loud", k)
+	for fig in get_tree().get_nodes_in_group("figures"):
+		fig._mat.live.set_shader_parameter("loud", k)
+
+
+## You stand in the way of somebody else's echo: a child, as far as it can tell.
+var _you: Array = []
+func _freeze_you() -> void:
+	var me: Node3D = camera.get_parent()
+	if _you.is_empty():
+		for part in [[0.17, 0.95, 0.62], [0.1, 0.3, 1.16]]: # [how wide, how tall, how high up]
+			var s := CapsuleShape3D.new()
+			s.radius = part[0]
+			s.height = part[1]
+			_you.append([s, float(part[2])])
+	var b := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(b, 1 << (SNAP_LAYER - 1))
+	PhysicsServer3D.body_set_collision_mask(b, 0)
+	PhysicsServer3D.body_attach_object_instance_id(b, me.get_instance_id())
+	for s in _you:
+		PhysicsServer3D.body_add_shape(b, s[0].get_rid(), Transform3D(Basis(), Vector3(0, s[1], 0)))
+	PhysicsServer3D.body_set_state(b, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), me.global_position))
+	PhysicsServer3D.body_set_space(b, get_world_3d().space)
+	_frozen.append(b)
+
+
 func _wave_t0() -> float:
 	return _scan_start + WAVE_DELAY
 
@@ -512,7 +553,7 @@ func start_fade(only_finished := false) -> void:
 	for k in SLOTS:
 		if not _slot_used[k] or _slot_fade[k] < NEVER:
 			continue
-		if only_finished and clock < _t0s[k] + reach / WAVE_SPEED:
+		if only_finished and clock < _t0s[k] + _far_of[k] / WAVE_SPEED:
 			continue
 		_slot_fade[k] = clock
 
@@ -522,8 +563,15 @@ func start_fade(only_finished := false) -> void:
 func _choose_blocks() -> void:
 	var at := camera.global_position
 	var out := at.z > 3.2
+	var far := roundi(at.x / 60.0) # (the house, the school, and the last room are a long way from each other)
 	for f in _fixed:
 		var part: Vector3i = f[0]
+		if roundi(part.x * WorldDots.BLOCK / 60.0) != far:
+			f[1].visible = false
+			continue
+		if far > 0:
+			f[1].visible = true
+			continue
 		var garden := part.y == 0 and part.z >= 2 # (z 7.2 and on: nothing of the house reaches there)
 		var show := outdoors or out or at.z > 2.0 if garden else true
 		if part.y == 1 and at.y < 2.6:
@@ -569,7 +617,7 @@ func _physics_process(_delta: float) -> void:
 		var id := _order[_next]
 		_next += 1
 		var dir := _basis * _dirs[id]
-		_query.to = _origin + dir * reach
+		_query.to = _origin + dir * _far
 		var hit := space.intersect_ray(_query)
 		var f := id / (r * r)
 		var rem := id % (r * r)
@@ -603,7 +651,7 @@ func _cast_shadow(space: PhysicsDirectSpaceState3D, t0: int) -> void:
 			_s_r += 1
 			var slot := p1_start + _s_k * slice1 + r if r < slice1 else p2_start + _s_k * 1350 + (r - slice1)
 			var dir := _basis * _dirs[_order[slot]]
-			_query.to = o + dir * reach
+			_query.to = o + dir * _far
 			var hit := space.intersect_ray(_query)
 			if not hit.is_empty() and _s_count < SHADOW_MAX and hit.collider.get_meta("echo_material", 1) != 4:
 				var p: Vector3 = hit.position

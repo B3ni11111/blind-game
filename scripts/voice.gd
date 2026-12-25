@@ -9,6 +9,36 @@ const LINES := {
 	"n_dark": ["narrator", "They say I was born in the dark. It never felt dark to me."],
 	"n_clicked": ["narrator", "When I was four, I found out that if I clicked my tongue... the world clicked back."],
 	"n_danny": ["narrator", "Danny was the first one who asked me to teach him. So when he invited me to stay the night, I said yes before he finished the question."],
+	"n_starts": ["narrator", "But it doesn't start in this room. It starts with a bell."],
+	"n_loud": ["narrator", "A loud place is a bright place. At ten past three on a Friday, there was nowhere brighter than school."],
+	"n_home": ["narrator", "Then everybody went home, and took the light with them."],
+	"d_here": ["danny", "Mara? I'm over here."],
+	"d_bag": ["danny", "They threw my bag in there. In the storeroom."],
+	"d_light": ["danny", "The bulb's dead. I can't see anything in there."],
+	"n_wolf": ["narrator", "He said it the way you'd say there was a wolf in there."],
+	"d_somebody": ["danny", "Is... is somebody in there?"],
+	"n_breathe": ["narrator", "People breathe. This one didn't. It was the drama club's dummy, in a wig."],
+	"n_apple": ["narrator", "There was an apple in it. I would have found it with my nose."],
+	"k_dark": ["kid", "Let's see how she likes it in the dark!"],
+	"d_hey": ["danny", "Hey! That's not funny! Mara, don't move! I'll get the key!"],
+	"n_frighten": ["narrator", "It took me a while to understand that it was supposed to frighten me."],
+	"d_key": ["danny", "Mara? It's me! I've got the key! Knock if you're okay!"],
+	"d_fell": ["danny", "It's nothing. I fell. Off the swing."],
+	"d_scared": ["danny", "You weren't even scared."],
+	"d_listen": ["danny", "I was listening, before. You walked all the way to the back. You didn't bump into anything. Not once."],
+	"d_anyhouse": ["danny", "Could you do that in any house?"],
+	"n_compliment": ["narrator", "I thought it was a compliment."],
+	"d_code": ["danny", "Me and my sister have a thing. With knocks. Do you want to learn it?"],
+	"d_one": ["danny", "One. He's coming."],
+	"d_two": ["danny", "Two. All clear."],
+	"d_three": ["danny", "Three. Hide."],
+	"d_younow": ["danny", "Now you. Do all clear."],
+	"d_andhide": ["danny", "Yes! And now hide."],
+	"d_good": ["danny", "You're faster than me."],
+	"n_who": ["narrator", "I should have asked him who 'he' was."],
+	"d_over": ["danny", "Do you want to come over? Today? You could stay the night."],
+	"d_nice": ["danny", "My dad's nice, when there's somebody there."],
+	"d_five": ["danny", "Come at five! But don't ring the bell! I'll wait for you outside!"],
 	"n_rain": ["narrator", "I always loved the rain. In the rain, I don't have to click. It draws everything for me."],
 	"n_table": ["narrator", "I didn't know what was wrong. I only knew that everyone at that table had stopped breathing."],
 	"n_hums": ["narrator", "One shoe. One knock. As long as he hums... he doesn't know."],
@@ -23,6 +53,23 @@ const LINES := {
 	"r_phone": ["ruth", "There's a phone in the hall. Call your mom. Tell her you're sick. Tell her to come now."],
 	"n_tone": ["narrator", "There should have been a tone."],
 	"n_cord": ["narrator", "I followed the cord with my hand."],
+	"d_bath": ["danny", "He's in the bath. When the water runs, he can't hear."],
+	"r_eleven": ["ruth", "Eleven minutes."],
+	"r_piece": ["ruth", "There's a piece missing. If he finds it with his foot... Mara, you try. Can you find it?"],
+	"r_bywall": ["ruth", "It flew that way. By the cabinet, under the window."],
+	"n_glass": ["narrator", "Glass answers by itself. Very high, and very small."],
+	"n_spines": ["narrator", "And behind it, my fingers found something else."],
+	"d_toast": ["danny", "She burned the toast. Every single time."],
+	"r_toast": ["ruth", "She said that's how they eat it in Paris."],
+	"d_voices": ["danny", "And she did all the voices. When she read to us."],
+	"r_oranges": ["ruth", "She smelled of oranges."],
+	"n_her": ["narrator", "I never met their mother. But for one song, I could have told you exactly what she looked like."],
+	"d_lever": ["danny", "Mara! There's a little lever, on the side. Push it! Push it!"],
+	"r_chipmunk": ["ruth", "Oh my God. Mom, you sound like a chipmunk!"],
+	"f_water": ["father", "You think I can't hear her through a little water?"],
+	"f_only": ["father", "There's only the one."],
+	"n_careful": ["narrator", "He wiped the dust off her with his sleeve. I never heard anyone be so careful."],
+	"n_didnt": ["narrator", "The humming didn't stop. Not once."],
 	"r_soaked": ["ruth", "Look at the two of you. You're soaked."],
 	"d_ruth": ["danny", "That's Ruth. She's my sister. She's okay."],
 	"r_finally": ["ruth", "So you're Mara. He hasn't talked about anything else all week."],
@@ -32,7 +79,7 @@ const LINES := {
 	"r_thatone": ["ruth", "... That one's her."],
 	"r_booth": ["ruth", "She sang it in a booth at the fair, for fifty cents. It's the only one there is."],
 	"d_notallowed": ["danny", "Ruth. We're not allowed."],
-	"r_onesong": ["ruth", "He's busy with the tap. One song."],
+	"r_onesong": ["ruth", "He's in the bath. One song."],
 	"n_colour": ["narrator", "People ask me if I know what colours are. I do. They came out of a needle."],
 	"r_dance": ["ruth", "She used to dance with us. Right here."],
 	"f_famous": ["father", "There she is, the famous Mara."],
@@ -104,11 +151,11 @@ func say(id: String) -> void:
 	var text: String = LINES[id][1]
 	var stream := stream_for(id)
 	var seconds := 1.0 + text.length() * 0.058
-	if stream:
-		seconds = stream.get_length()
+	if stream or _mouths.has(who):
 		var p = _mouths.get(who, _narrator)
-		p.stream = stream
-		p.set_meta("mouth", _shape(id))
+		p.stream = stream if stream else _nothing(seconds)
+		seconds = p.stream.get_length()
+		p.set_meta("mouth", _shape(id) if stream else _made_up(text, seconds))
 		p.play()
 	if OS.has_feature("editor") and OS.get_cmdline_user_args().size() > 0:
 		print("[%s] %s" % [who, text])
@@ -125,7 +172,7 @@ func say(id: String) -> void:
 		if stream == null or cinema.Settings.now.subtitles: # (what nobody has recorded yet is always written)
 			if who != "narrator" and int(_named.get(who, 0)) < 2:
 				_named[who] = int(_named.get(who, 0)) + 1
-				s = {"father": "DANNY'S FATHER"}.get(who, who.to_upper()) + "\n" + s
+				s = {"father": "DANNY'S FATHER", "kid": "A BOY"}.get(who, who.to_upper()) + "\n" + s
 			cinema.subtitle(s, who, t + 0.45)
 		await get_tree().create_timer(t, false).timeout
 	speaking.emit(who, id, false)
@@ -136,6 +183,32 @@ func _shape(id: String) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for c in str(_shapes.get(id, "")).to_ascii_buffer():
 		out.append((c - 48 if c < 58 else c - 87) / 35.0)
+	return out
+
+
+## Silence, this long.
+static func _nothing(seconds: float) -> AudioStreamWAV:
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_8_BITS
+	s.mix_rate = 8000
+	var d := PackedByteArray()
+	d.resize(int(seconds * 8000.0))
+	s.data = d
+	return s
+
+
+## How a mouth would move saying this: open on the vowels, shut between words.
+static func _made_up(text: String, seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(seconds * 40.0))
+	var talk := seconds - 0.7
+	var was := 0.0
+	for i in out.size():
+		var k := (i / 40.0 - 0.1) / talk * text.length()
+		var c := text.substr(int(k), 1).to_lower() if k >= 0.0 and k < text.length() else " "
+		var open := 0.95 if c in "ao" else (0.7 if c in "eiuy" else (0.0 if c in " .,?!'\n" else 0.22))
+		was = lerpf(was, open, 0.45)
+		out[i] = was
 	return out
 
 

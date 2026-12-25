@@ -21,11 +21,10 @@ const SHARP_DOT := 0.8      # faces meeting at more than ~37 degrees make a shar
 
 
 ## Returns {"parts": {where: PackedFloat32Array (16 floats per dot)}, "count": int}. The house is cut
-## into blocks (`block_of`), so that only those in view are drawn.
+## into blocks, so that only those near you are drawn. Every part of the world is worked out by
+## itself, on whatever processor is free.
 static func build(root: Node, skip: Callable) -> Dictionary:
-	var buf := {}
-	var seen := {}
-	var count := 0
+	var jobs := {} # where -> [[triangles, material], ...]
 	for c in root.find_children("*", "StaticBody3D", true, false):
 		var body := c as StaticBody3D
 		if body.collision_layer & 1 == 0 or skip.call(body):
@@ -36,14 +35,35 @@ static func build(root: Node, skip: Callable) -> Dictionary:
 			if mi == null or mi.mesh == null:
 				continue
 			var xf := mi.global_transform
-			var faces := mi.mesh.get_faces()
-			var tris := PackedVector3Array()
-			tris.resize(faces.size())
-			for i in faces.size():
-				tris[i] = xf * faces[i]
-			count = _edges(tris, mat, buf, seen, count)
-			count = _fill(tris, mat, buf, seen, count)
-	return {"parts": buf, "count": count}
+			var where := Vector2i(floori(xf.origin.x / (BLOCK * 1.5)), 1 if xf.origin.y > UPPER else 0)
+			if not jobs.has(where):
+				jobs[where] = []
+			jobs[where].append([xf * mi.mesh.get_faces(), mat])
+	var work: Array = jobs.values()
+	var done: Array = []
+	done.resize(work.size())
+	var one := func(i: int) -> void:
+		var buf := {}
+		var seen := {}
+		var count := 0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 77 + i
+		for t in work[i]:
+			count = _edges(t[0], t[1], buf, seen, count, rng)
+			count = _fill(t[0], t[1], buf, seen, count, rng)
+		done[i] = [buf, count]
+	var task := WorkerThreadPool.add_group_task(one, work.size(), -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var parts := {}
+	var all := 0
+	for d in done:
+		all += d[1]
+		for where in d[0]:
+			if parts.has(where):
+				parts[where].append_array(d[0][where])
+			else:
+				parts[where] = d[0][where]
+	return {"parts": parts, "count": all}
 
 
 static func _key(p: Vector3) -> int:
@@ -59,7 +79,7 @@ static func _add(buf: Dictionary, p: Vector3, n: Vector3, mat: float, edge: bool
 
 
 ## Dots along the sharp edges of a mesh (and its open borders).
-static func _edges(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: Dictionary, count: int) -> int:
+static func _edges(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: Dictionary, count: int, rng: RandomNumberGenerator) -> int:
 	var found := {}
 	for t in range(0, tris.size(), 3):
 		var a := tris[t]
@@ -91,7 +111,7 @@ static func _edges(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: 
 		var steps := maxi(1, roundi(a.distance_to(b) / EDGE_SPACING))
 		for k in steps + 1:
 			# uneven spacing along the edge (a hand-drawn line of dots, not a ruler)
-			var p := a.lerp(b, clampf((float(k) + randf_range(-0.35, 0.35)) / steps, 0.0, 1.0))
+			var p := a.lerp(b, clampf((float(k) + rng.randf_range(-0.35, 0.35)) / steps, 0.0, 1.0))
 			var key := _key(p)
 			if seen.has(key):
 				continue
@@ -102,7 +122,7 @@ static func _edges(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: 
 
 
 ## Scattered dots over each triangle (in the triangle's plane).
-static func _fill(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: Dictionary, count: int) -> int:
+static func _fill(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: Dictionary, count: int, rng: RandomNumberGenerator) -> int:
 	var s := FILL_SPACING
 	for t in range(0, tris.size(), 3):
 		var a := tris[t]
@@ -142,7 +162,7 @@ static func _fill(tris: PackedVector3Array, mat: float, buf: Dictionary, seen: D
 				_add(buf, p, n, mat, false)
 				count += 1
 		# small triangles (curved things) that the grid misses: a dot now and then
-		if not placed and randf() < area / (s * s):
+		if not placed and rng.randf() < area / (s * s):
 			var p := (a + b + c) / 3.0
 			_add(buf, p, n, mat, false)
 			count += 1

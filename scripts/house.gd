@@ -25,6 +25,7 @@ extends Node3D
 signal door_toggled(door: StaticBody3D, open: bool)
 
 const Upstairs := preload("res://scripts/house_upstairs.gd")
+const School := preload("res://scripts/house_school.gd")
 const Props := preload("res://scripts/props.gd")
 
 const SOLID := 1
@@ -102,6 +103,8 @@ func _ready() -> void:
 	_build_laundry()
 	Upstairs.new().build(self)
 	preload("res://scripts/house_outside.gd").new().build(self)
+	School.new().build(self)
+	preload("res://scripts/house_last.gd").new().build(self)
 	_register_rooms()
 
 
@@ -497,23 +500,32 @@ func _records() -> void:
 		r.set_meta("record", n)
 		x += w
 		n += 1
-	paint(C_BLUEGREY)
-	box(Vector3(-1.72, 0.815, -2.85), Vector3(0.42, 0.1, 0.34), HOLLOW, "RecordPlayer")
-	var lid := box(Vector3(-1.72, 1.02, -2.995), Vector3(0.42, 0.34, 0.04), HOLLOW, "RecordPlayerLid")
-	lid.rotation_degrees.x = -7.0
-	paint(C_BLACK)
-	interactive(cyl(DISC_AT + Vector3(0, -0.004, 0), 0.142, 0.012, SOLID, "Platter"))
-	var arm := Node3D.new()
-	arm.name = "ToneArm"
-	arm.position = Vector3(-1.575, 0.89, -2.95)
-	add_child(arm)
-	paint(C_METAL)
-	interactive(cyl(Vector3(0, 0.0, 0.1), 0.006, 0.21, SOLID, "ToneArmRod", arm)).rotation_degrees.x = 90
-	interactive(box(Vector3(0, -0.004, 0.21), Vector3(0.022, 0.014, 0.036), SOLID, "ToneArmHead", arm))
+	record_player(Vector3(-1.72, 0.765, -2.85))
+	# the last piece of a broken plate (on the floor when the story puts it there)
+	paint(C_WHITE)
+	var piece := interactive(box(Vector3(0, -30, 0), Vector3(0.1, 0.012, 0.07), GLASS, "PlatePiece"))
+	piece.set_meta("tell", "piece")
 	# the one that is taken out: its sleeve, and the disc (off the stage until then)
 	paint(C_BLACK)
 	for part in [interactive(cyl(Vector3(0, -30, 0), 0.15, 0.004, SOLID, "Disc")), interactive(box(Vector3(0, -30, 0), Vector3(0.314, 0.314, 0.012), SOLID, "Sleeve"))]:
 		part.collision_layer = 0
+
+
+## A portable record player: its box, the lid open, the platter, and the arm. `at`: what it stands on.
+func record_player(at: Vector3, tag := "") -> void:
+	paint(C_BLUEGREY)
+	box(at + Vector3(0, 0.05, 0), Vector3(0.42, 0.1, 0.34), HOLLOW, "RecordPlayer" + tag)
+	var lid := box(at + Vector3(0, 0.255, -0.145), Vector3(0.42, 0.34, 0.04), HOLLOW, "RecordPlayerLid" + tag)
+	lid.rotation_degrees.x = -7.0
+	paint(C_BLACK)
+	interactive(cyl(at + DISC_AT - Vector3(-1.72, 0.769, -2.85), 0.142, 0.012, SOLID, "Platter" + tag))
+	var arm := Node3D.new()
+	arm.name = "ToneArm" + tag
+	arm.position = at + Vector3(0.145, 0.125, -0.1)
+	add_child(arm)
+	paint(C_METAL)
+	interactive(cyl(Vector3(0, 0.0, 0.1), 0.006, 0.21, SOLID, "ToneArmRod", arm)).rotation_degrees.x = 90
+	interactive(box(Vector3(0, -0.004, 0.21), Vector3(0.022, 0.014, 0.036), SOLID, "ToneArmHead", arm))
 
 
 func _build_hallway() -> void:
@@ -912,6 +924,8 @@ func _register_rooms() -> void:
 	link("backhall", "stairhall")
 	link("stairhall", "workshop", "WorkshopDoor")
 	Upstairs.register_rooms(self) # upstairs rooms + the stairwell link
+	School.register_rooms(self)
+	add_room("last", 118.0, 122.0, -2.0, 2.0)
 	for n in find_children("*", "StaticBody3D", true, false):
 		if is_door(n):
 			_doors[String(n.name)] = n

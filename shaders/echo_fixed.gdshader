@@ -21,7 +21,8 @@ uniform float fade[4];     // 1 = fresh, 0 = gone (fades while you walk)
 uniform int face_res = 60;
 uniform float now = 0.0;
 uniform float wave_speed = 16.0;
-uniform float max_dist = 14.0;
+uniform float max_dist[4]; // how far each of them carries
+uniform float loud = 0.0;  // a loud place: the noise in it is as good as light (0..1)
 uniform float texel_angle = 0.026;
 // Touch: places your body is on right now (xyz, w = strength 0..1) and how wide each patch
 // is. 0 is your reaching hand; the rest are footfalls and things you bumped into, dying away.
@@ -78,7 +79,8 @@ void vertex() {
 		if (fade[k] <= 0.001) continue;
 		vec3 d = wpos - origin[k];
 		float dist = length(d);
-		if (dist > max_dist || dist < 0.05) continue;
+		float far = max_dist[k];
+		if (dist > far || dist < 0.05) continue;
 		float age = now - (t0[k] + dist / wave_speed);
 		if (age < 0.0) continue; // the wave isn't there yet
 		vec3 dirw = d / dist;
@@ -101,10 +103,10 @@ void vertex() {
 		if (dist > s.r + tol) continue; // something nearer was in the way
 		// brightness: distance from where you stood, how squarely the surface faced you
 		// near = bright, dimming toward the edge of the echo's reach (gone at max_dist)
-		float near = exp(-dist / (max_dist * 0.45)) * smoothstep(max_dist, max_dist * 0.75, dist);
+		float near = exp(-dist / (far * 0.45)) * smoothstep(far, far * 0.75, dist);
 		float b;
 		if (edge) {
-			b = (0.18 + 1.1 * near) * smoothstep(max_dist, max_dist * 0.75, dist);
+			b = (0.18 + 1.1 * near) * smoothstep(far, far * 0.75, dist);
 		} else {
 			b = (0.05 + 0.75 * near) * (0.35 + 0.65 * facing);
 		}
@@ -125,7 +127,7 @@ void vertex() {
 	}
 	// Background noise: a dim, low-resolution light round whatever makes it (fewer, softer dots).
 	float heard = 0.0;
-	if (edge || h < 0.62) {
+	if (edge || h < 0.62 + loud) {
 		for (int k = 0; k < 14; k++) {
 			if (amb[k].w <= 0.004) continue;
 			vec3 av = amb[k].xyz - wpos;
@@ -135,8 +137,8 @@ void vertex() {
 			float fc = edge ? 1.0 : (0.2 + 0.8 * max(dot(nrm, av / max(ad, 0.01)), 0.0));
 			heard += amb[k].w * fall * fall * fc * (edge ? 1.0 : 0.62);
 		}
-		heard = min(heard, 0.5) * (0.6 + 0.4 * sin(TIME * (1.2 + h * 2.6) + h * 50.0));
-		if (nrm.y < -0.5) heard *= 0.2;
+		heard = min(heard, 0.5 + 1.2 * loud) * (0.6 + 0.4 * sin(TIME * (1.2 + h * 2.6) + h * 50.0));
+		if (nrm.y < -0.5) heard *= 0.2 + 0.25 * loud;
 	}
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
 	// (dry: under the porch, and indoors. The upper floor stands east of x 4.2, up to z 5.1)
@@ -156,7 +158,7 @@ void vertex() {
 	float is_heard = heard / max(heard + best * 1.5, 1e-4);
 	v_light = max(best, heard);
 	v_edge = edge ? 1.0 : 0.0;
-	v_tint = mix(vec3(0.92, 0.95, 1.0), vec3(0.5, 0.66, 1.0), is_heard); // heard, not echoed: colder
+	v_tint = mix(vec3(0.92, 0.95, 1.0), mix(vec3(0.5, 0.66, 1.0), vec3(0.95, 0.95, 0.9), loud), is_heard); // heard, not echoed: colder
 	if (song_k > 0.003 && !away) { // music: its colours lie over everything
 		vec3 sum = v_tint * v_light + song_at(wpos, nrm, TIME) * (edge ? 0.8 : 0.62);
 		float top = max(sum.r, max(sum.g, sum.b));
