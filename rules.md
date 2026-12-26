@@ -8,8 +8,11 @@ This is a **horror story game**. You play **Mara, eleven years old and blind**, 
 
 ## 1. Sound is visual
 
-> **If you can hear it, you can see it.**
+> **If you can hear it, you can see it. If it makes no sound and you do not touch it, it is not there.**
 
+- **Nobody glows, and nobody just appears.** A person shows because they made a sound, because an echo hit them, because you touch them, or because a fire is on them. Red belongs to the steps of the wooden leg and to nothing else about him.
+- **A thing, its outline, its smell and its sound are one thing.** They come together, move together and go together, whoever is holding it. Take the orange out of the room and its colour goes with it.
+- **Everybody gets from one place to another by going there.** They turn, rise, sit and walk; nobody jumps or spins on the spot. If a scene has to move somebody, the picture is black while it does.
 - Everything that makes a sound is faintly visible: a weak, blurry, drifting cloud of dots on the thing that makes the sound. Never sharp. You aren't sure what it is, only that something is there.
 - **Louder = brighter and more complete.** Quiet sounds show as a few scattered blobs; loud sounds fill in the whole shape. What you see is exactly as strong as what you hear.
 - Sound sight is **never as clear as an echo scan** (rule 3).
@@ -73,23 +76,39 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - A short cooldown stops click-spamming (0.45 s).
 - Materials are deliberately few (see rule 7): **solid** (default), **hollow** (dots breathe), **glass** (patchy, shimmering), and the **people** materials.
 - The echo catches people as dense, unbroken white dots (never patchy), with a **clear outline of the body as seen from where you stood** (head, shoulders, arms, legs), so a person always reads as a person. Only the wooden leg is red in a scan. People show from your **latest scan only**, so you never see several copies of someone.
-- **You can click at every moment**, also in a cinematic one. But there the echo is gone again after a second or two: the scene has to be enough by itself.
+- **You can click at every moment**, also in a cinematic one. But there the echo is gone again after a second or two: the scene has to be enough by itself. (One place takes your click away: the song, rule 6b.)
+- **A click turns no heads.** Whoever knows you knows what it is. People look at you for it only where the story says so: the first time in class, when he asks to see it at supper, in the silence when he has called you. (By night he still hears it, and comes.)
 - **A click goes through smoke** (rule 6). Nothing else does.
 - **He clicks, too.** He learned it from you: slow and wet, a wave in a dirty green light, that is not yours and throws *your* shadow on the wall.
 
 ## 4. Smell is colour
 
-- What smells has a colour, whether or not it makes a sound: food (an orange, an apple, fried chicken), coffee, chalk dust, whisky (amber).
+- What smells has a colour, whether or not it makes a sound: food (an orange, fried chicken, whatever is on the stove), coffee, chalk dust, whisky (amber).
+- **A whole apple smells of nothing.** Somebody has to bite it first; then it smells, and red.
+- **Green is his.** No food, no song, nobody else is ever green.
 - Smell shows as the **shape of the thing in its colour**, and **steam rises from it**, animated, in the same colour. **Only close up**, and not out of another room.
 - **A smell goes somewhere.** It drifts, turns with the draught, thins out and is gone. You can follow one back to where it came from.
-- **The father smells green:** a cloud from his mouth when he speaks, and a haze round him. It follows his temper: hardly there when he is kind, thick when he shouts.
+- **The father smells green.** When you meet him it is only his breath: a cloud from his mouth when he speaks. Chapter by chapter it is on his clothes too, and by the night it stands round him wherever he is. It follows his temper: little when he is kind, thick when he shouts.
+
+## 4b. Taste comes out of your mouth
+
+> **You see what you taste where you have it: at your mouth, below the middle of the picture. It grows from there.**
+
+- **Its shape is the kind of taste:** sweet swells in round rings, sour shoots out thin and quick, salt sparkles, bitter creeps low to the sides, smoke curls up in threads, and what is warm and fat and good rolls up in broad bands.
+- **Its colour is the colour the thing smells in.** Taste is smell with its mouth full.
+- **How far it comes is how good it is.** Dull food never gets further than your mouth. The best thing you ever ate is the whole picture.
+- Every bite is a wave, and every time you chew. A thing changes while you chew it: an orange is sour first and then sweet.
+- **As long as your mouth is full, everything else steps back**, sounds too. When you swallow, it goes down again, and the room comes back.
+- What you eat you brought there yourself: your own hand comes up from below.
 
 ## 5. Touch is visual
 
 > **What you touch, you see, for as long as you touch it.**
 
 - Anything you touch shows as a **clean white outline** of the object (its silhouette and its edges). You are touching it, so you know exactly what it is. Then you let go and it is gone: you are not touching it any more.
-- **What you hold** stays outlined in your hand (lower right, like a tool in a first-person game) until you put it down.
+- **Your own hands you know without hearing them.** They show while they do something: softly on the way, fully where they touch. When they hang at your sides they are not there.
+- **Nothing gets into a hand by itself.** Your hand goes to the thing, closes on it, and only then is it yours; and the same for everybody else. What lies on the floor you bend down for, and come up with. What you put down, your hand puts down.
+- **What you hold** is really in your hand: between those fingers, with its outline and its smell, until you put it down.
 - **A door you open** is outlined while it swings, so you see the door opening; afterwards it disappears again.
 - **The TV**: press E on it to turn it off (or on). You see it while you press it, and once it is off it makes no sound, so you stop seeing it as a sound too.
 - **The alarm clock**: the same, you see it while you wind it.
@@ -112,7 +131,20 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 
 - There is one song (their mother's record). **It paints whatever it reaches**, and flows out of the room by the doors and down the stairs. High and low notes have different colours; faces take them on.
 - **Where the father stands the colour goes out.**
-- Once, in Ruth's room, the song lets the whole room go. That is the only place where the camera is not your eyes, and the only one with every colour there is.
+- **On the record there is one voice, and a small music box that goes with it**: the box plays by itself while she breathes in, a drip keeps the time, a low bell walks under it.
+- **Louder, never faster.** Danny and Ruth ask you to turn it up, and you do: a knob, three marks. The louder it is the more of the room it has; at the top it takes you with it.
+- **It takes your click, too.** The first ones come back late, smeared and in tune. Each comes back weaker. Then you click, and there is nothing. When the song is over your click is your own again.
+- Once, in Ruth's room, the song lets the whole room go. That is the only place where the camera is not your eyes, and the only one with every colour there is (but green).
+
+## 6d. Slow moments
+
+> **A few times everything gets slow, and a letter stands in it. You press it, it bursts, and time runs on.**
+
+- **Nothing ever stops.** Everybody goes on with what they are doing, five times as long, and every sound gets deep and long with them. Only your heart beats as before.
+- The letter is made of what was glowing a moment ago, and it is dark inside, so that you can read it in front of anything. Under it stands the same letter in braille.
+- **You never press just any letter. You write a word, and what you write happens:** M-O-M and she is there, N-O and you hold on to the bag, H-A and nobody can hold it in any longer.
+- You can also not press it. Then it goes by itself after a while, weaker, and the scene goes on without you.
+- One word in a chapter, at most two. It belongs to a moment that you would want to last.
 
 ## 6c. The house
 

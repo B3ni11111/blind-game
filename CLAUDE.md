@@ -20,7 +20,7 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 - **Every character acts on what they want, think and fear.** Each chapter file begins with "Who wants what".
 - **Violence and fear are shown; nothing sexual, ever, not even as a hint.** Children are always dressed. He never enters a child's room at night.
 - He is part of the evening: scenes make you deal with him. Every scene gives the player a small task that belongs to it. His smell follows his temper (`temper`, `smelt` in `stage.gd`).
-- You can click at any moment; in cinematic ones the echo fades by itself (`stage.gd::echo_stays`).
+- You can click at any moment; in cinematic ones the echo fades by itself (`stage.gd::echo_stays`). The one exception is the song: clicks smear, then stop until you are out of it.
 
 ## Code map
 
@@ -28,11 +28,11 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 - `scripts/main.gd`: wires everything, input, grab / throw, hiding, touch patches, `checkpoint()` (saved chapter), test runs. `static var level`
 - `scripts/story.gd`: the order of the chapters. The chapters are one inheritance chain, each file knowing only those before it: `story/stage.gd` (helpers: `_put`, `_walk`, `_look`, `_sfx`, `_wait_event`, `_goal`, `_hush`, `_shot`, the bot) < `lesson` < `school` (0, 1) < `guest` (2, 3) < `supper` (4) < `wood` (5) < `hearth` (6) < `her_song` < `records` (7) < `night` (8) < `knife` (9) < `smoke` (10) < `rain` (11). Function names must not clash along the chain
 - `scripts/voice.gd`: every line (`LINES`: id -> [who, text]). A line without `audio/voice/<id>.mp3` is a subtitle with a made-up mouth
-- People: `npc.gd` (skeleton, gait, acts, `reach`), `alive.gd` (breathing, looking about, eating, `act_out`), `figure.gd` + `shaders/figure_*` (the body as dots; built by `tools/gen_people.mjs` / `sculpt.mjs`), `stalker.gd` (his ears and his way through the house), `fear.gd`
-- Senses: `scanner.gd` (the echo; 4 slots, depth cube maps; `feel`, `set_whole`, `set_smoke`), `world_dots.gd` (the fixed dots), `sound_sight.gd` (what you hear as light and shapes, smell), `live_layer.gd` (outlines, footprints, scratches), `puff.gd` (a smell or smoke that goes somewhere), `fire.gd` (one light, any number of flames: `small`, `spread`), `weather.gd` (rain, thunder, drips), `chalk.gd`, `blood.gd`
+- People: `npc.gd` (skeleton, gait, acts, `reach`), `alive.gd` (breathing, looking about, eating, `act_out`), `figure.gd` + `shaders/figure_*` (the body as dots; built by `tools/gen_people.mjs` / `sculpt.mjs`), `stalker.gd` (his ears and his way through the house), `fear.gd`, `arms.gd` / `legs.gd` (how everybody moves), `held.gd` (a thing in a hand: shape, smell and outline as one), `skirt.gd`, `you.gd` + `own.gd` (your own body, of which the hands show; `main.me` is you seen from outside)
+- Senses: `scanner.gd` (the echo; 4 slots, depth cube maps; `feel`, `set_whole`, `set_smoke`), `world_dots.gd` (the fixed dots), `sound_sight.gd` (what you hear as light and shapes, smell), `live_layer.gd` (outlines, footprints, scratches), `puff.gd` (a smell or smoke that goes somewhere), `fire.gd` (one light, any number of flames: `small`, `spread`), `weather.gd` (rain, thunder, drips), `chalk.gd`, `blood.gd`, `taste.gd` (taste, at your mouth), `warmth.gd` (heat on your skin and your face), `letters.gd` (the slow moments), `feast.gd` (the cake at supper: not in the chapter yet)
 - The song: `song.gd` (the record, paints rooms), `trip.gd` + `shaders/trip.gdshader` (the room lets go, free camera), `trails.gd` + `trails.glsl` (traces, mirrors)
 - Places: `house.gd` (palette, furniture, doors, room graph), `house_upstairs.gd`, `house_outside.gd`, `house_school.gd` (x 60 to 76), `house_last.gd` (x 118 to 122), `props.gd`, `outline.gd`
-- `tools/`: `test.mjs` (runs a test quietly), `release.mjs` (copies the checked version to `.play`, which `play.bat` starts), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `lines.mjs` (which lines still wait for a voice), `gen_people.mjs`, the checks below
+- `tools/`: `test.mjs` (runs a test quietly), `release.mjs` (copies the checked version to `.play`, which `play.bat` starts), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `lines.mjs` (which lines still wait for a voice), `gen_people.mjs`, `band.mjs` + `sound.mjs` (what plays behind the record), `gen_face.mjs`, `gen_tree.mjs`, `motion.mjs` / `poses.mjs` (how people move and stand, from a run without a window), the checks below
 
 ## Echo materials
 
@@ -42,7 +42,8 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 
 **Always through `node tools/test.mjs <seconds> [--headless] <flags>`**: silent, a small window in the corner, ends by itself (exit 124 = the time was up). While the user plays: only `--headless` (pictures need a window). Show finished scenes to the user as a picture sheet.
 
-- `--story=<folder> --chapter=N [--from=<scene>] [--speed=3] [--only]`: a bot plays a chapter with the real keys and saves numbered pictures. `--walk`: it goes on its own feet instead of jumping from place to place, and prints `ERROR: the bot could not...` where a player would be stuck (at night it gets caught: it does not hide). `--again` (after being caught), `--caught`, `--pause`. Scenes to start from (any other word: from the beginning): 1 `orange fart bell blue bag knocks`; 2 `garden door stairs`; 4 `glass trick`; 5 `back`; 6 `match logs coin burn`; 7 `hear song trip petals tunnel far needle phone yes`; 8 `two board keys dark three`; 9 `fight chair`; 10 `ruth`; 11 `after`. The song runs in real time at any speed.
+- `--story=<folder> --chapter=N [--from=<scene>] [--speed=3] [--only]`: a bot plays a chapter with the real keys and saves numbered pictures. `--walk`: it goes on its own feet instead of jumping from place to place, and prints `ERROR: the bot could not...` where a player would be stuck (at night it gets caught: it does not hide). `--again` (after being caught), `--caught`, `--pause`. Scenes to start from (any other word: from the beginning): 1 `orange fart bell blue bag knocks`; 2 `garden door stairs`; 4 `glass trick`; 5 `back`; 6 `match logs warm coin burn`; 7 `hear song trip petals tunnel far needle phone yes apple face`; 8 `two board keys dark three`; 9 `fight chair`; 10 `ruth`; 11 `after`. The song runs in real time at any speed.
+- `--law` prints a `LAW` line where something jumps or a smell leaves its thing; `--motion=<file>` and `--poses=<file>` write down how people move; `--hands=<folder>` shows what the hands hold. A new flag goes in `menu.gd` `TEST_ARGS` and in `main.gd::_solo`.
 - `--stalker=<folder>` (`--catch`, `--hide`, `--patrol`): the free hunt. `--menu-shot=`, `--model=`, `--features=`, `--autotest=`, `--tour=`, `--perf`.
 - `godot --headless --path . --script res://tools/check_placement.gd` (the swing hangs, and the orange lies under a desk: those may float), `check_acoustics.gd`, `bench_rays.gd`, `bench_dots.gd`.
 - After adding or changing a script, shader or sound: `godot --headless --path . --import`. After new recordings: `node tools/gen_mouths.mjs`. A parse error hides: `godot --headless --path . --check-only --script res://scripts/story/<file>.gd`, in the order of the chain.
@@ -55,3 +56,4 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 - `docs/worklog.md`: decisions and gotchas
 - `docs/ideas.md`: brainstorming sandbox (don't act on it)
 - `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1 (done)
+- `docs/temporary/whats-left.md`: where the work stopped: the plan, the decisions, what could be better

@@ -111,10 +111,10 @@ export function grad(F, p, e = .0016) { const [x, y, z] = p, g = [F(x + e, y, z)
 export function bend(F, p, n) { let r = 0; for (const d of [.0032, .0065, .013]) { const out = (d - F(p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d)[0]) / d, inn = (d + F(p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d)[0]) / d; r += clamp(inn, 0, 1) - clamp(out, 0, 1); } return r / 3; }
 export const relief = (F, p, n) => clamp(.62 * sink(F, p, n) ** 1.5 + 1.15 * bend(F, p, n), 0, 1);
 export function sink(F, p, n) { let o = 0, w = 1, t = 0; for (const d of [.008, .02, .045, .09]) { o += w * clamp((d - F(p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d)[0]) / d, 0, 1); t += w; w *= .7; } return 1 - o / t; }
-// Which bones move this point: the shapes nearest to it decide.
+// Which bones move this point: the shapes nearest to it decide (a finger is thin: it has a `soft` of its own).
 export function bones(layer, p, soft = .02) {
-  const w = {}; let best = 1e3; const ds = []; for (const s of layer.shapes) { if (s.sub || s.b === undefined) continue; const v = s.f(...p); ds.push([v, s.b]); best = Math.min(best, v); }
-  for (const [v, b] of ds) { const g = Math.exp(-(v - best) / soft); if (g < .02) continue; const list = typeof b === 'function' ? b(p) : [[b, 1]]; for (const [i, q] of list) if (q > 0) w[i] = (w[i] || 0) + g * q; }
+  const w = {}; let best = 1e3, near = soft; const ds = []; for (const s of layer.shapes) { if (s.sub || s.b === undefined) continue; const v = s.f(...p); ds.push([v, s.b, s.soft || soft]); if (v < best) { best = v; near = s.soft || soft; } }
+  for (const [v, b, q0] of ds) { const g = Math.exp(-(v - best) / Math.min(near, q0)); if (g < .02) continue; const list = typeof b === 'function' ? b(p) : [[b, 1]]; for (const [i, q] of list) if (q > 0) w[i] = (w[i] || 0) + g * q; }
   const top = Object.entries(w).map(([i, q]) => [+i, q]).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = top.reduce((a, b) => a + b[1], 0) || 1; while (top.length < 3) top.push([top[0] ? top[0][0] : 0, 0]); return top.map(([i, q]) => [i, q / sum]);
 }
 // Dots spread evenly (never two too close): `space(p, layer)` = how far apart, in metres.

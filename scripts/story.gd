@@ -6,6 +6,8 @@ func begin(chapter: int) -> void:
 	once = AudioStreamPlayer.new()
 	once.bus = &"Music"
 	add_child(once)
+	letters = Letters.new()
+	add_child(letters)
 	_fight = _player_3d(4.0, 40.0)
 	_fight.stream = main.Weather._loop("res://audio/struggle_loop.wav")
 	_fight.volume_db = 5.0
@@ -19,10 +21,13 @@ func begin(chapter: int) -> void:
 	_run(chapter)
 
 
+const WRITTEN := {1: "HA", 6: "WARMNO", 7: "MO", 9: "NO", 11: "SH"} # the letters each chapter writes with
+
 func _run(c: int) -> void:
 	while c <= 11:
 		main.checkpoint(c)
 		_reset()
+		Letters.prepare(WRITTEN.get(c, ""))
 		print("story: chapter %d at t=%.1f" % [c, main._t])
 		match c:
 			0: await _prologue()
@@ -51,17 +56,12 @@ func _run(c: int) -> void:
 
 # --- What the player did ------------------------------------------------------
 
+## (A click turns no heads: they know by now what it is. Where the story wants them to look at you for it,
+## the scene says so: stage.gd `_they_look`.)
 func event(what: String) -> void:
 	_seen[what] = int(_seen.get(what, 0)) + 1
-	if what != "scan":
-		return
-	if _night == "dark":
+	if what == "scan" and _night == "dark":
 		_ambush_seen()
-	# whoever is with you hears it. They know by now what it is, and still they look
-	for p in [father, danny, ruth]:
-		if p.visible and p.act in ["", "sit", "hand"] and p.global_position.distance_to(main.player.global_position) < 5.0 \
-				and main.sound_sight.occlusion(p.head.global_position) > 0.6:
-			p.glance(main.player.camera, randf_range(1.1, 1.9))
 
 
 # --- Every frame --------------------------------------------------------------
@@ -71,11 +71,11 @@ func _process(delta: float) -> void:
 	_breathes(delta)
 	_swings(delta)
 	_sways(delta)
-	_carry_things()
 	_reeks(delta)
 	_crowd_moves()
 	_dances(delta)
 	if main._ending != "":
+		letters.drop()
 		for p in [dread, tension]:
 			p.volume_db = -80.0
 		return

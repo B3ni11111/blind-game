@@ -19,6 +19,9 @@ uniform vec3 touch_at = vec3(0.0);
 uniform float touch_t0 = 0.0;
 uniform float touch_k = 0.0;
 uniform float touch_v = 5.0;   // how fast they show, from where you touched them (m/s)
+uniform float touch_far = 0.8; // ...and how far: a hand tells you of an arm, not of a face
+uniform vec3 touch_from = vec3(0.0, -0.4, 0.0); // the light of it comes from your eyes, and from there
+uniform vec3 wash = vec3(1.0); // what is on it (blood)
 uniform float horror = 0.0;    // he has you: harder light, from under the chin
 uniform float voice = 0.0;     // how loud they are to you now (0..1)
 uniform vec3 mouth = vec3(0.0);
@@ -26,15 +29,26 @@ uniform vec3 blow = vec3(0.0, 0.0, -1.0); // the way they face
 uniform float rain = 0.0;
 uniform float smell = 0.0;
 uniform float gain = 1.0;
+uniform float finest = 1.0;    // (what is in your own hand is so near: no dot of it gets bigger than that, seen from you)
 uniform float loud = 0.0;      // a loud place (echo_fixed.gdshader)
 uniform float ghost = 0.0;     // somebody who is only remembered: made of the music (0 scattered .. 1 there)
-uniform float rim = 0.0;       // a black shape against all that colour: only the edge of him shows
+uniform float upto = 9.0;      // ...from the ground up to here (m, as she was sculpted; her arms come with her shoulders)
 uniform float big = 1.0;       // she can be as big as she likes
+uniform float hem = 0.0;       // what is behind her skirt, down to here, does not show (m, as she was sculpted)
 uniform float foot = 0.0;      // (and where she stands)
 uniform mat4 hand_xf;          // a hand has struck here, flat: from the world to that hand (x across, y along the fingers)
 uniform float hand_k = 0.0;    // and how hot it still is
 varying vec3 v_col;
 varying float v_soft;
+
+// Which way a hair lies (tools/gen_people.mjs writes it where the number of its second bone would be).
+vec3 lies(mat4 m) {
+	vec3 a = normalize(cross(m[0].xyz, vec3(0.0, 1.0, 0.01)));
+	float w = m[1].y - 100.0;
+	vec3 t = cos(w) * a + sin(w) * cross(m[0].xyz, a);
+	int b = int(m[1].x + 0.5) * 3;
+	return normalize(vec3(dot(bones[b].xyz, t), dot(bones[b + 1].xyz, t), dot(bones[b + 2].xyz, t)));
+}
 
 float finger(vec2 q, vec2 a, vec2 b, float r) {
 	vec2 e = b - a;
@@ -66,12 +80,13 @@ void vertex() {
 	float open = mix(0.05, 1.5, cd.z) * (cd.y > 1.5 && cd.y < 2.5 ? 0.75 : 1.0) * shown(cd.y);
 	bool wood = cd.y > 3.5 && cd.y < 4.5;
 	vec3 tint = wood ? vec3(1.0, 0.07, 0.04) : vec3(0.92, 0.95, 1.0);
-	tint = mix(tint, vec3(0.62, 0.72, 0.16), clamp(cd.w * smell * 1.3, 0.0, 0.85));
+	tint = mix(tint, vec3(0.62, 0.72, 0.16), clamp(cd.w * smell * 1.3, 0.0, 0.85)) * wash;
 	// touch: sharp
 	float felt = 0.0;
 	if (touch_k > 0.001 && now > touch_t0 + distance(p, touch_at) / touch_v) {
-		float shade = 0.05 + 0.95 * pow(max(dot(n, normalize(to_cam + vec3(0.0, -0.4 - 0.55 * horror, 0.0))), 0.0), 1.5 + 0.6 * horror);
+		float shade = 0.05 + 0.95 * pow(max(dot(n, normalize(to_cam + touch_from - vec3(0.0, 0.55 * horror, 0.0))), 0.0), 1.5 + 0.6 * horror);
 		felt = touch_k * (shade * open + 0.3 * (1.0 - 0.6 * horror) * pow(1.0 - max(nv, 0.0), 4.0)) * (1.2 + 0.5 * horror);
+		felt *= 1.0 - smoothstep(touch_far * 0.45, touch_far, distance(p, touch_at));
 	}
 	// their own voice: sharp too, and strongest at the lips
 	if (voice > 0.004) {
@@ -102,19 +117,50 @@ void vertex() {
 	if (cd.y > 6.5) heard = 0.0;
 	// music: its colours lie on them as on everything else
 	vec3 painted = cd.y > 6.5 ? vec3(0.0) : song_at(p, n, now) * open * 1.5;
+	vec3 strand = vec3(0.0);
 	if (ghost > 0.001) {
-		float mine = smoothstep(cd.x * 0.6, cd.x * 0.6 + 0.4, ghost); // they gather one by one
+		vec3 was = MODEL_MATRIX[3].xyz;
+		float part = cd.y < 0.5 && abs(was.x) > 0.19 && was.y > 0.5 ? max(was.y, 1.24) : was.y;
+		float mine = smoothstep(cd.x * 0.6, cd.x * 0.6 + 0.4, ghost) * smoothstep(-0.05, 0.12, upto - part - 0.16 * cd.x); // they gather one by one
 		vec3 off = normalize(vec3(fract(cd.x * 91.7), fract(cd.x * 37.3), fract(cd.x * 53.9)) - 0.5);
 		float up = (p.y - foot) / big;
 		vec4 note = texture(song_past, vec2(song_src.w - (0.2 + 0.9 * up) / song_span, 0.5));
 		bool face = cd.y < 0.5 || cd.y > 2.5; // she sings: it is that which lights her face, from the lips
-		painted = hue_turn(note.rgb, up * 2.6 + off.x * (face ? 0.25 : 1.4) - TIME * 0.35) * (0.35 + 1.1 * note.a) * mine * mine * (0.35 + 0.65 * cd.z) * (0.5 + 0.9 * pow(1.0 - max(nv, 0.0), 1.5));
+		bool hair = cd.y > 1.5 && cd.y < 2.5;
+		painted = not_green(hue_turn(note.rgb, up * 2.6 + off.x * (face ? 0.25 : (hair ? 0.3 : 1.4)) - TIME * 0.35)) * (0.35 + 1.1 * note.a) * mine * mine * (face ? 0.75 : 0.35 + 0.65 * cd.z) * (0.5 + 0.9 * pow(1.0 - max(nv, 0.0), 1.5));
 		vec3 lv = mouth + (blow * 0.1 + vec3(0.0, -0.035, 0.0)) * big - p;
 		float ld = length(lv) / big;
 		vec3 word = texture(song_past, vec2(song_src.w - 0.03 / song_span, 0.5)).rgb;
-		painted *= cd.y > 1.5 && cd.y < 2.5 ? 0.62 : (face ? 0.35 : 1.0);
-		if (face) painted += mix(word, vec3(1.0, 0.9, 0.8) * max(word.r, max(word.g, word.b)), 0.4) * (0.55 + voice) * mine * mine * (0.05 + 3.4 * pow(max(dot(n, lv / max(length(lv), 1e-3)), 0.0), 1.3)) * open / (1.0 + ld * ld * 42.0);
-		p += (face ? 0.1 : 1.0) * big * (off * (1.0 - mine) * (0.4 + 1.8 * fract(cd.x * 17.0))) + (face ? 0.0012 : 0.014) * big * vec3(sin(TIME * 0.7 + cd.x * 41.0), sin(TIME * 0.5 + cd.x * 67.0), cos(TIME * 0.6 + cd.x * 29.0));
+		float above = max(dot(n, normalize(to_cam + vec3(0.0, 0.8, 0.0))), 0.0);
+		painted *= face ? 0.3 : 1.0;
+		vec3 aside = normalize(cross(to_cam, vec3(0.0, 1.0, 0.0)));
+		vec3 from_above = normalize(to_cam * 0.55 + vec3(0.0, 0.75, 0.0) + aside * 0.5);
+		if (hair) { // it shines across, as combed hair does
+			strand = MODEL_MATRIX[1].y > 99.0 ? lies(MODEL_MATRIX) : vec3(0.0);
+			float to_l = dot(strand, from_above);
+			float to_h = dot(strand, normalize(from_above + to_cam));
+			float shine = pow(sqrt(max(1.0 - to_h * to_h, 0.0)), 60.0);
+			vec3 own = not_green(hue_turn(note.rgb, up * 0.9 - TIME * 0.35)) * (0.4 + 0.6 * note.a);
+			painted = (own * (0.1 + 0.5 * sqrt(max(1.0 - to_l * to_l, 0.0)) * max(dot(n, from_above) * 0.7 + 0.3, 0.0)) + mix(own, vec3(1.0), 0.45) * shine * 0.9) * (0.15 + 0.85 * cd.z) * mine * mine * clamp(nv * 2.0 + 0.2, 0.0, 1.0);
+		}
+		if (cd.y > 0.5 && cd.y < 1.5 || cd.y > 4.5 && cd.y < 5.5) { // her dress is white: the one thing in all of it that is
+			vec3 white = vec3(0.95, 0.97, 1.0) * (0.25 + 0.85 * above) * (0.08 + 0.92 * cd.z * cd.z) * (0.85 + 0.45 * note.a);
+			painted = (white + painted * 0.5 * pow(1.0 - max(nv, 0.0), 2.5)) * mine * mine;
+		}
+		if (face) { // the word on her lips, and the light of her own white dress
+			painted += mix(word, vec3(1.0, 0.9, 0.8) * max(word.r, max(word.g, word.b)), 0.4) * (0.3 + voice) * mine * mine * (0.05 + 3.0 * pow(max(dot(n, lv / max(length(lv), 1e-3)), 0.0), 1.3)) * open / (1.0 + ld * ld * 42.0);
+			// skin: a warm light from above on one side of her, the song on the other. (Its dots are so close that they
+			// add up: more of them where it turns away, so there each of them is less)
+			float key = pow(max(dot(n, from_above), 0.0), 1.25);
+			float other_side = pow(max(dot(n, normalize(to_cam * 0.2 - aside)), 0.0), 1.6);
+			vec3 tone = mix(vec3(1.0, 0.8, 0.68), vec3(1.0, 0.22, 0.28), cd.w * 0.85);
+			bool lid = cd.y > 2.5 && cd.y < 3.5; // (her eyes are shut. You know faces by your fingers, and under a finger every eye is)
+			float in_folds = lid ? smoothstep(-0.34, -0.16, MODEL_MATRIX[0].y) : mix(0.3, 1.0, cd.z);
+			painted = painted * 0.6 + tone * (0.09 + 0.6 * key) * in_folds * mine * mine;
+			painted += not_green(hue_turn(note.rgb, -0.6)) * other_side * 0.3 * in_folds * mine * mine;
+			painted *= clamp(nv, 0.0, 1.0) * 0.34;
+		}
+		p += (face ? 0.1 : 1.0) * big * (off * (1.0 - mine) * (0.4 + 1.8 * fract(cd.x * 17.0))) + (face ? 0.0012 : 0.003) * big * vec3(sin(TIME * 0.7 + cd.x * 41.0), sin(TIME * 0.5 + cd.x * 67.0), cos(TIME * 0.6 + cd.x * 29.0));
 		felt = 0.0;
 		heard = 0.0;
 	}
@@ -123,7 +169,6 @@ void vertex() {
 		if (warm > 0.003) warm *= mix(0.06, 1.0, fire_past_them(p));
 		painted += fire_tint(p) * (wood ? vec3(1.0, 0.35, 0.3) : vec3(1.0)) * warm * (0.25 + 1.25 * warm) * open * 1.7;
 	}
-	if (rim > 0.001 && cd.y < 6.5) painted += vec3(0.8, 0.07, 0.035) * rim * (0.03 + 1.3 * pow(1.0 - max(nv, 0.0), 3.0)) * (wood ? 1.8 : 1.0) * open;
 	bool burnt = false;
 	if (hand_k > 0.003 && (cd.y < 0.5 || cd.y > 1.5 && cd.y < 2.5)) { // (hair does not hide it)
 		vec3 q = (hand_xf * vec4(p, 1.0)).xyz;
@@ -135,11 +180,25 @@ void vertex() {
 	}
 	float lit = max(painted.r, max(painted.g, painted.b));
 	bool on = nv > -0.08 && cd.x < (burnt ? share * 4.0 : share) && max(max(felt, heard), lit) > 0.004;
-	v_soft = burnt || ghost > 0.5 && (cd.y < 0.5 || cd.y > 2.5) ? 0.25 : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
+	bool her_face = ghost > 0.5 && (cd.y < 0.5 || cd.y > 2.5 && cd.y < 3.5 || cd.y > 6.5);
+	if (her_face && MODEL_MATRIX[3].y < 1.0 && MODEL_MATRIX[3].y > hem && abs(MODEL_MATRIX[3].x) < 0.2) on = false; // (her legs)
+	v_soft = burnt || ghost > 0.5 ? (her_face ? 1.0 : 0.3) : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
 	v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85 - 0.75 * loud) * heard * gain : tint * felt * gain) + painted;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);
-	vc.xy += shake_of(cd.x) + VERTEX.xy * size;
+	if (finest < 1.0) {
+		size = min(size, cam_d * finest);
+		v_col *= smoothstep(0.06, 0.2, cam_d);
+	}
+	if (ghost > 0.5) size = her_face ? max(sp, want) * (cd.y > 0.5 ? 1.5 : 2.35) : (cd.y > 1.5 && cd.y < 2.5 ? max(0.0007 * big, -vc.z * 0.0011) : max(size, sp * (cd.y > 0.5 && cd.y < 1.5 ? 0.36 : 0.2))); // (her hair: fine. Cloth: hardly anything shows through)
+	vec2 own = VERTEX.xy * size;
+	if (dot(strand, strand) > 0.5) { // a piece of a hair, not a dot
+		vec2 along = (VIEW_MATRIX * vec4(strand, 0.0)).xy;
+		float l = length(along);
+		vec2 e = l > 0.01 ? along / l : vec2(1.0, 0.0);
+		own = e * VERTEX.x * max(0.0052 * big * l, size) + vec2(-e.y, e.x) * VERTEX.y * size;
+	}
+	vc.xy += shake_of(cd.x) + own;
 	vc.z += 0.004;
 	POSITION = on ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }

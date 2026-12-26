@@ -8,7 +8,7 @@ const Scene := preload("res://scripts/menu_scene.gd")
 const Settings := preload("res://scripts/settings.gd")
 const SettingsScreen := preload("res://scripts/settings_screen.gd")
 const GAME := "res://scenes/main.tscn"
-const TEST_ARGS := ["--autotest=", "--model=", "--features=", "--tour=", "--perf", "--stalker=", "--story="]
+const TEST_ARGS := ["--autotest=", "--model=", "--features=", "--tour=", "--perf", "--stalker=", "--hands=", "--story="]
 const CHAPTERS := ["The First Click", "School", "The Guest", "Hide and Seek", "Supper", "The Wood", "The Fire", "Her Records", "The House at Night", "The Knife", "The Smoke", "The Rain"]
 
 var _main_box: VBoxContainer

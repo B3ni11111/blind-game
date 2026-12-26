@@ -9,6 +9,7 @@ const House := preload("res://scripts/house.gd")
 const Player := preload("res://scripts/player.gd")
 const Scanner := preload("res://scripts/scanner.gd")
 const Npc := preload("res://scripts/npc.gd")
+const You := preload("res://scripts/you.gd")
 const Stalker := preload("res://scripts/stalker.gd")
 const Fear := preload("res://scripts/fear.gd")
 const LiveLayer := preload("res://scripts/live_layer.gd")
@@ -17,6 +18,9 @@ const Weather := preload("res://scripts/weather.gd")
 const Fire := preload("res://scripts/fire.gd")
 const Song := preload("res://scripts/song.gd")
 const Happen := preload("res://scripts/happen.gd")
+const Taste := preload("res://scripts/taste.gd")
+const Warmth := preload("res://scripts/warmth.gd")
+const Feast := preload("res://scripts/feast.gd")
 const Alive := preload("res://scripts/alive.gd")
 const Cinema := preload("res://scripts/cinema.gd")
 const Voice := preload("res://scripts/voice.gd")
@@ -29,21 +33,26 @@ const GRAB_RANGE := 2.0
 
 var house: House
 var player: Player
+var you: You            # your body: of it you have your hands
 var scanner: Scanner
 var npc: Npc            # the bad person
 var people: Array[Npc] = []
 var kids: Array[Npc] = []        # the other children at school (story/school.gd)
+var me: Npc                      # you, when you are seen from outside (story/her_song.gd)
 var prints := 0.0                # how long a footprint goes on glowing (s): on a hard floor, when it matters whose it is
 var live: LiveLayer
 var sound_sight: SoundSight
 var law: Happen          # everything that happens is heard, seen and overheard through this
+var taste: Taste         # what is in your mouth
+var warmth: Warmth       # and what is on your skin
+var feast: Feast         # the best thing you ever ate
 var world_env: WorldEnvironment
 var env_sighted: Environment
 var env_blind: Environment
 var hint: Label
 var mode_label: Label
 var sighted := false
-var held: StaticBody3D = null
+var held: StaticBody3D = null   # what you have in your hand, or are just taking
 
 ## What to play: "story", or "level1" (free hunt: just you, him and the keys). Set by the menu.
 static var level := "story"
@@ -71,12 +80,14 @@ var _fade: ColorRect
 var _stalker_test := false
 
 var _autotest := ""
+var _watcher: Node = null        # (tests: watch_motion.gd)
 var _t := 0.0
 
 
 func _ready() -> void:
 	_build_world()
 	_build_ui()
+	create_tween().tween_method(func(_k): _last.call_deferred(), 0.0, 1.0, 1.0e7)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--autotest="):
 			_autotest = a.substr("--autotest=".length())
@@ -90,6 +101,9 @@ func _ready() -> void:
 		if a.begins_with("--features="):
 			_autotest = a.substr("--features=".length())
 			AUTOTEST_STEPS = _feature_steps()
+		if a.begins_with("--hands="):
+			_autotest = a.substr("--hands=".length())
+			AUTOTEST_STEPS = _hand_steps()
 		if a.begins_with("--stalker="):
 			_autotest = a.substr("--stalker=".length())
 			AUTOTEST_STEPS = _stalker_steps()
@@ -116,6 +130,16 @@ func _ready() -> void:
 			chapter = int(a.substr("--chapter=".length()))
 		if a.begins_with("--speed="):
 			Engine.time_scale = float(a.substr("--speed=".length()))
+		if (a.begins_with("--motion=") or a.begins_with("--poses=") or a == "--law") and _watcher == null:
+			_watcher = preload("res://scripts/watch_motion.gd").new()
+			_watcher.main = self
+			add_child(_watcher)
+		if a == "--law": # says so when somebody or something is suddenly somewhere else, or shows itself
+			_watcher.law = true
+		if a.begins_with("--motion=") or a.begins_with("--poses="): # write down how everybody moves, or stands
+			_watcher.set("out" if a.begins_with("--motion=") else "poses", FileAccess.open(a.get_slice("=", 1), FileAccess.WRITE))
+		if a.begins_with("--film="):
+			_watcher.film = a.trim_prefix("--film=")
 		if a == "--again": # as if he had caught you in this chapter before
 			again = true
 		if a == "--pause":
@@ -147,6 +171,16 @@ func _ready() -> void:
 	add_child(fear)
 	if level == "story":
 		_start_story()
+
+
+## Last of all in a frame, when everything is where it will be drawn, and your eyes too (a tween may be
+## turning them, and tweens come after everything else): your hands and what is in them, what smells,
+## and what you feel.
+func _last() -> void:
+	var delta := get_process_delta_time()
+	you.goes_along(delta)
+	sound_sight.keep_together(delta)
+	live.queue_redraw()
 
 
 # --- The story ----------------------------------------------------------------
@@ -227,6 +261,9 @@ func place_player(pos: Vector3, at: Vector3, held_still := false, eyes := Player
 	player.camera.rotation.x = 0.0
 	player.seated = held_still
 	player.eye_height = eyes
+	you.stops()
+	player.straighten()
+	you.settle()
 
 
 func release_player() -> void:
@@ -250,10 +287,11 @@ func force_out_of_hiding() -> void:
 
 func hold_nothing() -> void:
 	if held:
-		held.reparent(house, false)
-		held.global_position = Vector3(0, -30, 0)
+		var thing := held
 		held = null
-		live.set_held(null)
+		you.stops()
+		you.let_go(thing)
+		thing.global_position = Vector3(0, -30, 0)
 
 
 # --- The goal: the key and the front door -----------------------------------
@@ -283,6 +321,8 @@ func _setup_goal() -> void:
 
 ## E on the front door: with the key in your hand you are out; without it, it rattles (loudly).
 func _try_exit() -> void:
+	if not await you.handle(front_door):
+		return
 	live.touch(front_door, 1.2)
 	if held and held.has_meta("key"):
 		if story:
@@ -330,6 +370,7 @@ func _enter_hide(spot: Node3D) -> void:
 		return
 	var bed: bool = spot.get_meta("hide") == "bed"
 	_hide = spot
+	you.stops()
 	_hide_busy = true
 	_hide_back = player.global_position
 	scanner.start_fade()
@@ -525,6 +566,7 @@ func _build_world() -> void:
 	player = Player.new()
 	player.name = "Player"
 	player.position = Vector3(-3.0, 0.05, -2.3)
+	player.add_to_group("bodies") # (nobody walks through you)
 	add_child(player)
 	player.look_at(Vector3(4.0, 0.05, 0.6), Vector3.UP)
 
@@ -535,6 +577,12 @@ func _build_world() -> void:
 	_build_people()
 	if level == "story":
 		_seat_everyone()
+	you = You.new()
+	you.name = "You"
+	you.main = self
+	you.pl = player
+	you.setup({"who": "you", "look": "mara", "step_scale": 0.0})
+	add_child(you)
 
 	sound_sight = SoundSight.new()
 	sound_sight.name = "SoundSight"
@@ -543,6 +591,15 @@ func _build_world() -> void:
 	sound_sight.listener_body = player
 	sound_sight.house = house
 	law.sound_sight = sound_sight
+	taste = Taste.new()
+	add_child(taste)
+	taste.setup(self)
+	warmth = Warmth.new()
+	add_child(warmth)
+	warmth.setup(self)
+	feast = Feast.new()
+	add_child(feast)
+	feast.setup(self)
 
 	_build_audio()
 	sound_sight.add_stench(npc)
@@ -571,13 +628,13 @@ func _solo() -> bool:
 	if level == "story":
 		return true
 	for a in OS.get_cmdline_user_args():
-		for t in ["--autotest=", "--model=", "--features=", "--tour=", "--perf"]:
+		for t in ["--autotest=", "--model=", "--features=", "--tour=", "--hands=", "--perf"]:
 			if a.begins_with(t):
 				return false
 	return true
 
 
-## Four places laid for supper (fried chicken and broccoli: you smell what is on them).
+## Four places laid for supper (you smell what is on them).
 const GLASS_SIZE := 1.3
 const WHISKY := Color(1.0, 0.68, 0.16)
 
@@ -593,6 +650,8 @@ func _lay_the_table() -> void:
 			house.food(House.Props.drinking_glass(house, "FatherGlass", at, GLASS_SIZE), WHISKY)
 		else:
 			House.Props.mug(house, String(p[0]).replace("Plate", "Mug"), at, Color(0.8, 0.78, 0.7))
+	House.Props.fork(house, "YourFork", Vector3(0, -30, 0)) # (the others have theirs: alive.gd)
+	House.Props.cake(house, Vector3(0, -30, 0))
 
 
 ## Everyone knows their place at the table (alive.gd: what they do there).
@@ -620,6 +679,7 @@ func _build_people() -> void:
 				"foot_sound": "step_own", "foot_db": 14.0, "step_color": Color(1.0, 1.0, 1.0), "waypoints": []})
 			kid.scale = Vector3.ONE * float(k[1])
 			kids.append(kid)
+		me = _person("Me", {"who": "kid", "look": "mara", "speed": 1.2, "step_interval": 0.4, "foot_sound": "step_own", "waypoints": []})
 		return
 	if _solo():
 		var solo := FATHER.duplicate()
@@ -655,6 +715,7 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 	wp.assign(cfg["waypoints"])
 	cfg["waypoints"] = wp
 	p.setup(cfg)
+	p.add_to_group("bodies")
 	p.add_to_group("people") # the scanner freezes them at the click and outlines them
 	add_child(p)
 	people.append(p)
@@ -692,23 +753,35 @@ func _on_bump(pos: Vector3, into: Node) -> void:
 const REACH := 0.75
 
 func _update_reach(delta: float) -> void:
-	if _hide: # your hands are still
+	if _hide or not player.led.is_empty() or player.frozen: # your hands are still
+		you.leans_on(null)
 		_touch = move_toward(_touch, 0.0, delta * 2.5)
 		scanner.set_touch(_touch_pos, _touch)
 		return
 	var cam := player.camera
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_transform.basis.z * REACH, 1)
-	q.exclude = [player.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var ahead := -cam.global_basis.z
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1, [player.get_rid()])
+	var hit := space.intersect_ray(q)
 	var on := false
+	you.room = from.distance_to(hit.position) if not hit.is_empty() else 1.0
 	if not hit.is_empty():
 		var body := hit.collider as Node
 		if body and body.is_in_group("interactive"):
 			live.touch(body, 0.25)
-		else:
-			on = true
+		# your hand is a little lower than your eyes, and at its own side
+		var side := 0.1 if you.free_hand() else -0.1
+		q.from = from + you.global_basis * Vector3(side, -0.12, 0.0)
+		q.to = q.from + (ahead + Vector3(0, -0.1, 0)).normalized() * REACH
+		hit = space.intersect_ray(q)
+		if not hit.is_empty() and not (hit.collider as Node).is_in_group("grabbable") and not player.seated \
+				and not you.busy and (hit.normal.y < 0.6 or hit.position.y > player.global_position.y + 0.4): # (not the floor)
+			you.leans_on(hit.position, hit.normal)
+			on = not you._on.is_empty()
 			_touch_pos = hit.position
+	if not on:
+		you.leans_on(null)
 	_touch = move_toward(_touch, 1.0 if on else 0.0, delta * (4.0 if on else 2.5))
 	scanner.set_touch(_touch_pos, _touch)
 
@@ -719,7 +792,7 @@ func _on_step(pos: Vector3, right: bool, who: Npc) -> void:
 	var peg := right and who.peg_leg
 	var tint := who.step_tint(right)
 	var seen := law.happen(who.peg_sound if peg else who.foot_sound, pos + Vector3(0, 0.03, 0), {"floor": true, "tint": tint,
-		"ring": "hard" if peg else "soft", "db": (who.peg_db if peg else who.foot_db) + linear_to_db(who.step_scale)})
+		"ring": "hard" if peg else "soft", "db": (who.peg_db if peg else who.foot_db) + linear_to_db(who.step_scale * who.soft)})
 	who.figure.flash_leg(right, seen, tint)
 	if prints > 0.0:
 		live.add_print(pos, who.global_rotation.y, tint, prints, right)
@@ -781,13 +854,12 @@ func _build_audio() -> void:
 	song = Song.new()
 	add_child(song)
 	song.setup()
-	for p in people:
+	for p in people + [you]:
 		song.paints(p.figure._mat.live)
 	if level == "story":
 		mother = Npc.new()
-		mother.setup({"who": "mother", "look": "ruth"})
+		mother.setup({"who": "mother", "look": "mother", "step_scale": 0.0})
 		add_child(mother)
-		mother.scale = Vector3.ONE * 1.05
 		mother.figure.remove_from_group("figures")
 		mother.life = Alive.new()
 		mother.life.p = mother
@@ -928,6 +1000,7 @@ func _ambient(path: String, pos: Vector3, vol_db: float, unit: float, loop: bool
 
 ## Your click is yours, at every moment: while they talk, while you are led by the hand, on the
 ## floor of that room, and with him right beside you. What it brings about is another matter.
+## (Once, a song takes it: story/her_song.gd.)
 func _do_scan() -> void:
 	if _catch:
 		_play_click()
@@ -935,17 +1008,24 @@ func _do_scan() -> void:
 		return
 	if _ending != "":
 		return
+	var yours: Vector2 = story.your_click() if story else Vector2(1.0, 0.0)
+	if yours.x < 0.03:
+		_tell("no_click")
+		return
 	scanner.brief = story.echo_stays() if story else 0.0
+	scanner.loud = yours.x
 	if scanner.scan():
 		_tell("scan")
 		_noise(player.global_position, 5.0 if _hide else 8.0) # muffled from inside a hiding place
-		_play_click()
+		_play_click(yours)
 
 
 var _catch: Node = null          # he has you (caught.gd)
 
-func _play_click() -> void:
-	click_player.pitch_scale = randf_range(0.92, 1.08)
+func _play_click(yours := Vector2(1.0, 0.0)) -> void:
+	click_player.bus = &"Smear" if yours.y > 0.0 else &"World"
+	click_player.volume_db = -3.0 + linear_to_db(clampf(yours.x, 0.05, 1.0))
+	click_player.pitch_scale = randf_range(0.92, 1.08) * lerpf(0.62, 1.0, yours.x) # (what you lose of it, it loses in height)
 	click_player.play()
 
 
@@ -1129,6 +1209,8 @@ func _toggle_grab() -> void:
 	if _hide:
 		_leave_hide()
 		return
+	if you.busy: # (one thing after the other)
+		return
 	if story:
 		if not story.may_use:
 			return
@@ -1157,29 +1239,25 @@ func _toggle_grab() -> void:
 	if body is Node and body.has_meta("hide"):
 		_enter_hide(body)
 		return
-	if house.is_door(body) and body.has_meta("locked"): # (meta: what you hear when you try it)
-		live.touch(body, 1.2)
-		law.happen(body.get_meta("locked"), cam.global_position - cam.global_basis.z * 0.6, {"parts": [body], "noise": 7.0})
-		_tell("locked")
-		return
 	if house.is_door(body):
-		_noise((body as Node3D).global_position, 7.0)
-		house.toggle_door(body)
-		live.touch(body, House.DOOR_TIME + 0.5) # you touch it: you see it swing, then it is gone
-		_tell("door")
+		_use_door(body)
 		return
 	if body is Node and body.has_meta("phone"):
 		live.touch(house.find_child("Phone", true, false), 2.0)
 		_tell("phone")
+		if not story:
+			you.touches(hit.position)
 		return
 	if body is Node and body.has_meta("alarm"):
-		_arm_alarm()
-		live.touch(body, 1.6)
+		if await you.touches(hit.position):
+			_arm_alarm()
+			live.touch(body, 1.6)
 		return
 	if body is Node and body.has_meta("tv_switch"):
-		_toggle_tv()
-		for n in ["TV", "TVScreen", "TVStand"]:
-			live.touch(house.find_child(n, true, false), 1.4)
+		if await you.touches(hit.position):
+			_toggle_tv()
+			for n in ["TV", "TVScreen", "TVStand"]:
+				live.touch(house.find_child(n, true, false), 1.4)
 		return
 	if held:
 		_drop()
@@ -1189,6 +1267,30 @@ func _toggle_grab() -> void:
 		body = _nearest_grabbable_along(from, -cam.global_transform.basis.z)
 	if body:
 		take(body)
+
+
+## Your hand is on the handle, and only then does it move.
+func _use_door(panel: Node3D) -> void:
+	if panel.get_meta("locked", "") == "knock": # (somebody is on the other side of it)
+		var out := signf(panel.to_local(player.global_position).z)
+		var there := panel.to_global(Vector3(-0.08, 0.1, 0.025 * out))
+		you.knocks(there, panel.global_basis.z * out, func():
+			live.touch(panel, 1.2)
+			law.happen("knock", there, {"parts": [panel], "noise": 7.0})
+			_tell("locked"))
+		return
+	if not await you.handle(panel):
+		return
+	if panel.has_meta("locked"): # (meta: what you hear when you try it)
+		live.touch(panel, 1.2)
+		var at := panel.to_global(Vector3(0, 0, 0.07 * signf(panel.to_local(player.global_position).z)))
+		law.happen(panel.get_meta("locked"), at, {"parts": [panel], "noise": 7.0})
+		_tell("locked")
+		return
+	_noise(panel.global_position, 7.0)
+	house.toggle_door(panel)
+	live.touch(panel, House.DOOR_TIME + 0.5) # you touch it: you see it swing, then it is gone
+	_tell("door")
 
 
 ## Something the story put there (meta `tell`), near where you reach: all it does is go on with it.
@@ -1212,19 +1314,19 @@ func _touch_the_story() -> bool:
 	return true
 
 
-## It is in your hand now.
-func take(body: Node3D) -> void:
+## You take it: your hand goes there, and the rest of you with it (you.gd). It is yours from now on, and it is
+## in your hand when this is over (`how`: held.gd).
+func take(body: Node3D, how := {}, right := true) -> void:
 	held = body
-	scanner.forget(held) # it is in your hand now, not where the echo found it
-	held.collision_layer = 0
-	held.reparent(player.hold_point, false)
-	held.position = Vector3.ZERO
-	held.rotation_degrees = held.get_meta("hold_rot", Vector3.ZERO)
-	live.set_held(held)
+	var got: bool = await you.takes(body, how, right and you.free_hand())
+	if held != body:
+		return
+	if not got and not you.has_thing(body): # (a cut came between)
+		you.hold(body, true, {"at_once": true})
 	_tell("grab")
-	if held.name == "Knife":
+	if body.name == "Knife":
 		_tell("knife")
-	if held.has_meta("key"):
+	if body.has_meta("key"):
 		_tell("keys")
 		if not story:
 			_say("The keys. Now the front door.", 3.5)
@@ -1249,7 +1351,9 @@ func _nearest_grabbable_along(from: Vector3, dir: Vector3) -> StaticBody3D:
 
 ## E with something in your hand: you let go of it, and it falls. (Over a table it lands on the table.)
 func _drop() -> void:
-	_let_go(-player.camera.global_basis.z * 0.7)
+	var thing := held
+	if await you.drops(thing):
+		_flies_off(thing, -player.camera.global_basis.z * 0.7)
 
 
 ## Right click: you throw it. Wherever it lands, that is where he goes to look.
@@ -1262,40 +1366,45 @@ func _throw() -> void:
 	if held.name == "Knife" or held.has_meta("key"):
 		_say("Not this.", 1.5)
 		return
+	if you.busy:
+		return
+	var thing := held
 	law.happen("cloth", player.camera.global_position, {"db": -4.0})
-	_let_go(-player.camera.global_basis.z * 6.5 + Vector3(0, 1.6, 0))
-	_tell("throw")
+	if await you.throws(thing):
+		_flies_off(thing, -player.camera.global_basis.z * 6.5 + Vector3(0, 1.6, 0))
+		_tell("throw")
 
 
 ## The coin he gave you is in your pocket. It rings where it lands, and he goes to see.
 func _throw_the_coin() -> void:
+	if you.busy:
+		return
 	coin = false
-	var other := held
-	held = house.find_child("Coin", true, false)
+	var thing: Node3D = house.find_child("Coin", true, false)
+	you.hold(thing, you.free_hand(), {"at_once": true})
 	law.happen("cloth", player.camera.global_position, {"db": -4.0})
-	_let_go(-player.camera.global_basis.z * 7.5 + Vector3(0, 1.9, 0))
-	held = other
-	live.set_held(other)
+	if not await you.throws(thing):
+		you.let_go(thing)
+	_flies_off(thing, -player.camera.global_basis.z * 7.5 + Vector3(0, 1.9, 0))
 	story.event("coin")
 
 
-func _let_go(v: Vector3) -> void:
-	var o := held
+## It has left your hand, and goes where things go.
+func _flies_off(thing: Node3D, v: Vector3) -> void:
 	var from := player.camera.global_position
-	var to := from - player.camera.global_basis.z * 0.45 # (never through a wall)
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	var q := PhysicsRayQueryParameters3D.create(from, thing.global_position, 1) # (never through a wall)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	held = null
-	live.set_held(null)
-	o.reparent(house, true)
-	o.global_position = to if hit.is_empty() else from.lerp(hit.position, 0.6)
-	law.let_go(o, v, STUFF_OF.get(String(o.name), "plastic"))
+	if held == thing:
+		held = null
+	if not hit.is_empty() and hit.collider != thing:
+		thing.global_position = from.lerp(hit.position, 0.6)
+	law.let_go(thing, v, STUFF_OF.get(String(thing.name).rstrip("0123456789"), "plastic"))
 
 
 ## What the things you can pick up are made of (happen.gd: how they land).
 const STUFF_OF := {"Mug": "mug", "StudyMug": "mug", "FatherGlass": "glass", "DannyMug": "mug", "RuthMug": "mug", "YourMug": "mug",
 	"Bottle": "glass", "WaterGlass": "glass", "JuiceGlass": "glass", "Hammer": "metal", "Iron": "metal", "Knife": "metal",
-	"Keys": "keys", "Soap": "soft", "Ball": "ball", "Coin": "coin", "Axe": "metal", "WoodPiece0": "wood", "WoodPiece1": "wood", "WoodPiece2": "wood"}
+	"Keys": "keys", "Soap": "soft", "Ball": "ball", "Coin": "coin", "Axe": "metal", "WoodPiece": "wood"}
 
 
 func _process(delta: float) -> void:
@@ -1365,6 +1474,35 @@ var AUTOTEST_STEPS := [
 	[29.8, "quit"],
 ]
 var _step := 0
+
+
+## What your own hands do: from a table, from the floor, down again, away, a door, a wall; as you see
+## it, and as anybody would (o...).   godot --path . -- --hands=<folder>
+func _hand_steps() -> Array:
+	var bench := Vector3(16.3, 0.05, -2.5)
+	var out := [[0.5, "place", bench, Vector3(17.0, 0.05, -2.5)], [0.52, "pitch", -38.0]]
+	var t := 1.0
+	var film := func(name: String, from: float, n: int, every: float) -> void:
+		for i in n:
+			out.append([from + i * every, "shot", "%s_%d" % [name, i]])
+	out.append([t, "e"])
+	film.call("a_takes", t + 0.12, 6, 0.13)
+	out.append_array([[t + 1.6, "pitch", 0.0], [t + 2.0, "shot", "b_has_it"], [t + 2.05, "report_held"], [t + 2.1, "sighted", true], [t + 2.15, "shot", "b_has_it_o"], [t + 2.2, "sighted", false]])
+	t += 2.4 # back a step, let it fall, and get it again
+	out.append_array([[t, "place", Vector3(15.6, 0.05, -2.2), Vector3(17.0, 0.05, -2.2)], [t + 0.3, "e"]])
+	film.call("c_drops", t + 0.36, 4, 0.12)
+	out.append_array([[t + 2.0, "look_at", "Hammer"], [t + 2.2, "e"]])
+	film.call("d_from_the_floor", t + 2.32, 8, 0.14)
+	out.append_array([[t + 4.4, "pitch", 0.0], [t + 4.6, "report_held"], [t + 4.7, "shot", "d_up_again"], [t + 4.8, "throw"]])
+	film.call("e_throws", t + 4.86, 5, 0.07)
+	t += 6.4
+	out.append_array([[t, "place", Vector3(8.65, 0.05, -0.05), Vector3(8.65, 0.05, -1.0)], [t + 0.02, "pitch", -14.0], [t + 0.4, "e"]])
+	film.call("f_door", t + 0.5, 8, 0.13)
+	t += 2.4
+	out.append_array([[t, "place", Vector3(16.95, 2.75, 0.2), Vector3(18.0, 2.75, 0.2)], [t + 0.9, "shot", "g_wall"], [t + 0.95, "turn", 35.0], [t + 1.5, "shot", "g_wall_turned"],
+		[t + 1.55, "sighted", true], [t + 1.7, "shot", "g_wall_o"], [t + 1.8, "sighted", false], [t + 1.9, "quit"]])
+	out.sort_custom(func(x, y): return x[0] < y[0])
+	return out
 
 
 ## Sighted photo tour: every room from its middle in 4 directions, all doors open.
@@ -1522,6 +1660,13 @@ func _autotest_action(s: Array) -> void:
 			print("held: ", held.name if held else "nothing")
 		"turn":
 			player.rotate_y(deg_to_rad(s[2]))
+		"throw":
+			_throw()
+		"look_at":
+			var it: Vector3 = (house.find_child(s[2], true, false) as Node3D).global_position
+			player.look_at(Vector3(it.x, player.global_position.y, it.z), Vector3.UP)
+			var d := it - player.camera.global_position
+			player.camera.rotation.x = atan2(d.y, Vector2(d.x, d.z).length())
 		"moved":
 			scanner.start_fade() # as if a movement key was pressed
 		"npc_close":

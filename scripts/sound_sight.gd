@@ -12,7 +12,7 @@ extends Node3D
 ## Sound also lights its surroundings: whatever makes noise throws a weak light on the house's
 ## dots round it (`light`), so a noisy house is never quite black. `hush` takes it all away.
 ##
-## Smell: food shows in its own colour (broccoli green, apple red, fried chicken orange),
+## Smell: food shows in its own colour (an orange, fried chicken, an apple as soon as somebody has bitten it),
 ## clearer than sound but only up close, and not out of a sealed room.
 
 const BlurShader := preload("res://shaders/sound_blur.gdshader")
@@ -20,8 +20,7 @@ const SmellShader := preload("res://shaders/smell.gdshader")
 const Outline := preload("res://scripts/outline.gd")
 const LAYER := 12               # visual layer (rendered only in blind mode)
 const ENV_RATE := 40.0          # loudness envelope samples per second
-const FLASH_CAPACITY := 9000
-const FLOATS := 20              # 12 transform + 4 colour + 4 custom
+const FLASHES := 36             # things that show for a moment, at once
 const FLOOR_BORNE := 0.2        # footsteps carried by the floor itself from another storey
 const HEAR_RANGE := 14.0        # beyond this nothing is heard or seen
 const SMELL_RANGE := 5.0
@@ -40,8 +39,8 @@ class Source:
 	var pos: Vector3
 	var occ := 1.0
 	var smell := false
-	var of: Node3D             # (a smell) what smells: if it is carried, the smell goes with it...
-	var home := Vector3.ZERO   # ...from here
+	var of: Node3D             # (a smell) what smells: wherever that is, and however it is turned...
+	var home := Transform3D()  # ...so is the smell, which was made in the world, when it was here
 	var haze: Node3D
 	var reach := HEAR_RANGE    # how far it can be heard at all (m)
 	var light := 0.0           # how far (m) it lights the dots round it; 0 = not at all
@@ -66,11 +65,9 @@ var _l_lo := PackedVector3Array()
 var _l_hi := PackedVector3Array()
 var _sources: Array[Source] = []
 var _stench: Array = []       # people you can smell
-var _flash_mm: MultiMesh
-var _flash_buf := PackedFloat32Array()
-var _flash_next := 0
+var _flashes: Array = []      # each {show: MultiMeshInstance3D, mat, of, born}
+var _grains := {}             # what has flashed -> its grains, in its own space
 var _clock := 0.0
-var _flash_mat: ShaderMaterial
 var _samples_cache := {} # "mesh instance id:kind" -> PackedVector3Array (local)
 var _quad: QuadMesh
 var _listener_room := ""
@@ -79,16 +76,12 @@ var _listener_room := ""
 func _ready() -> void:
 	_quad = QuadMesh.new()
 	_quad.size = Vector2(2, 2)
-	_flash_mm = MultiMesh.new()
-	_flash_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_flash_mm.use_colors = true
-	_flash_mm.use_custom_data = true
-	_flash_mm.mesh = _quad
-	_flash_mm.instance_count = FLASH_CAPACITY
-	_flash_buf.resize(FLASH_CAPACITY * FLOATS)
-	_flash_mat = _make_mat()
-	_flash_mat.set_shader_parameter("transient", true)
-	_add_instance(_flash_mm, _flash_mat)
+	for i in FLASHES:
+		var m := _make_mat()
+		m.set_shader_parameter("transient", true)
+		var show := _add_instance(null, m)
+		show.visible = false
+		_flashes.append({"show": show, "mat": m, "of": null, "born": -1.0e6})
 
 
 ## A continuous sound source: `bodies` are the parts that make it (their surfaces are
@@ -151,6 +144,11 @@ func pulse(at: Vector3, level: float, radius := 1.6, seconds := 0.5) -> void:
 ## Food you can smell: its shape in grains of its smell colour, and threads of haze rising off
 ## it (shaders/smell.gdshader). Only up close.
 func add_smell(bodies: Array, color: Color, strength := 1.0) -> void:
+	if bodies[0].has_meta("smell_source"): # it smelled before (a scene is played again)
+		var s: Source = bodies[0].get_meta("smell_source")
+		s.gain = strength
+		s.mat.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+		return
 	var food := []             # [place, normal]
 	for b in bodies:
 		for mi in _meshes(b):
@@ -184,17 +182,52 @@ func add_smell(bodies: Array, color: Color, strength := 1.0) -> void:
 	s.mat.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
 	s.haze = _add_instance(mm, s.mat)
 	s.of = bodies[0]
-	s.home = s.pos
+	s.home = s.of.global_transform.affine_inverse()
+	s.occ = 0.0
 	_sources.append(s)
 	for b in bodies:
 		b.set_meta("smell_source", s)
 
 
-## These are not where they were any more: the smell that hung there goes.
+## There is nothing left of these to smell.
 func stop_smelling(bodies: Array) -> void:
 	for b in bodies:
 		if b.has_meta("smell_source"):
 			b.get_meta("smell_source").gain = 0.0
+
+
+## A thing, its shape and its smell are one: where it is now, and how it lies now, there is its
+## smell, in the same moment. Put away, eaten or hidden, it does not smell. (Last of all in a frame, when
+## everything is where it will be drawn: main.gd, _last.)
+func keep_together(delta: float) -> void:
+	for s in _sources:
+		if not s.smell:
+			continue
+		var there: bool = s.gain > 0.0 and is_instance_valid(s.of) and s.of.is_visible_in_tree() and s.of.global_position.y > -5.0
+		var level := 0.0
+		if there:
+			s.pos = s.of.global_position
+			var near := clampf(1.2 - listener.global_position.distance_to(s.pos) / SMELL_RANGE, 0.0, 1.0)
+			if near > 0.0:
+				s.haze.global_transform = s.of.global_transform * s.home
+				s.haze.force_update_transform()
+				s.occ = move_toward(s.occ, 1.0 if occlusion(s.pos) >= 1.0 else 0.0, delta * 1.6) # (not out of another room)
+				level = near * near * s.gain * s.occ
+		else:
+			s.occ = 0.0
+		s.haze.visible = level > 0.002
+		if s.haze.visible:
+			s.mat.set_shader_parameter("level", level)
+			s.mat.set_shader_parameter("now", _clock)
+	for f in _flashes:
+		if not f.show.visible:
+			continue
+		if _clock - f.born > 1.6 or not is_instance_valid(f.of) or not f.of.is_visible_in_tree():
+			f.show.visible = false
+			continue
+		f.show.global_transform = f.of.global_transform
+		f.show.force_update_transform()
+		f.mat.set_shader_parameter("now", _clock)
 
 
 ## Points spread over a mesh (world), each with its outward normal.
@@ -241,27 +274,56 @@ func _new_source(bodies: Array, kind: int) -> Source:
 	return s
 
 
-## A short sound: a brief blurry flash of these parts where they are right now,
-## tinted (white for most things; the people's steps have their own colours).
+## A short sound: a brief blurry flash of these parts, tinted (white for most things; the people's
+## steps have their own colours). It is on them, not where they were: what moves takes it along.
 func flash(parts: Array, loudness: float, tint := Color.WHITE) -> void:
 	if loudness <= 0.01:
 		return
-	for b in parts:
-		for mi in _meshes(b):
-			var xf: Transform3D = mi.global_transform
-			var far := _tremble_of(mi)
-			for p in _sample(mi, 1):
-				var o := _flash_next * FLOATS
-				var w: Vector3 = xf * p
-				_flash_buf[o] = 1.0; _flash_buf[o + 5] = 1.0; _flash_buf[o + 10] = 1.0
-				_flash_buf[o + 3] = w.x; _flash_buf[o + 7] = w.y; _flash_buf[o + 11] = w.z
-				_flash_buf[o + 12] = tint.r; _flash_buf[o + 13] = tint.g; _flash_buf[o + 14] = tint.b; _flash_buf[o + 15] = 1.0
-				_flash_buf[o + 16] = _clock
-				_flash_buf[o + 17] = loudness
-				_flash_buf[o + 18] = randf()
-				_flash_buf[o + 19] = far
-				_flash_next = (_flash_next + 1) % FLASH_CAPACITY
-	_flash_mm.buffer = _flash_buf
+	for b: Node3D in parts:
+		if b.has_meta("holder") or b.is_in_group("people"): # in somebody's hand, or somebody: the light of the sound falls on it there (held.gd, figure.gd)
+			continue
+		var grains := _grains_of(b)
+		if grains == null:
+			continue
+		var f: Dictionary = _flashes[0] # the oldest, or this one again if it has only just flashed
+		for q in _flashes:
+			if q.of == b and q.show.visible and _clock - q.born < 0.05:
+				f = q
+				break
+			if q.born < f.born:
+				f = q
+		f.of = b
+		f.born = _clock
+		f.show.multimesh = grains
+		f.show.global_transform = b.global_transform
+		f.show.visible = true
+		f.mat.set_shader_parameter("born", _clock)
+		f.mat.set_shader_parameter("level", loudness)
+		f.mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+
+
+func _grains_of(b: Node3D) -> MultiMesh:
+	var key := b.get_instance_id()
+	if _grains.has(key):
+		return _grains[key]
+	var inv := b.global_transform.affine_inverse()
+	var buf := PackedFloat32Array()
+	for mi in _meshes(b):
+		var xf: Transform3D = inv * mi.global_transform
+		var far := _tremble_of(mi)
+		for p in _sample(mi, 1):
+			var w: Vector3 = xf * p
+			buf.append_array([1, 0, 0, w.x, 0, 1, 0, w.y, 0, 0, 1, w.z, -1.0, 1.0, randf(), far])
+	var mm: MultiMesh = null
+	if not buf.is_empty():
+		mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _quad
+		mm.instance_count = buf.size() / 16
+		mm.buffer = buf
+	_grains[key] = mm
+	return mm
 
 
 ## How loud a sound (at its normal volume) is at the listener, before walls (0..~1).
@@ -315,7 +377,6 @@ func _process(delta: float) -> void:
 		var r: String = house.room_at(listener_body.global_position + Vector3(0, 0.3, 0))
 		if r != "":
 			_listener_room = r
-	_flash_mat.set_shader_parameter("now", _clock)
 	var k := minf(1.0, delta * 6.0)
 	var lights: Array = [] # [level, pos, radius]
 	var heard := {}        # person -> [how loud they are to you, how open the mouth is, behind a wall]
@@ -324,19 +385,13 @@ func _process(delta: float) -> void:
 		var k_smell := clampf(1.15 - d / SMELL_RANGE, 0.0, 1.0) * (1.0 if occlusion(p.head.global_position) > 0.9 else 0.0)
 		p.figure.set_smell(k_smell if p.visible else 0.0)
 	for s in _sources:
+		if s.smell: # (keep_together)
+			continue
 		if s.mat:
 			s.mat.set_shader_parameter("now", _clock)
 		if s.person:
 			s.pos = s.person.figure.mouth
 			s.player.global_position = s.pos
-		if s.smell:
-			if s.of.has_meta("carried"):
-				s.pos = s.of.global_position
-				s.haze.global_position = s.pos - s.home
-			var d := listener.global_position.distance_to(s.pos)
-			var near := clampf(1.2 - d / SMELL_RANGE, 0.0, 1.0)
-			s.mat.set_shader_parameter("level", near * near * s.gain if occlusion(s.pos) >= 1.0 else 0.0) # not out of another room
-			continue
 		s.occ = lerpf(s.occ, occlusion(s.pos), k)
 		# what you hear: much quieter and duller through a wall or a floor
 		var quiet := 1.0 - hush if s.hushes else 1.0

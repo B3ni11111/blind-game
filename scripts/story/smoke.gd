@@ -12,13 +12,15 @@ const AT_THE_DOOR := Vector3(-2.0, 0.05, 2.25)
 var _fires: Array = []            # [where, how near you can get to it, its flames]
 var _hot := 0.0
 var _in_hand: Array = []          # hand in hand behind you: each follows the one before
+const AT_YOUR_SIDE := Vector3(-0.2, 0.68, 0.24)
+var _joined := AT_YOUR_SIDE       # where your left hand has the first of them (as you stand)
 var _hand_t := 0.0
 var _smokes: Array = []
 
 
 func _the_smoke() -> void:
 	main.power(false)
-	_in_hand.clear()
+	_hands_let_go()
 	main.hold_nothing()
 	main.place_player(AT_THE_DOOR, Vector3(0.6, 0, -0.6), true)
 	_put(father, HIS_CHAIR, main.house.HEARTH, "sit")
@@ -32,6 +34,11 @@ func _the_smoke() -> void:
 		if n == box or n.has_meta("hide_ref") and n.get_meta("hide_ref") == box:
 			n.remove_meta("hide_ref")
 	box.remove_meta("hide") # (nobody hides in it now but him)
+	if from != "ruth":
+		_put(danny, IN_THERE + Vector3(0, 0, -0.5), IN_THERE + Vector3(0, 0, 3.0), "kneel")
+		danny.life.hold = true
+	else:
+		_put(danny, Vector3(-1.4, 0, 1.6), AT_THE_DOOR)
 	await _wait(0.6)
 	await cinema.card("TEN PAST THREE", "THE SMOKE", 1.8)
 	cinema.bars(true, 0.1)
@@ -44,10 +51,9 @@ func _the_smoke() -> void:
 		await _where_is_he()
 		await _found()
 	else:
-		_put(danny, Vector3(-1.4, 0, 1.6), AT_THE_DOOR)
 		_in_hand = [danny]
 	await _knock_her_home()
-	_in_hand.clear()
+	_hands_let_go()
 	main.fire.burn = 0.0
 
 
@@ -114,22 +120,24 @@ func _found() -> void:
 	may_use = false
 	cinema.bars(true, 0.8)
 	main.player.seated = true
+	await main.you.touches(Vector3(3.5, 1.08, -2.338), 0.7, {"grip": "flat", "tip": main.you.arms.palm(true), "palm": Vector3.FORWARD, "aim": Vector3(-0.2, 1, 0)})
 	_sfx("wardrobe", IN_THERE + Vector3(0, 1.1, 0), _parts(["Wardrobe"]), 6.0)
-	live_touch(_prop("Wardrobe"), 7.0)
-	_put(danny, IN_THERE + Vector3(0, 0, 0.0), main.player.global_position, "kneel")
+	live_touch(_prop("Wardrobe"), 5.0)
+	_you_go(Vector3(3.4, 0.05, -1.12), IN_THERE)
+	await _wait(0.5)
 	_look(_head(danny) + Vector3(0, 0.1, 0), 0.6)
-	main.scanner.feel(danny, danny.head.global_position, 12.0)
-	await _wait(1.2)
+	danny.life.hold = false
+	_sfx("gasp", danny.head.global_position, [], 10.0) # he has held it for as long as he could
+	danny.watch = main.player.camera
+	await _wait(1.0)
+	_loud(voice._mouths["danny"], 5.0)
 	await _shot("92_found_him")
 	await voice.say("d_found")
-	danny.become("", 0.9)
-	await _wait(1.0)
+	await _walk(danny, [IN_THERE + Vector3(0, 0, 0.05)], 0.6)
 	# behind you, a chair creaks
-	_sfx("chair_creak", HIS_CHAIR + Vector3(0, 0.4, 0), [], 14.0)
-	father.become("", 1.2)
-	create_tween().tween_property(father, "global_position", Vector3(-0.35, 0, -1.2), 1.1)
-	_look(Vector3(-0.4, 1.3, -1.2), 0.7)
-	await _wait(1.3)
+	_look(Vector3(-0.4, 1.3, -1.2), 0.9)
+	await _gets_up(father, 1.6, 8.0)
+	father.hold_at = {true: [[father.chest, Vector3(0.21, -0.16, -0.02)], {"grip": "flat", "tip": father.arms.palm(true), "palm": -father.global_basis.x, "out": 0.9, "t": 0.8, "stay": true}]}
 	main.prints = 60.0
 	await _walk(father, [Vector3(-0.9, 0, -0.2), Vector3(-1.7, 0, 1.4)], 0.75)
 	_loud(voice._mouths["danny"], 12.0)
@@ -142,15 +150,19 @@ func _found() -> void:
 	await _shot("93_he_heard")
 	await _wait(1.8)
 	_loud(voice._mouths["danny"], 5.0)
-	await _walk(father, [Vector3(-2.0, 0, 3.4), Vector3(-2.0, 0, 5.4)], 0.8)
-	_away(father)
+	_out_into_the_rain()
+	await _until(func(): return father.global_position.z > 5.0, 14.0)
 	await voice.say("n_heard")
 	_look(_head(danny), 0.8)
 	may_use = true
 	_seen.clear()
+	danny.become("hand", 0.7)
 	await _wait_event("use", "E     TAKE HIS HAND", 8.0, Callable(), 14.0)
-	main.scanner.feel(danny, danny.hand_r.global_position, 9.0)
+	_you_hold(danny, true, false, 0.5)
+	await _wait(0.5)
+	main.scanner.feel(danny, danny.hand_r.global_position, 9.0, false, 0.45)
 	_sfx("cloth", danny.hand_r.global_position, [], 5.0)
+	danny.watch = null
 	_in_hand = [danny]
 	danny.step_scale = 1.4
 	main.release_player()
@@ -164,18 +176,27 @@ func _found() -> void:
 		t += get_process_delta_time()
 		if t > 2.6:
 			t = 0.0
-			main.scanner.feel(danny, danny.hand_r.global_position, 3.2)
+			main.scanner.feel(danny, danny.hand_r.global_position, 3.2, false, 0.45)
 	cinema.prompt("")
+
+
+## Out through the front door, and on, to the one place where the rain makes no sound (rain.gd).
+func _out_into_the_rain() -> void:
+	await _walk(father, [Vector3(-2.0, 0, 3.4), Vector3(-2.2, 0, 5.4), Vector3(-3.4, 0, 6.8), Vector3(-3.95, 0, 7.15)], 0.8)
+	_face(father, Vector3(-4.7, 0, 7.15))
+	await _wait(0.8)
+	father.hold_at = {}
+	father.become("kneel", 1.4)
 
 
 ## You are where the way out is. So make a noise.
 func _knock_her_home() -> void:
 	cinema.bars(true, 0.8)
-	main.player.seated = true
-	main.place_player(AT_THE_DOOR, Vector3(1.6, 0, 0.4), true)
+	_you_go(AT_THE_DOOR, Vector3(1.6, 0, 0.4))
 	_put(ruth, Vector3(13.9, F, 0.0), Vector3(16, F, 0))
 	_loud(voice._mouths["ruth"], 16.0)
 	await _until(func(): return danny.nav_path.is_empty(), 4.0)
+	_walk(danny, [AT_THE_DOOR * Vector3(1, 0, 1) + Vector3(0.12, 0, -0.52)], 0.9) # (beside you: there has to be room for her)
 	await voice.say("d_whereruth")
 	_look(Vector3(4.0, 1.4, 0.0), 0.8)
 	await voice.say("r_cantsee")
@@ -183,27 +204,19 @@ func _knock_her_home() -> void:
 	may_use = true
 	ruth.step_scale = 2.4
 	main.prints = 12.0
-	var legs := [[Vector3(14.6, F, 0.0), Vector3(16.0, F, 0.1)], [Vector3(16.3, 0, 4.4), Vector3(13.0, 0, 3.9)], [], [Vector3(6.2, 0, 0.0), Vector3(4.2, 0, 0.05)], [Vector3(3.2, 0, 1.0), Vector3(2.4, 0, 1.75), Vector3(-0.9, 0, 1.95)]]
+	var to_us := (AT_THE_DOOR + Vector3(0.66, -0.05, -0.08))
+	var legs := [Vector3(16.0, F, 0.1), Vector3(13.0, 0, 3.9), Vector3(6.6, 0, 0.0), Vector3(4.2, 0, 0.05), to_us]
 	for i in 5:
 		_seen.clear()
 		await _wait_event("use", "E     KNOCK, SO THAT SHE CAN FIND YOU", 5.0, func(): voice.say("r_again"), 12.0)
 		cinema.prompt("")
-		for k in 2:
+		await main.you.knocks(Vector3(-2.5, 1.1, 2.94), Vector3.FORWARD, func():
 			main.law.happen("knock", Vector3(-2.5, 1.1, 2.95), {"db": 8.0, "parts": [main.front_door]})
-			main.sound_sight.pulse(Vector3(-2.4, 1.1, 2.7), 1.4, 3.2, 0.9)
-			await _wait(0.3)
-		if i == 1:
-			_put(ruth, legs[1][0], legs[1][1])
-			for tread in [9, 4]:
-				main.law.happen("creak", Vector3(16.7, tread * 0.18, 4.3 - (tread - 0.5) * 0.21875), {"db": 14.0, "tint": YELLOW})
-				await _wait(0.5)
-		if i == 2:
-			ruth.pace = 1.5
-			ruth.act = ""
-			ruth.follow(main.stalker.way(ruth.global_position, Vector3(6.6, 0, 0)))
-			await _until(func(): return ruth.nav_path.is_empty(), 7.0)
+			main.sound_sight.pulse(Vector3(-2.4, 1.1, 2.7), 1.4, 3.2, 0.9), 2)
+		if i == 4: # (round what fell from the ceiling)
+			await _walk(ruth, [Vector3(3.2, 0, 1.0), Vector3(2.4, 0, 1.75), Vector3(-0.7, 0, 2.05), legs[4]], 1.5)
 		else:
-			await _walk(ruth, legs[i], 1.5)
+			await _goes(ruth, legs[i], 1.7, 14.0, YELLOW)
 		if i == 3:
 			_loud(voice._mouths["ruth"], 6.0)
 			_look(Vector3(2.6, 1.2, 1.4), 0.8)
@@ -212,7 +225,12 @@ func _knock_her_home() -> void:
 	ruth.step_scale = 1.0
 	_face(ruth, main.player.global_position)
 	_look(_head(ruth), 0.5)
-	main.scanner.feel(ruth, ruth.hand_r.global_position, 9.0)
+	# one arm round each of you
+	var you: Vector3 = main.player.global_position + Vector3(0, 0.95, 0)
+	var arm: Vector3 = you + ((ruth.global_position - you) * Vector3(1, 0, 1)).normalized() * 0.15
+	ruth.hold_at = {true: [arm, {"grip": "cup", "tip": ruth.arms.palm(true), "palm": you - arm, "t": 0.5}], false: [[danny.chest, Vector3(0, 0.02, 0.13)], {"grip": "flat", "tip": ruth.arms.palm(false), "t": 0.6}]}
+	await _wait(0.5)
+	main.scanner.feel(ruth, arm, 9.0, false, 0.45)
 	await voice.say("r_got")
 	await _wait(0.5)
 	# one knock, one hand; and now it is you who counts
@@ -221,12 +239,18 @@ func _knock_her_home() -> void:
 	await _wait_event("use", "E     COUNT", 8.0, Callable(), 12.0)
 	may_use = false
 	cinema.prompt("")
-	main.scanner.feel(danny, danny.head.global_position, 9.0)
+	var on := {"grip": "cup", "tip": main.you.arms.palm(true), "palm": Vector3.DOWN, "t": 0.5}
+	main.you.hold_at[true] = [[danny.head, Vector3(0, 0.215, -0.02)], on.duplicate()] # (your hand, on each of them)
 	_look(_head(danny), 0.4)
+	await _wait(0.4)
+	main.scanner.feel(danny, danny.head.global_position, 9.0, false, 0.4)
 	await voice.say("m_one")
-	main.scanner.feel(ruth, ruth.head.global_position, 9.0)
+	main.you.hold_at[true] = [[ruth.head, Vector3(0.09, 0.1, -0.05)], on.merged({"palm": -ruth.global_basis.x}, true)]
 	_look(_head(ruth), 0.4)
+	await _wait(0.4)
+	main.scanner.feel(ruth, ruth.head.global_position, 9.0, false, 0.4)
 	await voice.say("m_two")
+	main.you.hold_at.erase(true)
 	_look((_head(ruth) + _head(danny)) * 0.5 - Vector3(0, 0.1, 0), 0.5)
 	await voice.say("m_three")
 	await _shot("94b_one_two_three")
@@ -276,6 +300,7 @@ func _smoke(thick: float, seconds: float) -> void:
 			path.append([way[i], i * 1.7])
 		var p := Puff.let_out(main, path, Color(0.42, 0.34, 0.28), 1.0, 0.75, 0.5)
 		p.stream(seconds)
+		p.set_meta("smoke", true)
 		_smokes.append(p)
 
 
@@ -283,6 +308,7 @@ func _smoke(thick: float, seconds: float) -> void:
 func _dances(delta: float) -> void:
 	super(delta)
 	_hot -= delta
+	main.warmth.others = _fires.map(func(f): return [f[0] + Vector3(0, 0.5, 0), 1.3 * f[1]])
 	for f in _fires:
 		var off: Vector3 = main.player.global_position - f[0]
 		off.y = 0.0
@@ -295,20 +321,38 @@ func _dances(delta: float) -> void:
 				_sfx("gasp", main.player.camera.global_position, [], 2.0)
 	if _in_hand.is_empty():
 		return
+	var hand := [main.player, _joined] # (yours, behind you)
+	main.you.hold_at[false] = [hand, {"grip": 0.02, "tip": main.you.arms.fist(false, 0.016), "out": 0.3, "stay": true}]
+	for p in _in_hand:
+		p.hold_at[true] = [hand, {"grip": 0.02, "tip": p.arms.fist(true, 0.016), "out": 0.3, "stay": true}]
+		hand = [p.hand_l, Vector3(0, -0.07, 0)]
 	_hand_t -= delta
 	if _hand_t > 0.0:
 		return
 	_hand_t = 0.2
 	var ahead: Vector3 = main.player.global_position
+	var arm := 0.0
 	for p in _in_hand:
 		var back: Vector3 = p.global_position - ahead
 		back.y = 0.0
-		if back.length() > 0.8:
+		arm = maxf(arm, back.length())
+		if back.length() > 0.62:
 			p.act = ""
-			p.pace = 2.2 if back.length() > 1.7 else 1.4
-			var to := ahead + back.normalized() * 0.6
+			p.pace = clampf(1.0 + (back.length() - 0.6) * 3.0, 1.0, 2.4)
+			var to := ahead + back.normalized() * 0.5
 			p.follow(PackedVector3Array([Vector3(to.x, p.global_position.y, to.z)]))
 		ahead = p.global_position
+	main.player.careful = clampf(1.0 - (arm - 0.8) * 1.6, 0.3, 1.0) # (you go no faster than they can, or your arm tells you)
+
+
+func _hands_let_go() -> void:
+	for p in _in_hand:
+		p.hold_at.erase(true)
+	if not _in_hand.is_empty():
+		main.player.careful = 1.0
+		main.you.hold_at.erase(false)
+	_in_hand.clear()
+	_joined = AT_YOUR_SIDE
 
 
 func _bot_smoke() -> void:

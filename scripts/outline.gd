@@ -30,7 +30,7 @@ static func _collect(mesh: Mesh, to_obj: Transform3D, out: Array) -> void:
 		var a: Vector3 = to_obj * faces[t]
 		var b: Vector3 = to_obj * faces[t + 1]
 		var c: Vector3 = to_obj * faces[t + 2]
-		var n := (b - a).cross(c - a).normalized()
+		var n := (c - a).cross(b - a).normalized() # (front faces are clockwise)
 		var tri := [a, b, c]
 		for k in 3:
 			var p: Vector3 = tri[k]

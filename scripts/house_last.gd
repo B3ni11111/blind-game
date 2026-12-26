@@ -24,7 +24,7 @@ func build(house: Node3D) -> void:
 	h.box(Vector3(118.25, 1.3, 2.1), Vector3(0.5, 2.6, 0.2), House.SOLID, "LastWall")
 	h.box(Vector3(120.72, 1.3, 2.1), Vector3(2.55, 2.6, 0.2), House.SOLID, "LastWall")
 	h.box(Vector3(118.97, 2.35, 2.1), Vector3(0.95, 0.5, 0.2), House.SOLID, "LastWall")
-	h.door(Vector3(118.5, 0, 2.1), 0.95, "LastDoor", 1)
+	h.door(Vector3(118.5, 0, 2.1), 0.95, "LastDoor", -1)
 	_window()
 	# the record player under it, and the paper horn
 	h.paint(House.C_WOOD)

@@ -4,8 +4,8 @@ extends Node
 ##  2. his breath, beside your ear, on the side you are not facing: once. The smell of it drifts in.
 ##  3. your head turns to it. There is a hole in the green, the shape of a man, looking down.
 ##     Your tongue is still yours: click, and you see him that much sooner.
-##  4. his face, in three cuts, each nearer, the jaw further open. Touch is visual, and he is
-##     touching you: it is the sharpest thing you ever see.
+##  4. his face, in three cuts, each nearer, the jaw further open. He roars, straight at you, and
+##     whatever sounds is seen: this close it is the sharpest thing you ever see.
 ##  5. black, in the middle of the sound.
 ## Whoever calls `run` decides what comes after the black.
 
@@ -22,6 +22,7 @@ func run() -> void:
 	main.sound_sight.hush = 1.0
 	main.fear.forced = 0.0
 	main.scanner.start_fade()
+	create_tween().tween_property(main.you, "bright", 0.0, 0.4) # (you have forgotten that you have hands)
 	him.nav_path = PackedVector3Array()
 	him.waypoints.clear()
 	him.visible = false
@@ -76,7 +77,7 @@ func run() -> void:
 	var black: ColorRect = main.cinema._black
 	for c in CUTS:
 		him.scream = c[1]
-		main.scanner.feel(him, him.figure.mouth, 2.0, true)
+		main.scanner.feel(him, him.figure.mouth, 2.0, true, 4.0)
 		await get_tree().process_frame
 		_bring(him, cam, c[0], 0.0)
 		await get_tree().process_frame

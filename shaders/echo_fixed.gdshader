@@ -52,6 +52,8 @@ uniform float trip_on = 0.0;         // while it does, there is nothing else in 
 uniform float trip_beat = 0.0;       // how loud she sings
 uniform vec3 trip_lo = vec3(0.0);
 uniform vec3 trip_hi = vec3(1.0);
+uniform vec3 hole_at = vec3(0.0);    // a hole in a floor (somebody took a board out): its middle
+uniform vec2 hole = vec2(0.0);       // half as long as it is, half as wide
 #include "res://shaders/song.gdshaderinc"
 #include "res://shaders/fire_light.gdshaderinc"
 
@@ -232,6 +234,7 @@ void vertex() {
 		float keep = exp(-length(to_cam) * smoke * (0.5 + 0.9 * smoothstep(0.5, 2.2, wpos.y)));
 		v_light *= mix(keep, 1.0, clamp(best / max(v_light, 1e-4), 0.0, 1.0));
 	}
+	if (hole.x > 0.0 && all(lessThan(abs(wpos - hole_at), vec3(hole.x, 0.03, hole.y)))) v_light = 0.0;
 	if (trip_on > 0.5) {
 		float there;
 		wpos = let_go(wpos, h, hash(wpos.xy * 5.3 + wpos.z * 2.9), there);

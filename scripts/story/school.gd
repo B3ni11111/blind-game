@@ -52,6 +52,7 @@ func _school() -> void:
 
 ## Ten past three. A loud place is a bright place, and then it goes home.
 func _the_bell() -> void:
+	_class_door(true)
 	main.place_player(Vector3(64.6, 0.05, 0.95), Vector3(70.0, 0, -0.5), true)
 	_hush(0.0, 0.5)
 	_everybody(true)
@@ -71,9 +72,9 @@ func _the_bell() -> void:
 	cinema.black(0.0, 0.08)
 	for c in _crowd:
 		c[1].base_db = 5.0
-	_runs(0, 0.7, [Vector3(60.7, 0, -0.35), Vector3(66, 0, -0.45), Vector3(75.8, 0, -0.35), Vector3(80, 0, -0.5)], 2.3)
-	_runs(1, 1.3, [Vector3(62.6, 0, 1.15), Vector3(63.7, 0, 0.0), Vector3(75.8, 0, 0.35), Vector3(80, 0, 0.6)], 2.25)
-	_runs(2, 2.2, [Vector3(60.7, 0, 0.35), Vector3(64.0, 0, 0.3), Vector3(75.8, 0, 0.1), Vector3(80, 0, 0.0)], 2.5)
+	_runs(0, 0.0, School.ROUND + [Vector3(61.2, 0, 0.1), Vector3(66, 0, 0.12), Vector3(75.8, 0, -0.3), Vector3(80, 0, -0.5)], 2.3)
+	_runs(1, 2.0, [Vector3(61.5, 0, 2.15), Vector3(62.5, 0, 2.1), Vector3(62.7, 0, 1.1), Vector3(63.9, 0, 0.1), Vector3(75.8, 0, 0.35), Vector3(80, 0, 0.6)], 2.25)
+	_runs(2, 2.3, School.ROUND + [Vector3(61.2, 0, 0.3), Vector3(64.0, 0, 0.25), Vector3(75.8, 0, 0.1), Vector3(80, 0, 0.0)], 2.5)
 	await _wait(0.75)
 	await _shot("01a_the_bell")
 	await _wait(1.7)
@@ -82,11 +83,11 @@ func _the_bell() -> void:
 	await _shot("01b_a_loud_place_is_a_bright_place")
 	voice.say("n_loud")
 	await _wait(2.4)
-	for k in [[3, 0.2, 0.9], [4, -0.35, 1.05]]:
-		_runs(k[0], 0.4 * (k[0] - 3), [main.kids[k[0]].global_position, Vector3(69.5, 0, k[1]), Vector3(75.8, 0, k[1]), Vector3(80, 0, k[1])], k[2])
+	for k in [[4, -0.35, 1.05], [3, 0.2, 0.9]]:
+		_runs(k[0], 0.8 * (4 - k[0]), [main.kids[k[0]].global_position, Vector3(69.5, 0, k[1]), Vector3(75.8, 0, k[1]), Vector3(80, 0, k[1])], k[2])
 	await _wait(3.2)
-	_runs(0, 0.0, [Vector3(60.7, 0, 0.0), Vector3(66, 0, -0.2), Vector3(75.8, 0, -0.35), Vector3(80, 0, -0.5)], 2.1)
-	_runs(1, 0.8, [Vector3(60.7, 0, 0.45), Vector3(66, 0, 0.1), Vector3(75.8, 0, 0.35), Vector3(80, 0, 0.6)], 2.2)
+	_runs(0, 0.0, School.ROUND + [Vector3(61.2, 0, 0.0), Vector3(66, 0, -0.2), Vector3(75.8, 0, -0.35), Vector3(80, 0, -0.5)], 2.4)
+	_runs(1, 0.6, School.ROUND + [Vector3(61.2, 0, 0.4), Vector3(66, 0, 0.1), Vector3(75.8, 0, 0.35), Vector3(80, 0, 0.6)], 2.4)
 	# and out they go, and the light goes with them
 	_look(Vector3(75.0, 1.3, 0.0), 1.6)
 	for i in _crowd.size():
@@ -96,7 +97,6 @@ func _the_bell() -> void:
 	await _wait(6.4)
 	await _shot("01c_out_they_go")
 	await _wait(3.4)
-	_yard_doors(false)
 	create_tween().tween_method(main.scanner.set_loud, 1.0, 0.0, 1.4)
 	await _wait(1.0)
 	_everybody(false)
@@ -112,7 +112,11 @@ func _rings() -> void:
 func _runs(k: int, wait: float, way: Array, pace: float) -> void:
 	await _wait(wait)
 	var kid: Node3D = main.kids[k]
-	_put(kid, way[0], way[1])
+	await _until(func(): return kid.nav_path.is_empty(), 5.0) # (not before the last one who looked like that has gone)
+	if not kid.visible or kid.global_position.distance_to(way[0]) > 0.1:
+		_put(kid, way[0], way[1])
+	kid.watch = null
+	kid.hold_at = {}
 	await _walk(kid, way.slice(1), pace)
 	_away(kid)
 
@@ -148,6 +152,12 @@ func _yard_doors(open: bool) -> void:
 			main.house.toggle_door(d)
 
 
+func _class_door(open: bool) -> void:
+	var d := _prop("ClassDoor")
+	if bool(d.get_meta("open")) != open:
+		main.house.toggle_door(d)
+
+
 func _knocks(n: int, at: Vector3, kind := "locker_knock", parts := [], db := 0.0) -> void:
 	for i in n:
 		_sfx(kind, at, parts, db)
@@ -160,18 +170,21 @@ func _his_bag(store: StaticBody3D) -> void:
 	_put(danny, Vector3(70.15, 0, -0.45), School.LAST_LOCKER)
 	var dummy: Node3D = main.kids[1]
 	_put(dummy, School.DUMMY, School.DOOR, "still")
+	var ball := _prop("GymBall")
+	ball.global_transform = Transform3D(Basis(), School.BALL)
 	dummy.scale = Vector3.ONE * 1.12
 	await _wait(0.1)
 	dummy.process_mode = Node.PROCESS_MODE_DISABLED # (not even a breath)
 	dummy.life.process_mode = Node.PROCESS_MODE_DISABLED
-	danny.hold_at = {true: School.LAST_LOCKER + Vector3(0, 0, 0.05)}
 	if from == "bag":
 		main.place_player(Vector3(67.5, 0.05, 0.3), Vector3(70.0, 0, -0.5), true)
-		cinema.black(0.0, 0.3)
-	await _knocks(2, School.LAST_LOCKER, "locker_knock", [danny], 3.0)
-	await _look(_head(danny), 1.0)
+	_class_door(false)
 	await _wait(0.7)
-	await _knocks(2, School.LAST_LOCKER, "locker_knock", [danny], 3.0)
+	cinema.black(0.0, 0.4)
+	await _raps(danny, 2, School.LAST_LOCKER, "locker_knock", [], 3.0)
+	await _look(_head(danny), 1.0)
+	await _wait(0.5)
+	await _raps(danny, 2, School.LAST_LOCKER, "locker_knock", [], 3.0)
 	voice.say("d_here")
 	await _shot("02_danny_knocks")
 	main.release_player()
@@ -183,7 +196,7 @@ func _his_bag(store: StaticBody3D) -> void:
 		t += get_process_delta_time()
 		if t > 4.0:
 			t = 0.0
-			_knocks(2, School.LAST_LOCKER, "locker_knock", [danny], 3.0)
+			_raps(danny, 2, School.LAST_LOCKER, "locker_knock", [], 3.0)
 			if bot:
 				await _bot_go(Vector3(69.0, 0, 0.3))
 	cinema.prompt("")
@@ -231,11 +244,15 @@ func _his_bag(store: StaticBody3D) -> void:
 	await _wait(0.5)
 	# feet, in the corridor. Somebody thinks this is funny
 	var door_at := School.DOOR + Vector3(0.47, 1.1, 0.0)
-	_put(main.kids[2], Vector3(74.6, 0, -0.3), Vector3(71.5, 0, -0.9))
-	_put(main.kids[0], Vector3(75.4, 0, 0.2), Vector3(71.5, 0, -0.9))
-	_walk(main.kids[0], [Vector3(72.2, 0, 0.1)], 2.0)
+	var yard: StaticBody3D = _prop("SchoolDoorL")
+	_put(main.kids[2], Vector3(77.2, 0, 0.45), Vector3(71.5, 0, 0.45))
+	_put(main.kids[0], Vector3(78.1, 0, 0.45), Vector3(71.5, 0, 0.45))
+	main.house.toggle_door(yard) # they come in out of the rain
+	get_tree().create_timer(2.0, false).timeout.connect(func(): main.house.toggle_door(yard))
+	await _wait(0.5)
+	_walk(main.kids[0], [Vector3(75.6, 0, 0.45), Vector3(72.2, 0, 0.1)], 2.1)
 	_walk(danny, [Vector3(70.6, 0, 0.3)], 1.8)
-	await _walk(main.kids[2], [Vector3(71.9, 0, -0.95)], 2.2)
+	await _walk(main.kids[2], [Vector3(75.4, 0, 0.4), Vector3(71.9, 0, -0.95)], 2.2)
 	_look(door_at, 0.35)
 	main.house.toggle_door(store)
 	await _wait(0.35)
@@ -245,11 +262,11 @@ func _his_bag(store: StaticBody3D) -> void:
 	_sfx("unlock", door_at, [store], 4.0)
 	await voice.say("k_dark")
 	for k in [[2, 2.4], [0, 2.2]]:
-		_walk(main.kids[k[0]], [Vector3(66.0, 0, 0.1), Vector3(60.6, 0, 0.0)], k[1])
+		_walk(main.kids[k[0]], [Vector3(66.0, 0, 0.1), School.ROUND[1], School.ROUND[0]], k[1])
 	voice.say("d_hey")
 	_hush(0.75, 2.0)
 	await _wait(2.4)
-	_walk(danny, [Vector3(64.0, 0, -0.2), Vector3(61.0, 0, 0.0)], 2.2)
+	_walk(danny, [Vector3(64.0, 0, -0.2), School.ROUND[1]], 2.2) # after them, as far as the corner
 	await _wait(3.4)
 	for k in [0, 2]:
 		_away(main.kids[k])
@@ -257,14 +274,10 @@ func _his_bag(store: StaticBody3D) -> void:
 	# nothing happens. Then something rolls
 	await _wait(3.2)
 	await _rolls()
-	await _wait(3.0)
-	_put(danny, Vector3(66.0, 0, 0.0), Vector3(71.0, 0, 0))
-	await _walk(danny, [Vector3(71.45, 0, -0.75)], 2.3)
+	await _wait(1.6)
+	await _walk(danny, [Vector3(62.0, 0, 0.1), Vector3(70.0, 0, 0.1), Vector3(71.45, 0, -0.75)], 2.3)
 	_face(danny, door_at)
-	danny.hold_at = {true: door_at}
-	await _wait(0.2)
-	await _knocks(2, door_at, "knock", [store], 2.0)
-	danny.hold_at = {}
+	await _raps(danny, 2, door_at, "knock", [store], 2.0)
 	_look(door_at, 0.8)
 	await voice.say("d_key")
 	may_use = true
@@ -281,15 +294,13 @@ func _his_bag(store: StaticBody3D) -> void:
 				break
 		if t > 7.0:
 			t = 0.0
-			_knocks(2, door_at, "knock", [store], 2.0)
+			_raps(danny, 2, door_at, "knock", [store], 2.0)
 		if bot and t > 1.5:
 			await _bot_go(Vector3(71.5, 0, -2.4))
 			await _look(door_at, 0.3)
 			_press(KEY_E)
 	may_use = false
 	cinema.prompt("")
-	_away(main.kids[1])
-	main.kids[1].scale = Vector3.ONE * 0.84
 	await _shot("06_knock_back")
 	await _wait(0.5)
 	store.remove_meta("locked")
@@ -331,11 +342,10 @@ func _find_his_bag() -> void:
 				print("ERROR: the bot could not pick up the bag")
 				_seen["bag"] = 1
 	cinema.prompt("")
-	main.sound_sight.stop_smelling([apple])
-	for n in [bag, apple]:
-		main.scanner.forget(n)
-		n.global_position.y = -30.0
-	_sfx("cloth", main.player.global_position + Vector3(0, 0.8, 0), [], 4.0)
+	# up it comes, and it stays at your side until he has it again
+	await main.take(bag)
+	_sfx("cloth", bag.global_position + Vector3(0, 0.4, 0), [bag], 4.0)
+	main.live.touch(apple, 2.6) # (through the cloth)
 	await _wait(0.8)
 	await voice.say("n_apple")
 
@@ -346,7 +356,12 @@ func _rolls() -> void:
 	var at: Vector3 = main.player.global_position
 	var x := clampf(at.x - 0.2, 70.9, 72.9)
 	var stops := Vector3(x, 0.0, clampf(at.z - 0.75, -5.6, -2.4))
-	var a := Vector3(70.75, 0.95, -4.3)
+	var a := School.BALL + Vector3(0.34, 0, 0)
+	_sfx("land_soft", ball.global_position, [ball], -6.0) # (something has let go of it)
+	var off := create_tween().set_parallel()
+	off.tween_property(ball, "global_position", a, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	off.tween_property(ball, "rotation:z", -0.34 / 0.12, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await off.finished
 	for hop in [[Vector3(70.95, 0, -4.2), 0.42, 0.0], [Vector3(71.15, 0, -4.1), 0.34, 0.22], [Vector3(71.25, 0, -4.05), 0.22, 0.08]]:
 		var from_: Vector3 = a
 		var tw := create_tween()
@@ -357,11 +372,10 @@ func _rolls() -> void:
 	_look(a, 0.7)
 	var roll := create_tween().set_parallel()
 	roll.tween_property(ball, "global_position", stops, 3.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	roll.tween_property(ball, "rotation:z", -(stops - a).length() / 0.12, 3.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	for i in 5:
-		main.live.touch(ball, 0.8)
-		_sfx("land_soft", ball.global_position, [ball], -2.0 - 2.0 * i)
-		await _wait(0.6)
+	roll.tween_property(ball, "rotation:z", ball.rotation.z - (stops - a).length() / 0.12, 3.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	for i in 9: # (it is there for as long as it can be heard)
+		_sfx("land_soft", ball.global_position, [ball], 0.0 - 1.5 * i)
+		await _wait(0.34)
 
 
 ## What he wanted to know, and what he teaches you for it.
@@ -369,12 +383,21 @@ func _the_knocks() -> void:
 	_face(danny, main.player.global_position)
 	await _look(_head(danny), 0.8)
 	# you give him the bag. His hand comes back too quickly
-	_sfx("cloth", danny.global_position + Vector3(0, 0.9, 0), [], 2.0)
-	danny.hold_at = {true: main.player.global_position + (danny.global_position - main.player.global_position) * 0.45 + Vector3(0, 0.85, 0)}
-	await _wait(0.8)
-	main.scanner.feel(danny, danny.hand_r.global_position, 1.8)
+	var bag := _prop("SchoolBag")
+	if main.held != bag: # (tests)
+		_bag_to(School.BAG)
+		main.take(bag)
+	var between: Vector3 = main.player.global_position.lerp(danny.global_position, 0.5) + Vector3(0, 0.78, 0)
+	var gives: Array = main.you.with(bag, bag.get_meta("holder").right, between)
+	gives[1]["t"] = 0.6
+	main.you.hold_at = {bag.get_meta("holder").right: gives}
+	_sfx("cloth", between, [bag], 2.0)
 	await _wait(0.45)
-	danny.hold_at = {}
+	await _takes(danny, bag, true, 0.5)
+	main.you.hold_at = {}
+	main.scanner.feel(danny, danny.hand_r.global_position, 1.8, false, 0.42) # your fingers, and his wrist
+	await _wait(0.45)
+	danny.hold(bag, false)
 	danny.life.flinch()
 	await _shot("07_his_wrist")
 	await _wait(0.5)
@@ -397,11 +420,9 @@ func _the_knocks() -> void:
 	await voice.say("d_code")
 	for k in [["d_one", 1], ["d_two", 2], ["d_three", 3]]:
 		_face(danny, School.LAST_LOCKER)
-		danny.hold_at = {true: School.LAST_LOCKER + Vector3(0.1, 0, 0.05)}
 		_look(School.LAST_LOCKER, 0.5)
-		await _wait(0.45)
-		await _knocks(k[1], School.LAST_LOCKER, "locker_knock", [danny], 3.0)
-		danny.hold_at = {}
+		await _wait(0.3)
+		await _raps(danny, k[1], School.LAST_LOCKER, "locker_knock", [], 3.0)
 		_face(danny, main.player.global_position)
 		_look(_head(danny), 0.5)
 		if k[1] == 3:
@@ -425,6 +446,8 @@ func _the_knocks() -> void:
 	voice.say("n_danny")
 	await _wait(6.4)
 	await cinema.black(1.0, 2.0)
+	_away(main.kids[1])
+	main.kids[1].scale = Vector3.ONE * 0.84
 	await _wait(0.4)
 	danny.watch = null
 	main.player.seated = false
@@ -451,8 +474,9 @@ func _you_knock(n: int, again: String) -> void:
 				_seen.erase("use")
 				count += 1
 				quiet = 0.0
-				_sfx("locker_knock", School.LAST_LOCKER + Vector3(-0.36, 0, 0), [], 1.0)
-				main.scanner.add_touch(School.LAST_LOCKER + Vector3(-0.36, 0, -0.01), 0.5, 1.0)
+				main.you.knocks(School.LAST_LOCKER + Vector3(-0.36, 0, 0), Vector3.BACK, func():
+					_sfx("locker_knock", School.LAST_LOCKER + Vector3(-0.36, 0, 0), [], 1.0)
+					main.scanner.add_touch(School.LAST_LOCKER + Vector3(-0.36, 0, -0.01), 0.5, 1.0))
 				if count >= n:
 					cinema.prompt("")
 		_look(_head(danny), 0.5)
@@ -460,7 +484,7 @@ func _you_knock(n: int, again: String) -> void:
 			break
 		danny.life.shake_head()
 		await _wait(0.4)
-		await _knocks(n, School.LAST_LOCKER, "locker_knock", [danny], 3.0)
+		await _raps(danny, n, School.LAST_LOCKER, "locker_knock", [], 3.0)
 		await voice.say(again)
 	cinema.prompt("")
 	may_use = false
@@ -490,6 +514,7 @@ func _blue_steps(store: StaticBody3D) -> void:
 	_hush(0.15, 0.6)
 	create_tween().tween_method(main.scanner.set_loud, 0.0, 0.26, 1.5) # (they are still out there, in the yard)
 	main.prints = 3.2
+	_yard_doors(true)
 	cinema.bars(true)
 	if from == "blue":
 		main.place_player(Vector3(64.6, 0.05, 0.95), Vector3(70.0, 0, 0), true)
@@ -497,8 +522,8 @@ func _blue_steps(store: StaticBody3D) -> void:
 	main.player.led_speed = 1.0
 	main.player.led = PackedVector3Array([Vector3(66.0, 0.05, 0.1)])
 	# the last of them go by
-	_runs(BEN, 0.1, [Vector3(60.7, 0, -0.7), Vector3(66.0, 0, -0.85), Vector3(73.5, 0, -0.6)], 1.35)
-	_runs(TOM, 1.0, [Vector3(60.7, 0, 0.9), Vector3(66.0, 0, 1.05), Vector3(73.5, 0, 0.7)], 1.3)
+	_runs(BEN, 0.0, School.ROUND + [Vector3(61.0, 0, -0.7), Vector3(66.0, 0, -0.74), Vector3(75.8, 0, -0.35), Vector3(81.0, 0, -0.6)], 1.7)
+	_runs(TOM, 0.7, School.ROUND + [Vector3(61.0, 0, 0.8), Vector3(66.0, 0, 1.05), Vector3(75.8, 0, 0.35), Vector3(81.0, 0, 0.7)], 1.65)
 	await _wait(1.6)
 	_look(Vector3(69.5, 0.35, 0.0), 1.4)
 	await voice.say("n_steps")
@@ -506,22 +531,22 @@ func _blue_steps(store: StaticBody3D) -> void:
 	main.player.seated = true
 	# and three who think you don't know. One of them is on his toes
 	danny.step_scale = 0.8
-	for p in [[lily, 60.9, 0.9], [sam, 60.7, -0.95], [danny, 61.6, -0.5]]:
-		_put(p[0], Vector3(p[1], 0, p[2]), Vector3(66, 0, p[2]))
-	_carried[bag] = [danny, "back"]
+	for p in [[lily, 58.95, -2.5], [sam, 58.5, -3.0], [danny, 59.0, -3.5]]:
+		_put(p[0], Vector3(p[1], 0, p[2]), School.ROUND[1])
+	danny.hold(bag, true, {"kind": "back", "at_once": true})
 	main.prints = 4.5
-	_walk(lily, [Vector3(65.8, 0, 1.1), Vector3(68.2, 0, 0.9)], 1.5)
-	_walk(sam, [Vector3(66.0, 0, -1.1), Vector3(68.2, 0, -0.9)], 1.55)
-	_walk(danny, [Vector3(65.4, 0, -0.75), Vector3(67.2, 0, -0.45), Vector3(68.7, 0, 0.0)], 1.0)
-	await _wait(1.7)
+	_walk(lily, [School.ROUND[1], Vector3(61.4, 0, 0.8), Vector3(65.8, 0, 1.1), Vector3(68.2, 0, 0.9)], 1.7)
+	_walk(sam, [School.ROUND[1], Vector3(61.2, 0, -0.65), Vector3(66.0, 0, -0.74), Vector3(68.2, 0, -0.74)], 1.7)
+	_walk(danny, [School.ROUND[1], Vector3(61.4, 0, -0.5), Vector3(65.4, 0, -0.72), Vector3(67.2, 0, -0.45), Vector3(68.7, 0, 0.0)], 1.35)
+	await _wait(3.4)
 	await voice.say("n_except")
-	await _until(func(): return danny.nav_path.is_empty() and sam.nav_path.is_empty() and lily.nav_path.is_empty(), 6.0)
+	await _until(func(): return danny.nav_path.is_empty() and sam.nav_path.is_empty() and lily.nav_path.is_empty(), 9.0)
 	await _shot("01e_blue_steps")
 	# round they go
 	_walk(danny, [Vector3(68.0, 0, 0.45), Vector3(67.8, 0, 1.0)], 1.1)
 	await _walk(lily, [Vector3(68.9, 0, 0.6), Vector3(68.5, 0, 0.0)], 1.6)
 	_walk(sam, [Vector3(67.4, 0, -0.5), Vector3(67.5, 0, 0.3), Vector3(67.9, 0, 1.0)], 1.7)
-	await _walk(danny, [Vector3(68.9, 0, 0.8), Vector3(69.0, 0, -0.5), Vector3(68.0, 0, -1.0)], 1.35)
+	await _walk(danny, [Vector3(68.9, 0, 0.8), Vector3(69.0, 0, -0.5), Vector3(68.0, 0, -0.76)], 1.35)
 	await _until(func(): return sam.nav_path.is_empty(), 4.0)
 	for p in [danny, lily, sam]:
 		_face(p, main.player.global_position)
@@ -550,7 +575,7 @@ func _blue_steps(store: StaticBody3D) -> void:
 	_giggles(SAM)
 	await _wait(1.3)
 	for k in [[lily, 1.0], [sam, 0.4]]:
-		_runs(LILY if k[0] == lily else SAM, 0.2, [k[0].global_position, Vector3(71.0, 0, k[1]), Vector3(75.8, 0, k[1] * 0.5)], 1.5)
+		_runs(LILY if k[0] == lily else SAM, 0.2, [k[0].global_position, Vector3(71.0, 0, k[1]), Vector3(75.8, 0, k[1] * 0.35), Vector3(81.0, 0, k[1])], 1.5)
 	danny.step_scale = 1.0
 	_walk(danny, [Vector3(67.5, 0, -0.35)], 1.0)
 	_after(danny, func(): return danny.nav_path.is_empty(), 3.0)
@@ -578,10 +603,7 @@ func _on_his_spot(p: Node3D) -> void:
 
 
 func _hops(p: Node3D, to: Vector3) -> void:
-	var here: Vector3 = p.global_position
-	var tw := create_tween()
-	tw.tween_method(func(k: float): p.global_position = here.lerp(to, k) + Vector3(0, 0.3 * 4.0 * k * (1.0 - k), 0), 0.0, 1.0, 0.36)
-	await tw.finished
+	await p.hop(to, 0.24)
 	for right in [true, false]:
 		main._on_step(to + p.global_basis * Vector3(0.08 if right else -0.08, 0, 0), right, p)
 	await _wait(0.16)
@@ -609,24 +631,31 @@ func _he_limps() -> void:
 func _they_take_his_bag(store: StaticBody3D, bag: Node3D) -> void:
 	var tom: Node3D = main.kids[TOM]
 	var ben: Node3D = main.kids[BEN]
-	_put(tom, Vector3(61.2, 0, -0.5), Vector3(67, 0, -0.4))
-	_put(ben, Vector3(60.6, 0, 0.4), Vector3(67, 0, 0.4))
-	_walk(ben, [Vector3(66.4, 0, 1.15), Vector3(71.0, 0, 0.3)], 2.2)
+	_put(tom, School.ROUND[0], School.ROUND[1])
+	_put(ben, School.ROUND[0] + Vector3(-0.4, 0, -0.8), School.ROUND[1])
+	_walk(ben, [School.ROUND[1], Vector3(61.2, 0, 0.4), Vector3(66.4, 0, 1.1), Vector3(71.0, 0, 0.3)], 2.3)
 	voice.say("tm_fetch")
-	await _walk(tom, [Vector3(65.6, 0, -0.8), danny.global_position + Vector3(-0.35, 0, -0.35)], 2.3)
+	await _walk(tom, [School.ROUND[1], Vector3(61.0, 0, -0.5), Vector3(65.6, 0, -0.74), danny.global_position + Vector3(-0.35, 0, -0.35)], 2.3)
+	_face(tom, danny.global_position)
+	await _takes(tom, bag, true, 0.32)
 	_sfx("cloth", danny.global_position + Vector3(0, 0.8, 0), [], 6.0)
-	_carried[bag] = [tom, Vector3(0.06, -0.47, 0.0), true]
 	danny.life.flinch()
 	_after(tom, func(): return tom.nav_path.is_empty(), 5.0)
 	main.house.toggle_door(store)
 	get_tree().create_timer(0.7, false).timeout.connect(func(): voice.say("d_giveit"))
 	await _walk(tom, [Vector3(69.5, 0, -0.35), Vector3(71.4, 0, -0.75)], 2.3)
 	_face(tom, Vector3(72.0, 0, -5.0))
-	_carried.erase(bag)
 	_walk(danny, [Vector3(69.0, 0, -0.1), Vector3(70.5, 0, -0.4)], 2.0)
-	await _flies(bag, Vector3(72.6, 0.3, -4.6), 0.6, 0.35, Vector3(2.0, 4.0, 0.0))
-	_sfx("land_soft", Vector3(72.6, 0.1, -4.6), [], 8.0)
-	_sfx("bump", Vector3(73.4, 0.2, -4.6), [], 8.0)
+	tom.hold_at[true] = [tom.global_position + Vector3(-0.35, 0.75, 0.3), {"t": 0.3}] # he swings it back, and lets go
+	await _wait(0.3)
+	tom.hold_at[true] = [tom.global_position + Vector3(0.1, 1.1, -0.6), {"t": 0.2, "hard": 2.0}]
+	await _wait(0.2)
+	tom.let_go(bag)
+	tom.hold_at = {}
+	await _flies(bag, School.BAG + Vector3(-0.7, 0.12, 0.6), 0.55, 0.35, Vector3(1.2, 2.2, 0.0))
+	_sfx("land_soft", bag.global_position, [bag], 8.0)
+	await _flies(bag, School.BAG, 0.28, 0.06, Vector3(0, deg_to_rad(24.0), 0))
+	_sfx("bump", School.BAG + Vector3(0, 0.2, 0), [bag], 8.0)
 	await _shot("01i_fetch")
 	_bag_to(School.BAG)
 	main.house.toggle_door(store)
@@ -634,13 +663,12 @@ func _they_take_his_bag(store: StaticBody3D, bag: Node3D) -> void:
 	_sfx("slam", School.DOOR + Vector3(0.47, 1.1, 0.0), [store], -5.0)
 	for k in [[TOM, 0.3], [BEN, -0.2]]:
 		_giggles(k[0])
-		_runs(k[0], 0.25, [main.kids[k[0]].global_position, Vector3(75.7, 0, k[1])], 2.3)
+		_runs(k[0], 0.25, [main.kids[k[0]].global_position, Vector3(75.8, 0, k[1]), Vector3(82.0, 0, k[1])], 2.3)
 	await _wait(1.6)
 	create_tween().tween_method(main.scanner.set_loud, 0.26, 0.0, 2.6)
 	_look(Vector3(75.0, 1.2, 0.0), 1.5)
 	await _wait(1.6)
 	await cinema.black(1.0, 0.9)
+	_yard_doors(false)
 	await voice.say("n_home")
 	main.place_player(Vector3(66.0, 0.05, 0.1), Vector3(75.0, 0, 0), true)
-	await _wait(0.7)
-	cinema.black(0.0, 0.4)

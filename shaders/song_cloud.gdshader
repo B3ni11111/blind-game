@@ -37,7 +37,7 @@ void vertex() {
 	k *= song_left(p) * (wisp_ ? 0.5 * smoothstep(0.25, 1.1, -vc.z) / (0.5 + 1.3 * open) : 1.0);
 	vc.xy += VERTEX.xy * size;
 	v_at = (INV_VIEW_MATRIX * vc).xyz;
-	v_c = vec4(hue_turn(born.rgb, (fract(one * 5.3) - 0.5) * 6.0 * song_many), k * (1.0 + 0.6 * song_many));
+	v_c = vec4(not_green(hue_turn(born.rgb, (fract(one * 5.3) - 0.5) * 6.0 * song_many)), k * (1.0 + 0.6 * song_many));
 	v_wisp = wisp_ ? 1.0 : 0.0;
 	v_seed = one;
 	POSITION = k > 0.003 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);

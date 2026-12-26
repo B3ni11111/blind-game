@@ -18,6 +18,7 @@ const MEN := 6
 var main: Node
 var burn := 0.0                  # how strongly it burns (0: out, 0.15: embers, 1: a good fire)
 var flare := 0.0                 # something fell into it: dies away by itself
+var now := 0.0                   # how strong it is this very moment (warmth.gd)
 var candle: Node3D = null        # a small flame, when that is all the light there is
 var arm: Node = null             # whose raised left arm is to be seen on the walls (an npc)
 var player: AudioStreamPlayer3D
@@ -121,6 +122,7 @@ func _process(delta: float) -> void:
 	# it never holds still, and so nothing it shows does
 	var k := 0.84 + 0.1 * sin(_t * 9.1 + sin(_t * 3.7) * 2.0) + 0.06 * sin(_t * 23.0 + sin(_t * 5.3) * 3.0)
 	var power := (minf(burn, 1.4) * k + 0.55 * flare) if burn > 0.01 else 0.0
+	now = power
 	var from := _light + Vector3(sin(_t * 6.3) * 0.02, 0.05 * minf(burn + flare, 1.5) + sin(_t * 8.7) * 0.015, cos(_t * 7.1) * 0.015)
 	var fall := 0.13
 	var free := 0.0

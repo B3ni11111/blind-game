@@ -8,7 +8,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://shaders/figure.gdshaderinc"
 #include "res://shaders/reached.gdshaderinc"
-uniform vec4 caught[54];       // the bones at the moment of the click
+uniform vec4 caught[102];      // the bones at the moment of the click
 uniform float now = 0.0;
 uniform float t0 = 0.0;        // when the wave left you
 uniform float wave_speed = 12.0;

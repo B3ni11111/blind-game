@@ -35,3 +35,11 @@
 - A headless run has no pictures: "save_png on a null value" there is not a bug.
 - `play.bat` must keep its CRLF line ends.
 - **Run a changed scene once with `--walk`.** A bot that jumps from place to place never notices that a piece of wood lies under a car. Nothing the story waits for may be out of reach, and whoever searches too long gets help.
+- `Engine.time_scale` slows no sound: `AudioServer.playback_speed_scale` does (`letters.gd`).
+- A shader that writes `POSITION` itself has y pointing down in Forward+: `at.y *= sign(PROJECTION_MATRIX[1][1]);`.
+- To run after all tweens and before drawing, `call_deferred` from inside a tween callback (`main.gd::_last`): your hands, smells and flat outlines are placed there, and a transform set there needs `force_update_transform()`.
+- A MultiMesh can carry data: an instance's matrix and `INSTANCE_CUSTOM` are 16 numbers per dot (`feast.gd`).
+- A lambda shares the Array it captured, but `out += [...]` makes a new one: use `append_array`.
+- In `held.gd`, `away` is the side that looks out of the palm, `out` is how far the elbow points out.
+- The law check (`--law`) reports faults that are not there when the computer is busy: two or three chapters at a time, at speed 2.
+- Files of our own: `.body` (u32 header length, JSON header, dots of 16 floats, verts of 14, tris of 3 int32), `.face` (int32 W and H, deflated half floats RGBA, calm and smiling), `.tree` (int32 count, deflated floats, 16 a dot).

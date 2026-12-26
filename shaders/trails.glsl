@@ -43,6 +43,11 @@ vec3 hue_turn(vec3 c, float a) {
 	return max(c * cos(a) + cross(g, c) * sin(a) + g * dot(g, c) * (1.0 - cos(a)), 0.0);
 }
 
+vec3 not_green(vec3 c) { // (shaders/song.gdshaderinc: the same)
+	float g = max(c.g - max(c.r, c.b), 0.0);
+	return c.r > c.b ? vec3(c.r + g, c.g - 0.3 * g, c.b) : vec3(c.r, c.g - 0.3 * g, c.b + g);
+}
+
 void main() {
 	ivec2 at = ivec2(gl_GlobalInvocationID.xy);
 	if (any(greaterThanEqual(at, ivec2(k.size)))) return;
@@ -64,6 +69,7 @@ void main() {
 	}
 	float peak = max(now.r, max(now.g, now.b)); // too bright is not white here: it stays a colour
 	now = max(mix(vec3(dot(now, vec3(0.3, 0.5, 0.2))), now, 1.0 + k.vivid), 0.0);
+	now = not_green(now);
 	float after = max(now.r, max(now.g, now.b));
 	now *= min(peak, 0.75 + 0.45 * (1.0 - exp(-max(peak - 0.75, 0.0) * 1.3))) / max(after, 1e-4);
 	vec2 swim = vec2(sin(q.y * 6.3 + k.time * 0.8) + sin(q.y * 13.0 - k.time * 0.5) * 0.4, cos(q.x * 5.1 - k.time * 0.65) + cos(q.x * 11.0 + k.time * 0.7) * 0.4) * k.warp;
@@ -76,6 +82,6 @@ void main() {
 	old.g = texture(stayed, on + 0.5).g;
 	old.b = texture(stayed, on * (1.0 + k.split) + 0.5).b;
 	if (any(greaterThan(abs(on), vec2(0.5)))) old = vec3(0.0);
-	old = max(hue_turn(old, k.hue) * k.stay - 0.0012, 0.0);
+	old = not_green(max(hue_turn(old, k.hue) * k.stay - 0.0012, 0.0));
 	imageStore(stays, at, vec4(max(now, old), 1.0));
 }

@@ -33,7 +33,7 @@ const LILY := 3
 const SAM := 4
 
 
-const FART := Color(0.62, 0.82, 0.1)
+const FART := Color(0.8, 0.56, 0.07) # (green is what somebody else smells of)
 
 
 const QUITE := 0.34               # how loud (and so how bright) a class is that is being quiet
@@ -81,8 +81,8 @@ func _the_lesson() -> void:
 	voice.say("t_monday")
 	for i in [LILY, BEN, SAM, TOM]:
 		var kid: Node3D = main.kids[i]
-		_sfx("chair_scrape", kid.global_position + Vector3(0.1, 0.05, 0), [], 0.0)
 		kid.life.hold = false
+		kid.hold_at = {}
 		_walk(kid, [Vector3(kid.global_position.x + 0.1, 0, lerpf(kid.global_position.z, 4.6, 0.45)), Vector3(63.4, 0, 3.9), Vector3(62.6, 0, 2.2)], 1.9)
 		await _wait(0.16)
 	await _wait(1.5)
@@ -117,6 +117,10 @@ func _class_sits_down() -> void:
 		var x: float = School.ROWS[seats[i][0]] + School.BEHIND
 		_put(kid, Vector3(x, {LILY: 0.075, SAM: 0.045}.get(i, 0.0), School.AISLES[seats[i][1]]), Vector3(x - 1.0, 0, School.AISLES[seats[i][1]]), "sit")
 	_put(danny, Vector3(School.YOURS.x, 0, 3.9), Vector3(60, 0, 3.9), "sit")
+	var orange := _prop("Orange") # (in her lap, where nobody can see it)
+	orange.global_position = School.ORANGE
+	main.kids[LILY].hold(orange, false, {"at_once": true})
+	main.kids[LILY].hold_at = {false: main.kids[LILY].with(orange, false, School.ORANGE)}
 	var she: Node3D = main.kids[TEACHER]
 	she.scale = Vector3.ONE * 1.1
 	_put(she, Vector3(60.82, 0, 5.4), Vector3(60, 0, 5.4))
@@ -135,13 +139,11 @@ func _bag_to(at: Vector3, turn := 24.0) -> void:
 	if not apple.has_meta("in_bag"):
 		apple.reparent(bag, true)
 		apple.set_meta("in_bag", apple.transform)
-		apple.set_meta("carried", true) # (its smell goes where it goes)
-	_carried.erase(bag)
+	_put_away("SchoolBag") # (out of whoever's hands it is in)
 	main.scanner.forget(bag)
 	main.scanner.forget(apple)
 	bag.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), at)
 	apple.transform = apple.get_meta("in_bag")
-	apple.get_meta("smell_source").gain = 1.0
 
 
 # --- How a bat sees -----------------------------------------------------------
@@ -200,7 +202,7 @@ func _writes(first: int, last: int, speed: float) -> void:
 
 # --- Smells have colours -----------------------------------------------------------
 
-const SMELLS := {"Orange": 5.0, "TeacherMug": 24.0, "BagApple": 1.2}
+const SMELLS := {"Orange": 5.0, "TeacherMug": 24.0, "OldGum": 4.0}
 
 
 ## How much you notice what the room smells of (0: you were not paying attention).
@@ -215,45 +217,53 @@ func _smell_strength(to: float, seconds: float) -> void:
 
 func _who_has_an_orange() -> void:
 	var note := _prop("DannysNote")
-	note.global_position = Vector3(65.72, 0.724, 4.02)
 	_look(_head(danny), 0.9)
-	danny.hold_at = {false: note.global_position}
-	await _wait(0.5)
+	await _out_of_pocket(danny, note, false, 0.6)
 	_sfx("cloth", note.global_position, [note], 2.0)
-	create_tween().tween_property(note, "global_position", Vector3(65.78, 0.724, 4.42), 0.7).set_trans(Tween.TRANS_SINE)
-	_look(Vector3(65.78, 0.72, 4.42), 0.8)
-	main.live.touch(note, 5.0)
-	await _wait(0.8)
-	danny.hold_at = {}
+	_look(Vector3(65.82, 0.72, 4.4), 0.8)
+	get_tree().create_timer(0.35, false).timeout.connect(func(): _sfx("cloth", note.global_position, [], 0.0))
+	await _lays(danny, note, Transform3D(Basis(Vector3.UP, 0.2), Vector3(65.82, 0.724, 4.4)), 0.8)
+	_sfx("cloth", note.global_position, [note], 3.0)
 	may_use = true
 	await _wait_event("use", "E     TAKE THE NOTE")
 	may_use = false
-	var cam: Camera3D = main.player.camera
+	await main.take(note)
 	_sfx("cloth", note.global_position, [note], 0.0)
-	main.live.touch(note, 30.0)
-	await _flies(note, cam.global_position + Vector3(-0.42, -0.17, -0.02), 0.45, 0.03, Vector3(1.0, 0.3, 0.2))
 	_look(_head(danny), 0.8)
+	main.you.at_your_head(true, Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(0.05, -0.135, -0.3)), 0.8)
 	await voice.say("d_note")
+	# (all there is on it, to you, is that somebody has folded it)
+	var side: Basis = main.player.global_basis
+	var over := {"grip": "flat", "tip": main.you.arms.tips(false), "palm": side * Vector3(0, -0.85, -0.5), "aim": side * Vector3(0.75, 0.1, -0.65), "stay": true}
+	for k in [-0.03, 0.022, -0.012]:
+		main.you.hold_at[false] = [[note, Vector3(k, 0.004, 0.0)], over.merged({"t": 0.45})]
+		await _wait(0.47)
+	_shot("00d0_your_fingers")
 	await voice.say("m_note")
+	main.you.hold_at.clear()
 	await _wait(0.5)
 	await voice.say("d_oh")
 	await _shot("00d_a_note")
 	await voice.say("d_says")
+	_sfx("cloth", note.global_position, [note], -2.0)
+	await main.you.pockets(note)
+	_you_let_go()
 	_put_away("DannysNote")
-	_look(Vector3(62.5, 1.1, 5.0), 1.6)
+	_look(Vector3(62.5, 1.1, 4.62), 1.6) # (between all of them: you have to turn to find any)
 	_smell_strength(1.0, 3.0)
 	var o: Vector3 = School.ORANGE
 	_scent = Puff.let_out(main, [[o, 0.0], [o + Vector3(0.12, 0.3, -0.1), 1.6], [Vector3(63.75, 1.15, 5.45), 4.0], [Vector3(64.5, 1.42, 4.95), 6.6],
 		[Vector3(65.2, 1.36, 4.5), 9.0], [Vector3(65.75, 1.22, 4.15), 11.2], [_head(danny) + Vector3(-0.1, 0, 0), 13.5]], Color(1.0, 0.42, 0.03), 0.9, 0.2, 0.0)
 	_scent.stream(2.5)
+	_scent.of = _prop("Orange")
 	await voice.say("n_smells")
 	await _shot("00e_smells_have_colours")
 	# whatever you turn to tells you what it is. Only one of them is an orange
-	var lines := ["", "n_coffee", "n_danapple"]
+	var lines := ["", "n_coffee", "n_gum"]
 	var known := {}
 	_peels()
 	while true:
-		var i := await _turn_to(func(): return [School.ORANGE + Vector3(0, 0.12, 0), School.COFFEE + Vector3(0, 0.15, 0), _prop("BagApple").global_position + Vector3(0, 0.08, 0)],
+		var i := await _turn_to(func(): return [School.ORANGE + Vector3(0, 0.12, 0), School.COFFEE + Vector3(0, 0.15, 0), School.GUM],
 			"MOUSE     FIND THE ORANGE", 0.55, 8.0, known)
 		if i == 0:
 			break
@@ -266,19 +276,64 @@ func _who_has_an_orange() -> void:
 	main.kids[LILY].glance(danny.head, 2.5)
 	await _wait(0.5)
 	await voice.say("l_shh")
+	await _halves()
 	_smell_strength(0.3, 3.0)
-	_scent.fade(4.0)
+	if is_instance_valid(_scent):
+		_scent.fade(4.0)
+
+
+## Half of it she is going to eat herself. But one slice comes over her shoulder, without a word, and
+## Danny gives it to you: that is how you learn what a taste looks like (taste.gd).
+func _halves() -> void:
+	var lily: Node3D = main.kids[LILY]
+	var slice := _prop("OrangeSlice")
+	await _wait(0.5)
+	slice.global_position = lily.hand_r.global_position
+	lily.hold(slice, true, {"at_once": true})
+	var over := {"front": Vector3(0.24, 1.02, -0.12)}
+	lily.life.act_out([{"t": 0.45, "r": over, "look": Vector3(0, 0, 0)}, {"t": 0.5}])
+	_look(Vector3(64.6, 1.15, 5.1), 0.5)
+	await _wait(0.42)
+	lily.let_go(slice)
+	_sfx("cloth", slice.global_position, [slice], 0.0)
+	if slice.has_meta("smell_source"): # (it flies past under your nose: you see it by its smell)
+		slice.get_meta("smell_source").gain = 6.0
+	var desk := Vector3(65.86, 0.735, 3.98)
+	get_tree().create_timer(0.3, false).timeout.connect(func(): _look(desk + Vector3(0, 0.12, 0), 0.4))
+	await _flies(slice, desk, 0.66, 0.34, Vector3(6.28, 1.9, 0.0))
+	_sfx("land_soft", desk, [slice], 0.0)
+	await _wait(0.35)
+	await _takes(danny, slice, true, 0.5)
+	_look(_head(danny), 0.6)
+	var to_him: Vector3 = ((danny.global_position - main.player.global_position) * Vector3(1, 0, 1)).normalized()
+	danny.glance(main.player.camera, 3.0)
+	danny.hold_at = {true: danny.with(slice, true, main.player.camera.global_position + to_him * 0.33 + Vector3(-0.1, -0.2, 0))}
+	await voice.say("d_slice")
+	may_use = true
+	await _wait_event("use", "E     EAT IT", 7.0, Callable(), 14.0)
+	may_use = false
+	cinema.prompt("")
+	await main.you.takes(slice) # (out of his fingers)
+	danny.hold_at = {}
+	_look(Vector3(62.5, 1.1, 4.7), 1.2)
+	await _in_your_mouth(slice)
+	await _you_eat("orange", 6, [[0.75, "00f1_sour"], [3.0, "00f2_and_then_sweet"]])
+	await voice.say("n_taste")
 
 
 ## Under her desk, with one thumb.
 func _peels() -> void:
 	var lily: Node3D = main.kids[LILY]
+	var thumb := {"tip": lily.arms.tips(true), "grip": "pinch", "palm": Vector3(-0.7, -0.6, 0.0)}
 	for k in 7:
 		if _seen.has("fart"):
 			return
-		lily.life.act_out([{"t": 0.5, "r": School.ORANGE + Vector3(0.03, 0, 0), "l": School.ORANGE + Vector3(-0.03, 0, 0), "look": Vector3(-0.3, -0.3, 0)},
-			{"t": 0.45, "r": School.ORANGE + Vector3(0.05, 0.04, 0.02), "l": School.ORANGE + Vector3(-0.03, 0, 0), "begin": ["scratch", -2.0]}])
-		await _wait(1.6)
+		var on := thumb.duplicate() # a piece of the peel, and round to the next
+		on["at"] = School.ORANGE + Vector3(-0.012, 0.036, -0.018)
+		var off := thumb.duplicate()
+		off["at"] = School.ORANGE + Vector3(0.015, 0.06, -0.035)
+		lily.life.act_out([{"t": 0.5, "r": on, "look": Vector3(-0.3, -0.3, 0)}, {"t": 0.5, "r": off, "begin": ["scratch", -2.0]}, {"t": 0.6}])
+		await _wait(1.7)
 
 
 # --- Somebody did ----------------------------------------------------------------
@@ -342,10 +397,63 @@ func _somebody_did() -> void:
 	Puff.let_out(main, [[from_, 0.0], [from_ + Vector3(0.3, 0.05, 0.02), 0.6], [from_ + Vector3(0.45, 0.4, 0.1), 3.5], [from_ + Vector3(0.4, 0.8, 0.4), 8.0]], FART, 0.22, 0.3, 0.2)
 	await _wait(1.0)
 	await voice.say("tm_chair2")
+	await _in_your_hand()
 	_everybody_laughs(true)
 	await _wait(1.2)
 	await _shot("00j_everybody")
 	await _wait(1.6)
+
+
+const GOLD := [Color(1.0, 0.8, 0.28), Color(1.0, 0.48, 0.16), Color(1.0, 0.95, 0.72)]
+
+## Nobody may laugh, and everybody is about to. Danny has your hand under the desk, and writes into it
+## what the two of you are trying not to do. (It is how you talk where nobody may talk. It comes back.)
+func _in_your_hand() -> void:
+	for p in [main.kids[BEN], main.kids[LILY], main.kids[SAM]]: # lips together, and the shoulders shake
+		var held := [{"t": randf_range(0.05, 0.3)}]
+		for i in 60: # (until somebody bursts)
+			held += [{"t": 0.12, "lean": 0.24, "look": Vector3(-0.3, 0, 0)}, {"t": 0.12, "lean": 0.17, "look": Vector3(-0.28, 0, 0)}]
+		p.life.act_out(held)
+	var palm := Vector3(66.0, 0.72, 4.36) # (on your knee, under the desk)
+	danny.watch = main.player.camera
+	danny.hold_at = {false: [palm + Vector3(0, 0.02, 0), {"grip": "point", "tip": danny.arms.tips(false), "aim": Vector3(-0.35, -1.0, 0.5), "t": 0.5}]}
+	main.you.hold_at = {true: [palm - Vector3(0.034, 0.012, -0.006), {"grip": "flat", "tip": main.you.arms.palm(true), "palm": Vector3.UP, "aim": Vector3(-1.0, 0.0, 0.15), "t": 0.6, "stay": true}]}
+	_look(palm + Vector3(0, 0.02, 0), 0.9)
+	_zoom(38.0, 1.3)
+	await _wait(0.6)
+	main.scanner.feel(danny, palm, 7.0, true, 0.24)
+	var tip := {"grip": "point", "tip": danny.arms.tips(false), "aim": Vector3(-0.35, -1.0, 0.5)}
+	var writes := func(strokes: Array) -> void: # one stroke after the other. What he draws you feel, and what you feel you see
+		for s: Array in strokes:
+			danny.hold_at = {false: [palm + Vector3(s[0].x, 0.014, s[0].y), tip.merged({"t": 0.16})]}
+			await _wait(0.17)
+			danny.hold_at = {false: [palm + Vector3(s[1].x, 0.002, s[1].y), tip.merged({"t": 0.3})]}
+			for i in 6:
+				await _wait(0.045)
+				var a: Vector2 = s[0].lerp(s[1], i / 6.0)
+				var b: Vector2 = s[0].lerp(s[1], (i + 1) / 6.0)
+				main.live.feel_line(PackedVector3Array([palm + Vector3(a.x, 0.003, a.y), palm + Vector3(b.x, 0.003, b.y)]), 3.2, 5.0)
+	var said := _saying("n_palm")
+	await _wait(1.2)
+	await writes.call([[Vector2(-0.032, 0.02), Vector2(0.03, 0.02)], [Vector2(0.0, 0.02), Vector2(0.0, -0.02)], [Vector2(-0.032, -0.02), Vector2(0.03, -0.02)]]) # H
+	await _shot("00j_in_your_hand")
+	await _until(func(): return said[0], 8.0)
+	_zoom(75.0, 0.7)
+	await _look(_head(danny) - Vector3(0, 0.05, 0), 0.6)
+	var out := func(i: int) -> void: # it gets out of them by the nose, one after the other
+		var p: Node3D = [danny, main.kids[BEN], main.kids[SAM], main.kids[LILY]][i % 4]
+		_sfx("gasp" if i % 3 == 1 else "giggle", _head(p), [], -2.0)
+	await _letter("H", {"colours": GOLD, "goal": func(): return _head(danny) - Vector3(0, 0.03, 0), "wide": Vector2(0.24, 0.2), "beats": 88.0, "far": 2.4, "goes": [0.26, out]})
+	_sfx("giggle", main.player.camera.global_position - Vector3(0, 0.12, 0), [], 1.0) # (that was you)
+	_sfx("giggle", _head(danny), [], -1.0)
+	_laughs(danny)
+	writes.call([[Vector2(0.03, 0.024), Vector2(-0.032, 0.0)], [Vector2(-0.032, 0.0), Vector2(0.03, -0.024)], [Vector2(0.008, 0.013), Vector2(0.008, -0.013)]]) # A
+	_look(Vector3(64.3, 1.0, 4.3), 0.7)
+	await _wait(1.45)
+	danny.hold_at = {}
+	danny.watch = null
+	main.you.hold_at.clear()
+	await _letter("A", {"colours": GOLD, "goal": Vector3(64.3, 1.1, 4.4), "wide": Vector2(1.9, 0.3), "beats": 124.0, "big": 0.56, "light": 1.3, "far": 6.0, "goes": [0.17, out]})
 
 
 ## She opens the little window. You are the only one who can watch what that does.
@@ -357,11 +465,11 @@ func _the_window() -> void:
 	_after(she, func(): return she.nav_path.is_empty(), 7.0)
 	await _walk(she, [Vector3(61.0, 0, 7.15), Vector3(64.9, 0, 7.2)], 1.25)
 	_face(she, School.VENT + Vector3(-0.3, 0, 0))
-	she.hold_at = {true: School.VENT + Vector3(-0.35, 0.1, -0.08)}
-	await _wait(0.6)
-	_sfx("door_creak", School.VENT, [], -5.0)
-	create_tween().tween_property(_prop("ClassVent"), "rotation:x", -0.6, 0.8).set_trans(Tween.TRANS_SINE)
-	main.scanner.forget(_prop("VentPane"))
+	var vent := _prop("ClassVent")
+	she.hold_at = {true: [[vent, Vector3(-0.35, 0.03, -0.03)], {"grip": "cup", "tip": she.arms.tips(true)}]} # (it goes where the window goes)
+	await _wait(0.8)
+	_sfx("door_creak", School.VENT, [_prop("VentPane")], -5.0)
+	create_tween().tween_property(vent, "rotation:x", -0.6, 0.8).set_trans(Tween.TRANS_SINE)
 	await _wait(0.8)
 	she.hold_at = {}
 	_cloud.turn([[Vector3(65.1, 1.42, 5.1), 1.5], [ben.global_position + Vector3(0.25, 1.25, -0.25), 4.2], [ben.global_position + Vector3(0.1, 1.3, 0.1), 7.0],

@@ -30,12 +30,12 @@ const KINDS := {
 	"slam": [7.0, 2.6, 7.0], "burp": [-5.0, 1.4, 1.2],
 	# a body
 	"cloth": [-15.0, 1.2, 0.7], "scratch": [-17.0, 1.2, 0.5], "sniff": [-14.0, 1.2, 0.6], "bump": [-12.0, 1.2, 0.9],
-	"gasp": [-12.0, 1.0, 0.0], "body_fall": [4.0, 2.6, 5.0], "stab": [2.0, 2.0, 1.2], "pain": [2.0, 2.6, 3.0],
+	"gasp": [-12.0, 1.0, 0.6], "body_fall": [4.0, 2.6, 5.0], "stab": [2.0, 2.0, 1.2], "pain": [2.0, 2.6, 3.0],
 	# doors
 	"door_open": [-6.0, 2.0, 2.4], "door_close": [-3.0, 2.0, 2.8], "door_creak": [0.0, 2.4, 3.0], "door_locked": [-3.0, 2.0, 1.8],
 	"unlock": [0.0, 2.2, 1.5], "knock": [-1.0, 2.0, 2.0], "locker_knock": [-3.0, 2.0, 2.0], "locker": [-2.0, 2.2, 2.6], "wardrobe": [-6.0, 2.0, 1.8],
 	# things
-	"phone_lift": [-9.0, 1.4, 0.8], "hum_ruth": [-7.0, 1.6, 0.8], "flick": [-20.0, 1.0, 0.0], "sleeve": [-13.0, 1.2, 0.6], "needle_down": [-8.0, 1.2, 0.7], "needle_off": [4.0, 2.4, 3.0],
+	"phone_lift": [-9.0, 1.4, 0.8], "hum_ruth": [-7.0, 1.6, 0.8], "flick": [-20.0, 1.0, 0.35], "sleeve": [-13.0, 1.2, 0.6], "needle_down": [-8.0, 1.2, 0.7], "needle_off": [4.0, 2.4, 3.0],
 	"keys_jingle": [-4.0, 2.6, 1.6], "power_cut": [3.0, 2.6, 5.0], "swing": [-3.0, 3.0, 2.0],
 	"land_mug": [0.0, 1.8, 1.8], "land_glass": [0.0, 1.8, 1.8], "land_metal": [3.0, 2.0, 2.2], "land_keys": [0.0, 1.8, 1.6],
 	"land_plastic": [-4.0, 1.6, 1.4], "land_soft": [-10.0, 1.4, 1.0], "land_ball": [-5.0, 1.6, 1.4],
@@ -183,7 +183,8 @@ func _fly(f: Dictionary, delta: float) -> void:
 	f.t += delta
 	f.v += Vector3.DOWN * GRAVITY * delta
 	var step: Vector3 = f.v * delta
-	live.touch(o, 0.12) # you follow it down
+	if f.yours and f.t < 0.2: # (it has only just left your fingers. In the air nothing can be heard of it, or seen)
+		live.touch(o, 0.12)
 	var q := PhysicsRayQueryParameters3D.create(o.global_position, o.global_position + step + step.normalized() * 0.03, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():

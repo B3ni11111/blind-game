@@ -4,7 +4,7 @@
 //   column 0: normal, column 1: bone numbers, column 2: weight 1, weight 2, spacing / 12 mm,
 //   column 3: position.  INSTANCE_CUSTOM: random, kind, how open it is (1 = not in a fold), dirt.
 // Kinds: 0 skin, 1 cloth, 2 hair, 3 eye, 4 the wooden leg, 5 trim, 6 shoe, 7 teeth.
-uniform vec4 bones[54];        // 18 bones, three rows each: from the sculpture to the world
+uniform vec4 bones[102];       // 34 bones at most, three rows each: from the sculpture to the world
 uniform float tremble = 0.0;   // fear: the dots shake (0..1)
 uniform float jaw = 0.0;       // how far the mouth is open (radians): teeth show only then
 

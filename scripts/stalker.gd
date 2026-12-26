@@ -140,8 +140,12 @@ func way(from: Vector3, pos: Vector3) -> PackedVector3Array:
 	var path := NavigationServer3D.map_get_path(_map, from, pos, true)
 	# the mesh floats a little above the floor: put every point on the ground
 	var space := house.get_world_3d().direct_space_state
+	var chairs: Array[RID] = [] # (somebody has pushed one back: nobody climbs over it, story/stage.gd goes round it)
+	for n: CollisionObject3D in house.get_tree().get_nodes_in_group("chairs"):
+		chairs.append(n.get_rid())
 	for i in path.size():
 		var q := PhysicsRayQueryParameters3D.create(path[i] + Vector3(0, 0.4, 0), path[i] - Vector3(0, 0.6, 0), 0b101)
+		q.exclude = chairs
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			path[i] = hit.position

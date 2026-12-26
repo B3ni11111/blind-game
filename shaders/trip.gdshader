@@ -19,7 +19,8 @@ uniform float age_b = 0.0;
 uniform float morph = 1.0;
 uniform float level = 0.0;
 uniform float fly = 0.0;                                // how far you have flown along the tune (m)
-uniform vec4 kick[4];                                   // your clicks: where, and how long ago (w)
+uniform vec4 kick[8];                                   // your clicks: where, and how long ago (w)...
+uniform float kick_k[8];                                // ...and how strong
 varying vec3 v_col;
 varying float v_soft;
 
@@ -31,8 +32,10 @@ vec2 sung(float ago) {
 	return texture(tune, vec2(max(s, 0.0) / tune_len, 0.5)).rg;
 }
 
-vec3 ink(float n, float turn) {
-	vec3 h = clamp(abs(fract(hue + 0.46 * n + turn + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+vec3 ink(float n, float turn) { // (scripts/song.gd, colour(): the same)
+	float q = fract(hue + 0.46 * n + turn);
+	if (q > 0.13 && q < 0.5) q = q < 0.32 ? 0.13 + (q - 0.13) * 0.21 : 0.5 - (0.5 - q) * 0.22;
+	vec3 h = clamp(abs(fract(q + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
 	return pow(mix(vec3(1.0), h, 0.86), vec3(1.7));
 }
 
@@ -174,7 +177,8 @@ void form(int f, vec4 r, float age, out vec3 p, out vec3 c, out float a, out flo
 			s = 1.15;
 		} else {
 			p = pos + dir * len * r.z * grown + ball * (0.05 * pow(0.55, lvl) + (lvl > 4.5 ? 0.07 : 0.0));
-			c = lvl > 4.5 ? mix(vec3(0.1, 0.75, 0.2), ink(m.x, 0.1), 0.35) : mix(vec3(0.9, 0.85, 1.0), ink(m.x, lvl * 0.09), 0.82);
+			c = lvl > 4.5 ? mix(vec3(0.75, 0.8, 1.0), ink(m.x, 0.1), 0.5) : mix( // (no green leaves: green is something else)
+				vec3(0.9, 0.85, 1.0), ink(m.x, lvl * 0.09), 0.82);
 			a = (0.2 + 0.55 * m.y) * grown;
 		}
 		p.x += 0.05 * sin(t * 0.8 + p.y * 1.3 + n) * p.y;
@@ -209,12 +213,12 @@ void vertex() {
 		p.y += w * 0.7 * (r.z - 0.2);
 	}
 	p += mid;
-	for (int i = 0; i < 4; i++) { // your clicks go through it all, a ring each
+	for (int i = 0; i < 8; i++) { // your clicks go through it all, a ring each
 		if (kick[i].w > 4.0) continue;
 		vec3 d = p - kick[i].xyz;
 		float l = length(d);
 		float g = l - kick[i].w * 5.0;
-		float w = exp(-g * g * 2.2 - kick[i].w * 0.9);
+		float w = kick_k[i] * exp(-g * g * 2.2 - kick[i].w * 0.9);
 		p += d / max(l, 0.05) * w * 0.3;
 		a += w * 1.1 * (0.3 + 0.7 * r.w);
 	}

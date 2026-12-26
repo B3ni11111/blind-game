@@ -19,6 +19,9 @@ const godot = [process.env.GODOT, join(homedir(), 'Downloads/Godot_v4.5.1-stable
 const [seconds, ...all] = process.argv.slice(2);
 const flags = all.filter((f) => f !== '--headless');
 const blind = all.includes('--headless') ? ['--headless'] : [];
+// (nothing to draw: as many frames as it takes for each of them to be 1/60 s of the game, however fast it runs)
+const speed = Number(flags.find((f) => f.startsWith('--speed='))?.slice(8) ?? 1);
+const fps = blind.length ? Math.round(60 * Math.max(1, speed)) : 60;
 const noise = /Unreferenced static|string_name\.cpp|leaked at exit|paged_allocator|PagedAllocator|^Godot|^Vulkan|^\s*$|^t=|resources still in use/;
 // Which place in the row of little windows is free: each run holds a port on this computer while it lasts.
 const place = (n) => new Promise((done) => {
@@ -26,7 +29,7 @@ const place = (n) => new Promise((done) => {
 });
 const slot = blind.length ? 0 : await place(0);
 // (it opens off the screen, without the focus, and then takes its place: menu.gd, `_little_window`)
-const game = spawn(godot, [...blind, '--path', root, '--audio-driver', 'Dummy', '--max-fps', '60', '--resolution', '640x360', '--position', '8000,8000', '--', ...flags, `--slot=${slot}`],
+const game = spawn(godot, [...blind, '--path', root, '--audio-driver', 'Dummy', '--max-fps', `${fps}`, '--resolution', '640x360', '--position', '8000,8000', '--', ...flags, `--slot=${slot}`],
 	{ stdio: ['ignore', 'pipe', 'pipe'] });
 const said = new Set();
 for (const pipe of [game.stdout, game.stderr]) {

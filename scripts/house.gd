@@ -107,13 +107,18 @@ func _ready() -> void:
 	Props.axe(self, "Axe", Vector3(0, -30, 0)).remove_from_group("grabbable")
 	Props.coin(self, "Coin", Vector3(0, -30, 0))
 	Props.basket(self, "WoodBasket", Vector3(0, -30, 0)).set_meta("tell", "basket")
-	for i in 3:
+	for i in 8: # (three that fly past you, and his halves: story/wood.gd)
 		Props.half_log(self, "WoodPiece%d" % i, Vector3(0, -30, 0))
 	paint(C_WOOD)
-	interactive(cyl(Vector3(0, -30, 0), 0.085, 0.3, SOLID, "WoodWhole"))
+	for i in 4:
+		interactive(cyl(Vector3(0, -30, 0), 0.075, 0.3, SOLID, "WoodWhole%d" % i))
 	food(Props.school_bag(self, "DannysBag", Vector3(0, -30, 0)), Color(1.0, 0.16, 0.1))
 	interactive(sph(Vector3(0, -30, 0), 0.036, SOLID, "BakedApple"))
 	Props.shoes(self, "YourShoes", Vector3(0, -30, 0), C_RED).remove_from_group("grabbable")
+	Props.towel(self, "Towel", Vector3(0, -30, 0))
+	Props.matchstick(self, "Match", Vector3(0, -30, 0))
+	Props.matchbox(self, "MatchBox", Vector3(0, -30, 0))
+	Props.keys(self, "HisKeys", Vector3(0, -30, 0)).remove_from_group("grabbable")
 	preload("res://scripts/house_last.gd").new().build(self)
 	_register_rooms()
 
@@ -428,15 +433,15 @@ func _build_living_room() -> void:
 
 	# Dining table, four chairs, fruit bowl
 	table(Vector3(1.5, 0.75, -1.4), Vector3(1.6, 0.05, 0.9))
-	chair(Vector3(1.05, 0, -0.65))
-	chair(Vector3(1.95, 0, -0.65))
-	chair(Vector3(1.05, 0, -2.15), 180)
-	chair(Vector3(1.95, 0, -2.15), 180)
+	for c in [["SeatMara", Vector3(1.05, 0, -0.65), 0], ["SeatDanny", Vector3(1.95, 0, -0.65), 0], ["SeatFather", Vector3(1.05, 0, -2.15), PI], ["SeatRuth", Vector3(1.95, 0, -2.15), PI]]:
+		var seat := Props.chair(self, c[0], c[1], C_WOOD) # (people push them back when they get up)
+		seat.rotation.y = c[2]
+		seat.set_meta("home", seat.transform)
 	paint(C_WHITE)
 	cyl(Vector3(1.5, 0.81, -1.4), 0.16, 0.07, HOLLOW, "FruitBowl")
 	paint(C_RED)
-	food(sph(Vector3(1.45, 0.86, -1.38), 0.04, SOLID, "Apple"), Color(1.0, 0.15, 0.12))
-	food(sph(Vector3(1.56, 0.86, -1.43), 0.04, SOLID, "Apple"), Color(1.0, 0.15, 0.12))
+	sph(Vector3(1.45, 0.86, -1.38), 0.04, SOLID, "Apple") # (an apple smells of nothing until somebody has bitten it)
+	sph(Vector3(1.56, 0.86, -1.43), 0.04, SOLID, "Apple")
 	paint(Color(0.9, 0.8, 0.25))
 	var banana := food(cyl(Vector3(1.5, 0.87, -1.32), 0.018, 0.17, SOLID, "Banana"), Color(1.0, 0.9, 0.2))
 	banana.rotation_degrees = Vector3(0, 30, 80)
@@ -568,6 +573,13 @@ func record_player(at: Vector3, tag := "") -> void:
 	paint(C_METAL)
 	interactive(cyl(Vector3(0, 0.0, 0.1), 0.006, 0.21, SOLID, "ToneArmRod", arm)).rotation_degrees.x = 90
 	interactive(box(Vector3(0, -0.004, 0.21), Vector3(0.022, 0.014, 0.036), SOLID, "ToneArmHead", arm))
+	var knob := Node3D.new() # how loud (story/her_song.gd)
+	knob.name = "LoudKnob" + tag
+	knob.position = at + Vector3(0.15, 0.052, 0.17)
+	knob.rotation.z = 2.0
+	add_child(knob)
+	interactive(cyl(Vector3(0, 0, 0.011), 0.023, 0.022, SOLID, "LoudKnobTop" + tag, knob)).rotation_degrees.x = 90
+	interactive(box(Vector3(0, 0.013, 0.025), Vector3(0.005, 0.018, 0.006), SOLID, "LoudKnobRidge" + tag, knob))
 
 
 func _build_hallway() -> void:
@@ -904,23 +916,22 @@ func food(body: StaticBody3D, smell: Color) -> StaticBody3D:
 	return body
 
 
-## A dinner plate on the kitchen table: fried chicken and broccoli.
+## A dinner plate on the kitchen table: fried chicken, and something pale that was boiled for too long.
+## (Nothing to eat is ever green: that is what he smells of.)
 func _dinner(at: Vector3) -> void:
 	paint(C_WHITE)
 	cyl(at, 0.14, 0.015, SOLID, "DinnerPlate")
 	var orange := Color(1.0, 0.55, 0.12)
-	var green := Color(0.35, 0.95, 0.3)
+	var pale := Color(0.78, 0.66, 0.36)
 	paint(Color(0.75, 0.45, 0.15))
 	for k in 2: # drumsticks: a fat end and a thin bone
 		var d := Vector3(at.x - 0.05, at.y + 0.035, at.z - 0.04 + k * 0.07)
 		food(box(d, Vector3(0.08, 0.045, 0.055), SOLID, "FriedChicken"), orange)
 		var bone := food(cyl(d + Vector3(0.065, -0.01, 0.0), 0.009, 0.06, SOLID, "ChickenBone"), orange)
 		bone.rotation_degrees.z = 90
-	paint(Color(0.2, 0.5, 0.18))
-	for k in 3: # broccoli florets: a stalk and a bushy head
-		var b := Vector3(at.x + 0.06, at.y + 0.022, at.z - 0.05 + k * 0.045)
-		food(cyl(b, 0.008, 0.03, SOLID, "BroccoliStalk"), green)
-		food(sph(b + Vector3(0, 0.03, 0), 0.022, SOLID, "Broccoli"), green)
+	paint(Color(0.7, 0.64, 0.45))
+	for k in 4: # boiled potatoes
+		food(sph(at + Vector3(0.05 + 0.032 * (k % 2), 0.026, -0.055 + k * 0.034), 0.021, SOLID, "Potato"), pale)
 
 
 # --- Rooms (how sound travels) -----------------------------------------------

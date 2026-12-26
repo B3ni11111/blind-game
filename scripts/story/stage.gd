@@ -23,6 +23,7 @@ extends Node
 ## --from=<scene> begins in the middle of a chapter).
 
 const Blood := preload("res://scripts/blood.gd")
+const Letters := preload("res://scripts/letters.gd")
 
 
 const F := 2.7
@@ -52,9 +53,11 @@ var breath: AudioStreamPlayer3D
 var dread: AudioStreamPlayer
 var tension: AudioStreamPlayer
 var once: AudioStreamPlayer
+var letters: Letters
 var bot := false
 var only := false          # tests: this chapter, then stop
 var shots := ""
+var last_shot := ""           # (tests: the last picture that was taken, or would have been)
 var may_use := false
 var from := ""                # (tests: begin in the middle of a chapter, at this scene)
 var may_leave_hide := true
@@ -73,11 +76,12 @@ var _fight_light
 
 ## Whoever talks turns their face to whoever they talk to: you, unless it is one of these.
 func _someone_speaks(who: String, id: String, on: bool) -> void:
+	main.song.under = on and main.Voice.stream_for(id) != null # (their record makes room for a voice)
 	var p: Node3D = {"father": father, "danny": danny, "ruth": ruth}.get(who)
 	if p == null:
 		return
 	var at: Node3D = {"f_plate": ruth.head, "f_room": ruth.head, "f_hear": danny.head, "r_slipped": father.head, "r_leave": father.head,
-		"r_eleven": danny.head, "d_toast": ruth.head, "r_toast": danny.head, "d_voices": ruth.head, "r_oranges": null, "r_chipmunk": danny.head,
+		"r_eleven": danny.head, "d_toast": ruth.head, "r_toast": danny.head, "d_voices": ruth.head, "r_oranges": null,
 		"f_water": ruth.head, "f_only": ruth.head, "d_notallowed": ruth.head, "r_onesong": danny.head, "r_dance": danny.head, "d_okay": null, "f_tree": null, "f_fetch": danny.head, "f_give": danny.head, "f_no": ruth.head, "r_no": null, "f_two": danny.head, "f_cold": ruth.head, "d_car": null, "d_dog": null, "r_what": danny.head, "d_shecan": ruth.head, "r_kid": danny.head,
 		"f_shoes": null, "f_weather": null, "f_stairs": null, "d_me": null, "f_glass": null, "f_drop": danny.head, "f_short": danny.head, "f_school": ruth.head, "r_thatone": null,
 		"d_mom": null, "d_count": null, "r_wake": null, "f_pipes": null}.get(id, main.player.camera)
@@ -189,8 +193,16 @@ func _goal(text: String, done: Callable, shown := 8.0) -> void:
 			cinema.prompt("")
 
 
+## (Not a timer: those ring when everybody has moved already, and what changes then is seen one frame
+## before the hands, the smell and the shadow know about it.)
 func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, false).timeout
+	var left := seconds
+	while true:
+		await get_tree().process_frame
+		if not get_tree().paused:
+			left -= get_process_delta_time()
+		if left <= 0.0:
+			return
 
 
 func _until(cond: Callable, limit := 60.0) -> void:
@@ -200,7 +212,45 @@ func _until(cond: Callable, limit := 60.0) -> void:
 		t += get_process_delta_time()
 
 
+## Everything gets slow, and a letter stands in it. You press it, it bursts, and time runs on
+## (letters.gd: `how`). Where its sparks go they light the place up.
+func _letter(which: String, how := {}) -> bool:
+	if bot:
+		_finds_it(which, how.get("bot", OS.find_keycode_from_string(which)))
+	if how.has("goes"):
+		_meanwhile(how["goes"][0], how["goes"][1])
+	var pressed: bool = await letters.hold(which, how)
+	var at = how.get("goal")
+	at = at.call() if at is Callable else at
+	var eyes: Node3D = get_viewport().get_camera_3d()
+	main.sound_sight.pulse(at if at is Vector3 else eyes.global_position - eyes.global_basis.z, (1.0 if pressed else 0.4) * float(how.get("light", 0.9)), float(how.get("far", 4.5)), 1.2)
+	return pressed
+
+
+## What goes on while a letter stands there: every so often, and as slowly as everything else.
+func _meanwhile(every: float, what: Callable) -> void:
+	await _wait(every * 0.2)
+	var i := 0
+	while letters.standing != "":
+		what.call(i)
+		i += 1
+		await _wait(every)
+
+
+func _finds_it(which: String, key: int) -> void: # (the test player needs a moment to find the key, and takes pictures: does it move?)
+	var before := last_shot
+	for i in 3:
+		await get_tree().create_timer(0.9 if i == 0 else 0.7, true, false, true).timeout
+		await _shot("%s_%s%d" % [before, which, i + 1])
+	await get_tree().create_timer(0.2, true, false, true).timeout
+	_press(key)
+	await get_tree().create_timer(0.22, true, false, true).timeout
+	await _shot("%s_%s_sparks" % [before, which])
+	last_shot = before
+
+
 func _shot(name: String) -> void:
+	last_shot = name
 	if shots != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		print("shot %s, %d fps" % [name, Engine.get_frames_per_second()])
@@ -218,6 +268,9 @@ func _reset() -> void:
 	main.stalker.enabled = false
 	main.fear.npc = null
 	voice.quiet()
+	letters.drop()
+	main.taste.stop()
+	main.warmth.stops()
 	hum.stop()
 	_breathe()
 	_fight.stop()
@@ -225,24 +278,35 @@ func _reset() -> void:
 	main.player.led = PackedVector3Array()
 	main.player.careful = 1.0
 	_put_down_the_glass()
-	_carried.clear()
 	main.prints = 0.0
 	temper = 0.0
 	smelt = 1.0
-	for n in ["Axe", "Coin", "WoodBasket", "WoodPiece0", "WoodPiece1", "WoodPiece2", "WoodWhole", "DannysBag", "DannysNote", "WetCloth", "BakedApple", "Disc", "Sleeve"]:
+	for i in 8:
+		_put_away("WoodPiece%d" % i)
+		if i < 4:
+			_put_away("WoodWhole%d" % i)
+	for n in ["Axe", "Coin", "WoodBasket", "Match", "MatchBox", "Towel", "YourShoes", "HisKeys", "Orange", "SchoolBag", "DannysBag", "DannysNote", "WetCloth", "BakedApple", "OrangeSlice", "Disc", "Sleeve", "Needle", "HollowBoard", "SmallShoesA", "SmallShoesB", "GateKey"]:
 		_put_away(n)
+	for n in ["FuseLever", "Bottle"]: # (these have a place of their own)
+		var thing := _prop(n)
+		if thing.has_meta("home"):
+			thing.transform = thing.get_meta("home")
 	main.fire.burn = 0.0
+	main.scanner.hole(Vector3.ZERO, Vector2.ZERO)
 	if main.has_meta("trip") and main.get_meta("trip").on:
 		main.get_meta("trip").end()
 	main.player.camera.fov = 75.0
 	main.fire.arm = null
-	father.figure._mat.live.set_shader_parameter("rim", 0.0)
+	get_tree().call_group("puffs", "queue_free") # (no smell of the last scene hangs in this one)
 	ruth.hand_to = null
 	main.power(true)
 	_hold(false)
 	main.set_tv(main.chapter in [2, 3])
 	main.weather.reach = 30.0
 	_away(main.mother)
+	for c: Node3D in get_tree().get_nodes_in_group("chairs"):
+		if c.has_meta("home"):
+			c.transform = c.get_meta("home")
 	_close_all_doors()
 	for p in main.people:
 		_away(p)
@@ -257,7 +321,7 @@ func _put(p: Node3D, at: Vector3, face: Vector3, act := "") -> void:
 	p.nav_path = PackedVector3Array()
 	p.waypoints.clear()
 	p.global_position = at
-	_face(p, face)
+	p.rotation.y = atan2(at.x - face.x, at.z - face.z)
 	p.act = act
 	p._mix = 1.0
 	p._fall = 0.0
@@ -272,31 +336,149 @@ func _put(p: Node3D, at: Vector3, face: Vector3, act := "") -> void:
 	p.pace = 1.0
 	p.step_scale = 1.0
 	p.visible = true
+	p.settle()
 	p.process_mode = Node.PROCESS_MODE_INHERIT
 	if p.life:
 		p.life.process_mode = Node.PROCESS_MODE_INHERIT
 
 
+## They turn to it: the head first, then the body, and the feet follow (npc.gd). Somebody who sits turns
+## on the chair, as far as that goes.
 func _face(p: Node3D, at: Vector3) -> void:
 	var to: Vector3 = at - p.global_position
-	p.rotation.y = atan2(-to.x, -to.z)
+	var yaw := atan2(-to.x, -to.z)
+	if p.act in ["sit", "swing"]:
+		create_tween().tween_property(p, "rotation:y", p.rotation.y + angle_difference(p.rotation.y, yaw), 0.9).set_trans(Tween.TRANS_SINE)
+	else:
+		p.turn_to(yaw)
 
 
 func _away(p: Node3D) -> void:
 	p.nav_path = PackedVector3Array()
-	p.act = ""
-	p.global_position = Vector3(0, -40, 0)
+	for h in p.things.duplicate(): # (and whatever they have goes with them)
+		var thing: Node3D = h.thing
+		p.let_go(thing)
+		if p.life and thing == p.life._cup:
+			p.life.put_cup_back()
+		elif p.life and thing in [p.life._fork, p.life._knife]:
+			p.life._put_down_cutlery()
+		else:
+			_put_away(thing.name)
 	p.visible = false
+	p.act = ""
+	p.hold_at = {}
+	p.global_position = Vector3(0, -40, 0)
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	if p.life:
 		p.life.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _walk(p: Node3D, points: Array, pace := 1.0) -> void:
+	if p.act == "sit":
+		await _gets_up(p, clampf(1.25 / pace, 0.7, 1.4))
+	elif p.act in p.FLOOR_ACTS:
+		p.become("", 0.7)
+		await _wait(0.6)
 	p.act = ""
 	p.pace = pace
-	p.follow(PackedVector3Array(points))
+	p.follow(PackedVector3Array(_round_chairs(p, points)))
 	await _until(func(): return p.nav_path.is_empty(), 40.0)
+
+
+func _in_a_chair(at: Vector3) -> bool:
+	return get_tree().get_nodes_in_group("chairs").any(func(n: Node3D):
+		return absf(n.global_position.y - at.y) < 0.6 and Vector2(n.global_position.x - at.x, n.global_position.z - at.z).length() < 0.34)
+
+
+## Nobody walks through the chair they have been sitting on, or through anybody else's: they go round
+## it, on the side where there is room.
+func _round_chairs(p: Node3D, points: Array) -> Array:
+	var out := []
+	var at: Vector3 = p.global_position
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	for i in points.size():
+		var to: Vector3 = points[i]
+		if i < points.size() - 1 and _in_a_chair(to):
+			continue # (his way through the house does not know about chairs)
+		for n: Node3D in get_tree().get_nodes_in_group("chairs"):
+			var c: Vector3 = n.global_position * Vector3(1, 0, 1) + Vector3(0, at.y, 0)
+			var line := (to - at) * Vector3(1, 0, 1)
+			if absf(n.global_position.y - at.y) > 0.6 or line.length() < 0.1 or c.distance_to(to * Vector3(1, 0, 1) + Vector3(0, at.y, 0)) < 0.36:
+				continue
+			var k := clampf((c - at).dot(line) / line.length_squared(), 0.0, 1.0)
+			if (at + line * k).distance_to(c) > 0.34:
+				continue
+			var ahead: Vector3 = (n.global_basis * (n.get_meta("back") as Vector3)).normalized()
+			if absf(ahead.dot(line.normalized())) < 0.7: # (past it, not through its back)
+				ahead = ahead.cross(Vector3.UP)
+			var from_ := signf((at - c).dot(ahead))
+			var best := []
+			var most := -1.0e9
+			for s in [1.0, -1.0]:
+				var side: Vector3 = ahead.cross(Vector3.UP) * s * 0.45
+				var way := [c + side + ahead * from_ * 0.33, c + side - ahead * from_ * 0.33]
+				var room := -(way[1] as Vector3).distance_to(to)
+				for w: Vector3 in way:
+					var ball := PhysicsShapeQueryParameters3D.new()
+					ball.shape = SphereShape3D.new()
+					ball.shape.radius = 0.15
+					ball.transform.origin = w + Vector3(0, 0.6, 0)
+					for hit in space.intersect_shape(ball, 6):
+						if hit.collider != n and not p.is_ancestor_of(hit.collider):
+							room -= 3.0
+				if room > most:
+					most = room
+					best = way
+			out += best
+			at = best[1]
+		out.append(to)
+		at = to
+	return out
+
+
+const TREADS := [4, 9]           # two of the stairs creak
+
+func _tread(t: int) -> Vector3:
+	return Vector3(16.7, t * 0.18, 4.3 - (t - 0.5) * 0.21875)
+
+
+## All the way there, through the doors, up or down the stairs, on their own feet. `each`: every frame.
+func _goes(p: Node3D, to: Vector3, pace := 1.0, creaks := 8.0, tint := Color.WHITE, each := Callable()) -> void:
+	var over := [false]
+	var go := func() -> void:
+		await _walk(p, Array(main.stalker.way(p.global_position, to)), pace)
+		over[0] = true
+	go.call()
+	var trodden := []
+	while not over[0]:
+		for t in TREADS:
+			if not t in trodden and p.global_position.distance_to(_tread(t)) < 0.35:
+				trodden.append(t)
+				main.law.happen("creak", _tread(t), {"db": creaks, "tint": tint})
+		if each.is_valid():
+			each.call()
+		await get_tree().process_frame
+
+
+func _how_far(from_at: Vector3, to: Vector3) -> float:
+	var route: PackedVector3Array = main.stalker.way(from_at, to)
+	var far := 0.0
+	for i in route.size() - 1:
+		far += route[i].distance_to(route[i + 1])
+	return far
+
+
+## The few steps to where the scene needs you: your own legs do them. (In the black you are simply there.)
+func _you_go(at: Vector3, face: Vector3, pace := 1.1) -> void:
+	if cinema._black.color.a > 0.95:
+		main.place_player(at, face, true)
+		return
+	main.player.seated = true
+	_look(Vector3(face.x, main.player.camera.global_position.y, face.z), 0.9)
+	if ((at - main.player.global_position) * Vector3(1, 0, 1)).length() > 0.08:
+		main.player.led_speed = pace
+		main.player.led = PackedVector3Array([at])
+		await _until(func(): return main.player.led.is_empty(), 5.0)
 
 
 ## Turns your head toward something, gently: you heard it.
@@ -341,13 +523,260 @@ func _parts(names: Array) -> Array:
 	return names.map(func(n): return main.house.find_child(n, true, false)).filter(func(n): return n != null)
 
 
-## The chair someone sits on: what shows when it scrapes.
-func _chair_at(at: Vector3) -> Array:
+## The chair someone sits on, if it is one that can be pushed.
+func _chair_at(at: Vector3) -> Node3D:
 	var best: Node3D = null
-	for n in main.house.find_children("ChairSeat*", "StaticBody3D", true, false):
-		if best == null or n.global_position.distance_to(at) < best.global_position.distance_to(at):
+	for n: Node3D in get_tree().get_nodes_in_group("chairs"):
+		if n.global_position.distance_to(at) < 0.45 and (best == null or n.global_position.distance_to(at) < best.global_position.distance_to(at)):
 			best = n
-	return best.get_parent().get_children() if best else []
+	return best
+
+
+# --- From one place to another ----------------------------------------------------
+# As long as you can hear them, nobody is ever just somewhere else (`_put` is a cut: in the black, or
+# where nobody hears it). They push the chair back, lean forward, get up, and walk from there.
+
+## Up from their chair, and it scrapes. Then they stand between it and the table.
+func _gets_up(p: Node3D, seconds := 1.25, db := 0.0) -> void:
+	var back: Vector3 = p.global_basis.z.normalized()
+	var chair := _chair_at(p.global_position)
+	var far := 0.0
+	p.hold_at = {}
+	p.legs.rooted = 0.0
+	if chair:
+		back = (chair.global_basis * (chair.get_meta("back") as Vector3)).normalized() # (they may have turned on it)
+		far = 0.36 if p == father else 0.27
+		_sfx("chair_scrape", chair.global_position + Vector3(0, 0.3, 0), [chair], db)
+		var tw := create_tween().set_parallel()
+		for n in [p, chair]:
+			tw.tween_property(n, "global_position", n.global_position + back * far, 0.42).set_trans(Tween.TRANS_SINE)
+		await _wait(0.4)
+	elif p == father:
+		_sfx("chair_creak", p.global_position + Vector3(0, 0.4, 0), [], 6.0 + db)
+	var to: Vector3 = p.global_position - p.global_basis.z.normalized() * p.lap()
+	to.y = F if to.y > F - 0.5 else 0.0 # (a bed is a little higher than the floor)
+	p.rise(to, seconds)
+	_sfx("cloth", p.global_position + Vector3(0, 0.6, 0), [], 3.0)
+	await _wait(seconds)
+
+
+## They pull the chair out, step in front of it, and sit down. `seat`: where they sit, `face`: what they
+## look at then.
+func _sits_down(p: Node3D, seat: Vector3, face: Vector3, seconds := 1.2) -> void:
+	var ahead := ((face - seat) * Vector3(1, 0, 1)).normalized()
+	var chair := _chair_at(seat - ahead * 0.2)
+	var far := 0.0
+	if chair:
+		far = maxf((chair.get_meta("home").origin - chair.global_position).dot(ahead), 0.0)
+		if far < 0.2: # (else it stands as it was left)
+			var by := 0.32 if p == father else 0.27
+			var right: bool = (chair.global_position - p.global_position).dot(p.global_basis.x) > 0.0
+			var rail: Vector3 = (chair.get_meta("back") as Vector3) * 0.21 + Vector3(0, 0.86, 0)
+			var near := chair.global_basis.transposed() * (p.global_position - chair.global_position)
+			rail += Vector3(clampf(near.x, -0.16, 0.16), 0, 0) if absf(rail.z) > 0.1 else Vector3(0, -0.12, clampf(near.z, -0.13, 0.13))
+			p.hold_at[right] = [[chair, rail], {"grip": 0.018, "tip": p.arms.fist(right, 0.016), "palm": Vector3.DOWN - ahead * 0.4, "t": 0.4}]
+			await _wait(0.42)
+			_sfx("chair_scrape", chair.global_position + Vector3(0, 0.3, 0), [chair], -4.0)
+			create_tween().tween_property(chair, "global_position", chair.global_position - ahead * (by - far), 0.42).set_trans(Tween.TRANS_SINE)
+			await _wait(0.45)
+			p.hold_at.erase(right)
+			far = by
+	var here := seat - ahead * far
+	var stand: Vector3 = here + ahead * p.lap()
+	if chair:
+		stand.y = chair.global_position.y
+	if p.global_position.distance_to(stand) > 0.05:
+		await _walk(p, [stand], 0.7)
+	_face(p, p.global_position + ahead)
+	await _wait(0.5)
+	p.sit_down(here, seconds)
+	_sfx("cloth", here + Vector3(0, 0.5, 0), [], 1.0)
+	await _wait(seconds * 0.85)
+	_sfx("chair_creak", here + Vector3(0, 0.45, 0), [chair] if chair else [], 2.0)
+	await _wait(seconds * 0.15)
+	if far > 0.03:
+		_sfx("chair_scrape", here + Vector3(0, 0.3, 0), [chair], -7.0)
+		var tw := create_tween().set_parallel()
+		for n in [p, chair]:
+			tw.tween_property(n, "global_position", n.global_position + ahead * far, 0.4).set_trans(Tween.TRANS_SINE)
+		await _wait(0.4)
+
+
+## Somebody says it while something else goes on: it is true once they have.
+func _saying(id: String) -> Array:
+	var said := [false]
+	_says(id, said)
+	return said
+
+
+func _says(id: String, said: Array) -> void:
+	await voice.say(id)
+	said[0] = true
+
+
+## You push your chair back, and stand up.
+func _you_get_up() -> void:
+	var mine := _chair_at(main.player.global_position)
+	if mine:
+		var back: Vector3 = (mine.global_basis * (mine.get_meta("back") as Vector3)).normalized()
+		_sfx("chair_scrape", mine.global_position + Vector3(0, 0.3, 0), [mine])
+		create_tween().tween_property(mine, "global_position", mine.global_position + back * 0.32, 0.45).set_trans(Tween.TRANS_SINE)
+		_hands_on_the_table(0.75)
+	create_tween().tween_property(main.player, "eye_height", main.player.EYE_HEIGHT, 0.7).set_trans(Tween.TRANS_SINE)
+
+
+## Both of yours, flat on what is in front of you, if there is anything: you push yourself up.
+func _hands_on_the_table(seconds: float) -> void:
+	var pl: Node3D = main.player
+	for right in [true, false]:
+		var s := 1.0 if right else -1.0
+		var over: Vector3 = pl.global_position + pl.global_basis * Vector3(0.19 * s, 1.12, -0.4)
+		var hit: Dictionary = pl.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(over, over - Vector3(0, 0.62, 0), 1, [pl.get_rid()]))
+		if not hit.is_empty() and main.you.in_hand(right) == null:
+			main.you.hold_at[right] = [hit.position + Vector3(0, 0.006, 0), {"grip": "flat", "tip": main.you.arms.palm(right), "palm": Vector3.DOWN, "aim": pl.global_basis * Vector3(-0.25 * s, 0, -1), "t": 0.3, "stay": true}]
+	await _wait(seconds)
+	main.you.hold_at.clear()
+
+
+# --- What hands do ----------------------------------------------------------------
+
+## They take it from where it is, and have it (how: held.gd).
+func _takes(p: Node3D, thing: Node3D, right := true, seconds := 0.6, how := {}) -> void:
+	var to: Array = p.reach_for(thing, right, how)
+	if to[1] is Dictionary:
+		to[1]["t"] = seconds
+	p.hold_at[right] = to
+	await _wait(seconds + 0.05)
+	if main.held == thing: # out of your hand
+		_you_let_go()
+	p.hold(thing, right, how)
+	p.hold_at.erase(right)
+	if p == main.you:
+		main.held = thing
+
+
+## Out of a pocket.
+func _out_of_pocket(p: Node3D, thing: Node3D, right := true, seconds := 0.55, how := {}) -> void:
+	p.hold_at[right] = [[p.hips, _pocket(p, right)], {"grip": "cup", "t": seconds, "stay": true}]
+	await _wait(seconds + 0.05)
+	thing.global_position = (p.hand_r if right else p.hand_l).global_position
+	var opts: Dictionary = how.duplicate()
+	opts["at_once"] = true
+	p.hold(thing, right, opts)
+	p.hold_at.erase(right)
+
+
+## ...and into it: there it is nowhere.
+func _into_pocket(p: Node3D, thing: Node3D, seconds := 0.6) -> void:
+	if not p.has_thing(thing):
+		return
+	var right: bool = thing.get_meta("holder").right
+	p.hold_at[right] = [[p.hips, _pocket(p, right)], {"t": seconds, "stay": true}]
+	await _wait(seconds + 0.05)
+	_put_away(thing.name)
+	p.hold_at.erase(right)
+
+
+func _pocket(p: Node3D, right: bool) -> Vector3:
+	return Vector3((0.25 if p == father else 0.15) * (1.0 if right else -1.0), 0.0, -0.1 if p == father else -0.05)
+
+
+## You have it no longer: it is there, in the air, for whoever takes it.
+func _you_let_go() -> void:
+	var thing: Node3D = main.held
+	main.held = null
+	if thing:
+		main.you.let_go(thing)
+	main.you.hold_at.clear()
+	main.player.hold_point.position = main.player.REST
+
+
+## What you have in your hand, held out to somebody (a place, or a Transform3D). It stays there until it is taken.
+func _you_hold_out(thing: Node3D, there: Variant, seconds := 0.6) -> void:
+	if not main.you.has_thing(thing):
+		return
+	var right: bool = thing.get_meta("holder").right
+	var to: Array = main.you.with(thing, right, there)
+	to[1]["t"] = seconds
+	main.you.hold_at[right] = to
+	await _wait(seconds + 0.05)
+
+
+## A hand of yours round one of theirs, for as long as it takes (`main.you.hold_at.clear()`).
+func _you_hold(p: Node3D, theirs := true, right := true, seconds := 0.5, at := Vector3(0, -0.07, 0)) -> void:
+	main.you.hold_at[right] = [[p.hand_r if theirs else p.hand_l, at],
+		{"grip": 0.02, "tip": main.you.arms.fist(right, 0.018), "t": seconds, "stay": true}]
+
+
+## They have you by the hand (null: nobody has).
+func _by_the_hand(p: Node3D) -> void:
+	for o in [danny, ruth]:
+		o.hand_to = null
+	main.you.hold_at.clear()
+	if p:
+		p.hand_to = main.player
+		_you_hold(p, true, main.player.to_local(p.global_position).x > 0.0, 0.55)
+
+
+## You put it there (a place, or a Transform3D), and your hand is free again.
+func _you_lay(thing: Node3D, there: Variant, seconds := 0.0) -> void:
+	await main.you.lays(thing, there, seconds)
+	if main.held == thing:
+		_you_let_go()
+
+
+## Your fingers open, and it falls.
+func _you_drop() -> void:
+	if main.held:
+		await main._drop()
+	main.player.hold_point.position = main.player.REST
+
+
+## A hand on the handle, and the door goes where it goes.
+func _opens(p: Node3D, panel: Node3D, right := true) -> void:
+	var size: Vector3 = panel.get_meta("size")
+	var side := 1.0 if panel.to_local(p.global_position).z > 0.0 else -1.0
+	var how := {"grip": 0.014, "tip": p.arms.fist(right, 0.012), "palm": Vector3.DOWN - panel.global_basis.z * side * 0.5, "t": 0.4}
+	p.hold_at[right] = [[panel, Vector3(size.x / 2.0 - 0.14, -0.04, 0.07 * side)], how]
+	await _wait(0.45)
+	main.house.toggle_door(panel)
+	await _wait(0.4)
+	p.hold_at.erase(right)
+
+
+## They put what they have there (a place, or a Transform3D), and let go of it.
+func _lays(p: Node3D, thing: Node3D, there: Variant, seconds := 0.6) -> void:
+	if not p.has_thing(thing):
+		return
+	var right: bool = thing.get_meta("holder").right
+	var to: Array = p.with(thing, right, there)
+	to[1]["t"] = seconds
+	p.hold_at[right] = to
+	await _wait(seconds + 0.05)
+	p.let_go(thing, there if there is Transform3D else null)
+	p.hold_at.erase(right)
+
+
+## Knuckles on something: you hear it when they hit it. `at`: there.
+func _raps(p: Node3D, n: int, at: Vector3, kind := "locker_knock", parts := [], db := 0.0, right := true, hit := Callable()) -> void:
+	var off: Vector3 = ((p.chest.global_position - at) * Vector3(1, 0, 1)).normalized()
+	var fist := {"grip": "fist", "tip": Vector3(0, -0.078, 0.0) * p.arms.size, "aim": -off, "palm": Vector3(0, -1, 0) + off.cross(Vector3.UP) * (0.5 if right else -0.5), "out": 0.5}
+	var go := func(there: Vector3, t: float) -> void:
+		var how := fist.duplicate()
+		how["t"] = t
+		p.hold_at[right] = [there, how]
+	go.call(at + off * 0.07, 0.34)
+	await _wait(0.38)
+	for i in n:
+		go.call(at + off * 0.004, 0.09)
+		await _wait(0.1)
+		if hit.is_valid():
+			hit.call()
+		else:
+			_sfx(kind, at, parts, db)
+		go.call(at + off * 0.075, 0.17)
+		await _wait(0.2)
+	p.hold_at.erase(right)
 
 
 ## Someone pushes a plate off the table: it slides, tips, falls, breaks, and what was on it falls too.
@@ -380,6 +809,12 @@ func _close_all_doors() -> void:
 			main.house.toggle_door(d)
 
 
+## You clicked, and this time it means something: they look at you.
+func _they_look(who: Array, seconds: float) -> void:
+	for p in who:
+		p.glance(main.player.camera, seconds * randf_range(0.8, 1.15))
+
+
 func live_touch(n: Node3D, seconds: float, only_top := false) -> void:
 	main.live.touch(n, seconds, Color.WHITE, only_top)
 
@@ -388,12 +823,16 @@ func live_touch(n: Node3D, seconds: float, only_top := false) -> void:
 
 ## The test player presses the real keys: what it tests is what a player does.
 func _press(k: Key) -> void:
-	for down in [true, false]:
-		var e := InputEventKey.new()
-		e.keycode = k
-		e.physical_keycode = k
-		e.pressed = down
-		Input.parse_input_event(e)
+	_key(k, true)
+	_key(k, false)
+
+
+func _key(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.physical_keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
 
 
 func _bot_do(what: String) -> void:
@@ -452,29 +891,31 @@ var _full := {}              # {glass, sway (1: over the rim), a, dir, yaw, pitc
 func _carry_full(glass: Node3D) -> void:
 	var pl: Node3D = main.player
 	glass.set_meta("full", true)
-	glass.set_meta("carried", true)
 	main.take(glass)
 	pl.careful = 0.62
 	_full = {"glass": glass, "sway": 0.3, "a": 0.0, "dir": Vector2(0.7, 0.7), "yaw": pl.rotation.y, "pitch": pl.camera.rotation.x,
 		"step": floori(pl._step_phase), "spilt": 0, "level": 1.0}
-	create_tween().tween_property(pl.hold_point, "position", Vector3(0.1, -0.24, -0.46), 0.5)
+	create_tween().tween_property(pl.hold_point, "position", Vector3(0.09, -0.2, -0.34), 0.5)
+	await _until(func(): return main.you.has_thing(glass), 2.5)
+	if main.you.has_thing(glass): # both hands, as you do with one that is too full
+		main.you.hold_at[false] = [[glass, Vector3(0, 0.05, 0)], {"grip": 0.041, "tip": main.you.arms.fist(false, 0.041), "thumb": Vector3.UP, "t": 0.5, "stay": true, "glue": true}]
 
 
 ## The glass is where he always has it, and your hands are empty.
 func _put_down_the_glass() -> void:
 	var glass: Node3D = main.house.find_child("FatherGlass", true, false)
+	if glass.has_meta("holder"):
+		glass.get_meta("holder").who.let_go(glass)
 	if main.held == glass:
 		main.held = null
-		main.live.set_held(null)
-		glass.reparent(main.house, true)
+		main.you.stops()
 	glass.global_position = father.life._cup_home
 	glass.global_rotation = Vector3.ZERO
 	glass.collision_layer = 1
-	glass.set_meta("carried", true)
 	glass.remove_meta("full")
 	main.live.liquid = {}
 	main.player.careful = 1.0
-	main.player.hold_point.position = Vector3(0.21, -0.19, -0.5)
+	main.player.hold_point.position = main.player.REST
 	_full = {}
 
 
@@ -493,7 +934,6 @@ func _sways(delta: float) -> void:
 		_full.dir = Vector2(randf_range(-0.6, 0.6), 1.0).normalized()
 	_full.sway *= exp(-delta / 1.7)
 	_full.a += delta * 8.0
-	_full.glass.global_rotation = Vector3(0, pl.rotation.y, 0)
 	if _full.sway > 1.0 + 1.6 * (1.0 - _full.level): # (the emptier, the safer)
 		_full.sway = 0.35
 		_full.spilt += 1
@@ -521,29 +961,10 @@ func echo_stays() -> float:
 var _asked_for := ""         # what the player is being asked to do now (_wait_event)
 
 
-# --- Something in somebody's arms ----------------------------------------------
-var _carried := {}           # a thing -> [who has it, how it hangs from their right hand, always seen?]
-
-
-func _carry_things() -> void:
-	for thing in _carried:
-		var p: Node3D = _carried[thing][0]
-		if _carried[thing][1] is String and _carried[thing][1] == "back": # a school bag
-			thing.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.shoulder_l.global_position.lerp(p.shoulder_r.global_position, 0.5) + p.global_basis.orthonormalized() * Vector3(0, -0.4, 0.17))
-			if p.visible:
-				main.live.touch(thing, 0.13, Color(0.32, 0.35, 0.42))
-			continue
-		if _carried[thing][1] is String: # a long handle, in both hands: the left one near its end
-			var low: Vector3 = p.hand_l.global_position
-			var up: Vector3 = (p.hand_r.global_position - low).normalized()
-			var blade: Vector3 = up.cross(p.global_basis.x).normalized()
-			thing.global_transform = Transform3D(Basis(blade, up, blade.cross(up)), low - up * 0.12)
-			if thing.visible and p.visible:
-				main.live.touch(thing, 0.13)
-			continue
-		thing.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), p.hand_r.global_position + p.global_basis.orthonormalized() * _carried[thing][1])
-		if _carried[thing].size() > 2 and p.visible: # (to be seen even when nothing sounds)
-			main.live.touch(thing, 0.13, Color(0.45, 0.48, 0.55))
+## How much of a click is yours (1: all of it; 0: there is none), and how much of it is smeared into the
+## music (0..1). Only one thing in the world can take it away from you, and only once: her_song.gd.
+func your_click() -> Vector2:
+	return Vector2(1.0, 0.0)
 
 
 ## The world gets smaller, round one thing.
@@ -567,7 +988,9 @@ var temper := 0.0            # 0: a quiet man .. 1: shouting
 var smelt := 1.0             # 0: he is there, and nothing gives him away
 
 
-const REEK := [1.0, 1.0, 0.9, 0.62, 0.45, 0.3, 0.28, 0.25, 0.25, 0.25, 0.25, 0.25]
+# When you meet him it is only his breath. Then, chapter by chapter, it is on his shirt, and then it is him.
+const BREATH := [0.6, 0.6, 0.6, 0.6, 0.62, 0.65, 0.7, 0.78, 0.88, 1.0, 1.0, 0.85]
+const SKIN := [0.0, 0.0, 0.0, 0.0, 0.05, 0.12, 0.22, 0.34, 0.52, 0.8, 0.8, 0.6]
 const ANGRY := {"f_glass": 0.55, "f_plate": 0.8, "f_no": 0.7, "f_made": 1.0, "f_two": 0.9, "f_foundyou": 1.0, "f_there": 0.8, "f_mara": 0.0}
 
 
@@ -576,12 +999,14 @@ func _reeks(delta: float) -> void:
 		temper = move_toward(temper, 1.0, delta * 2.5)
 	else:
 		temper = move_toward(temper, 0.0, delta * 0.11)
-	father.figure.reek = smelt * lerpf(REEK[mini(main.chapter, REEK.size() - 1)], 1.5, smoothstep(0.0, 1.0, temper))
+	var c := mini(main.chapter, BREATH.size() - 1)
+	var hot := smoothstep(0.0, 1.0, temper)
+	father.figure.foul = smelt * lerpf(BREATH[c], 1.5, hot)
+	father.figure.reek = smelt * (SKIN[c] + 0.7 * hot * smoothstep(3.0, 8.0, c))
 
 
 func _prop(name: String) -> Node3D:
-	var n: Node3D = main.house.find_child(name, true, false)
-	return n if n else main.player.find_child(name, true, false) # (it may be in your hand)
+	return main.house.find_child(name, true, false)
 
 
 ## Out of the world, until a scene wants it.
@@ -589,13 +1014,33 @@ func _put_away(name: String) -> void:
 	var n := _prop(name)
 	if n == null:
 		return
+	if n.has_meta("holder"):
+		n.get_meta("holder").who.let_go(n)
 	if main.held == n:
 		main.held = null
-		main.live.set_held(null)
-	if n.get_parent() != main.house:
+	if n.get_parent() != main.house and not n.has_meta("in_bag"):
 		n.reparent(main.house, true)
 	n.collision_layer = 1
+	main.live.forget(n)
 	n.global_transform = Transform3D(Basis(), Vector3(0, -30, 0))
+
+
+## Up to your mouth, and it is gone.
+func _in_your_mouth(thing: Node3D, seconds := 0.45) -> void:
+	_sfx("cloth", thing.global_position, [], -6.0)
+	await main.you.eats(thing, seconds)
+	_put_away(thing.name)
+
+
+## So many times round with it, and down (taste.gd). `shots`: pictures of it, [when (s), name].
+func _you_eat(what: String, chews := 6, shots := [], strong := 1.0) -> void:
+	var long: float = main.taste.eat(what, chews, 0.6, strong)
+	var t := 0.0
+	for s in shots:
+		await _wait(s[0] - t)
+		t = s[0]
+		await _shot(s[1])
+	await _wait(long - t)
 
 
 ## Through the air to there, in a curve.

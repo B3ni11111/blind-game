@@ -41,6 +41,12 @@ vec3 hue_turn(vec3 c, float a) {
 	return max(c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a)), 0.0);
 }
 
+// (No green in it, whatever is mixed with whatever: scripts/song.gd, colour().)
+vec3 not_green(vec3 c) {
+	float g = max(c.g - max(c.r, c.b), 0.0);
+	return c.r > c.b ? vec3(c.r + g, c.g - 0.3 * g, c.b) : vec3(c.r, c.g - 0.3 * g, c.b + g);
+}
+
 float song_left(vec3 p) {
 	if (song_dark.w < 0.05) return 1.0;
 	float d = distance(p.xz, song_dark.xz);
@@ -64,5 +70,5 @@ vec3 song_at(vec3 p, vec3 n, float t) {
 	float turn = (place * 8.0 + 0.5 * p.y) * song_many;
 	vec3 lit = hue_turn(paint.rgb, turn) * (0.3 + (1.2 + 0.7 * song_many) * paint.a) * flow;
 	lit += hue_turn(ring.rgb, turn * 0.5 + 2.4 * song_many) * ring.a * ring.a * (1.1 + 0.9 * song_many);
-	return lit * edge * face * far * song_k * song_left(p);
+	return not_green(lit) * edge * face * far * song_k * song_left(p);
 }

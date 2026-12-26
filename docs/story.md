@@ -47,8 +47,9 @@ One step at a time. Every step is a little harder to explain away than the last,
 3. **The knock.** Danny's code from the storeroom: one, he is coming; two, all clear. Then his father's knock on the bedroom doors. Then two knocks through the smoke. Then two knocks on a door, years later.
 4. **The click.** Your trick, shown at a table. Then he does it: a wave that is not yours, and your own shadow on the wall. Then smoke, where it is worth more than eyes.
 5. **The fire.** First the only thing in that house that shows you everything for nothing. Then it eats a school bag. Then a hand glows on a face. Then the whole house.
-6. **The school bag.** You held it in the storeroom, with an apple in it. You hold it again in front of the fire. What is left of the apple is what makes Ruth laugh.
+6. **The school bag.** You held it in the storeroom, with an apple in it. You hold it again in front of the fire. What is left of the apple smells of nothing, until Danny bites it: then it is red, and burnt, and sweet, and it makes Ruth laugh.
 7. **Steps.** White for everybody, blue for Danny. "I know your steps." By night it is how you know who is coming.
+8. **The words you write.** Five times everything gets slow and you write a word, letter by letter: H-A (a class bursts out laughing), N-O (you hold on to the bag), M-O-M (she comes into the room), N-O again (the knife), S-H-H (he may not hear you go). The two that are the same are the story: the first N-O somebody else pays for, the second one ends it.
 
 # Rules we took from others
 
@@ -67,22 +68,24 @@ T = tension, 0 to 10.
 | | Scene | What it is for | You do | New | T |
 |---|---|---|---|---|---|
 | 0 | **The first click** | she is not helpless, she has a power | click | a click draws the room | 1 |
-| 1a | **The last lesson** (Fri, 14:50) | she has a rich life, and she is funny. The world before | look for the smells; find out who it was | smells have colours, and they drift | 0 |
+| 1a | **The last lesson** (Fri, 14:50) | she has a rich life, and she is funny. The world before | look for the smells; eat a slice of orange; find out who it was; write H-A | smells have colours, and they drift. What you taste comes out of your mouth | 0 |
 | 1b | **Blue steps** | "I know your steps." "What if I limp?" And he stops laughing | turn to the one who is Danny | everybody's steps look alike but his | 1 |
 | 1c | **The storeroom** | why he invites you: you can do the dark | find the bag, learn the knocks | a loud place is a bright place | 3 |
 | 2 | **The guest** (17:20) | wonder, then a door locked twice. The garden tells everything, if you listen | walk through the rain, give up your shoes, climb with the thunder | rain draws, thunder covers | 2 to 4 |
 | 3 | **Hide and seek** (18:10) | play, and then not | find Danny, hide, listen | you are the one listened for | 2 to 6 |
 | 4 | **Supper** (19:30) | who is afraid of whom | carry a full glass, show your trick, go when he calls | he clicks too | 4 to 8 |
 | 5 | **The wood** (20:05) | you help him, and he is good company. For one minute you hold an axe behind his back | jump into a puddle, say "clear", carry, hold the axe, give it back | his back "as wide as a door" | 3 to 7 |
-| 6 | **The fire** (20:20) | the first real no, and who pays for it. After this nobody can pretend | light the match, put on a log, win a coin from him, hold the bag. Burn it, or don't | heat glows, and stays on what it touched | 3 to 9 |
-| 7 | **Her records** (21:40) | what there is to save: laughing, their mother, a song in every colour there is. Then the needle, the telephone, and "Tonight." | cool her face, share the apple, choose a record, sing, say good night to him, lift the telephone, say yes | music is colour, and it goes round your head | 1 to 7 |
+| 6 | **The fire** (20:20) | the first real no, and who pays for it. After this nobody can pretend | light the match, put on a log, win a coin from him, hold the bag. Burn it, or write N-O | heat glows, and stays on what it touched | 3 to 9 |
+| 7 | **Her records** (21:40) | what there is to save: laughing, their mother, a song in every colour there is. Then the needle, the telephone, and "Tonight." | cool her face, share the apple, choose a record, turn it up, write M-O-M, say good night to him, lift the telephone, say yes | music is colour, it goes round your head, and it takes your click | 1 to 7 |
 | 8 | **The house at night** (22:30, 02:10, 03:00) | the count; the plan; it goes well, and then it doesn't | knock back; knock for the hollow board; steal the keys; hide from a man who clicks; throw his coin; try three keys while he makes a noise | a click that isn't yours; a whole house heard at once | 5 to 9 |
-| 9 | **The knife** (03:00) | all is lost at the front door. The next one who pays is Ruth | say good night; fetch it, come back, choose; take her hand | blood has a colour. He does not fall: he goes to his chair, and the bottle goes over | 10 |
+| 9 | **The knife** (03:00) | all is lost at the front door. The next one who pays is Ruth | say good night; fetch it, come back, write N-O; take her hand | blood has a colour. He does not fall: he goes to his chair, and the bottle goes over | 10 |
 | 10 | **The smoke** (03:10) | the real climax: you go back for Danny, because you are the only one who can see | hear two knocks, go round the fire, open the wardrobe, lead him out by the hand, knock Ruth home, count | smoke hides everything but an echo | 9 |
-| 11 | **The rain, and years later** | past him, through the gate, the road. What remains: a room, a click, a needle, a chair nobody sits in, two knocks | walk, all three; hold on to him; lower the needle; open the door | colour comes back | 6 to 1 |
+| 11 | **The rain, and years later** | past him, through the gate, the road. What remains: a room, a click, a needle, a chair nobody sits in, two knocks | walk, all three; write S-H-H into his hand; hold on to him; lower the needle; open the door | colour comes back | 6 to 1 |
 
-# What is built (2026-12-25)
+# What is built (2026-12-26)
 
 All of it, from 0 to 11, and it runs from beginning to end.
 
-New lines are subtitles until there are recordings. The song is their mother's own voice, sung in a booth at the fair: the only one there is. It is made from the humming we already had, so he hums the same tune. To replace it: take away `audio/song_clean.ogg`, put `audio/song.mp3` there (it goes before `song.wav`; and `audio/song_clean.mp3`, the voice alone, if you have it), and run `node tools/gen_song.mjs`. `node tools/lines.mjs` says which lines still wait for a voice.
+New lines are subtitles until there are recordings. The song is their mother's own voice, sung in a booth at the fair: the only one there is. It is made from the humming we already had, so he hums the same tune. Under it plays a music box, made of recordings we had, too: the school bell at other speeds, a dripping tap, and the bell very slow (`tools/band.mjs`; its three recordings lie in `audio/band/`).
+
+To replace the song: take away `audio/song_clean.ogg`, put `audio/song.mp3` there (it goes before `song.wav`; and `audio/song_clean.mp3`, the voice alone, if you have it), and run `node tools/gen_song.mjs` (about a minute and a half). It makes the five voices, the three parts of the box and the long version that you hear while a letter stands. To change only what the box plays: `node tools/band.mjs`, then `node tools/gen_song.mjs`. `node tools/lines.mjs` says which lines still wait for a voice.

@@ -3,14 +3,13 @@ shader_type spatial;
 // tremble round its surface with the sound itself: you can tell what it is and where it is,
 // and never quite where it ends. Visible through walls. Louder: brighter, more of it, and it
 // shivers more.
-// INSTANCE_CUSTOM: x spawn time (-1 = always), y own strength, z random, w how far it trembles (m).
-// Flashes (footsteps, doors) carry their tint in the instance colour.
+// INSTANCE_CUSTOM: x unused, y own strength, z random, w how far it trembles (m).
 render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform float now = 0.0;
 uniform float level = 0.0;        // continuous sources: how strong it is right now (0..1)
-uniform bool transient = false;   // flashes: each grain fades on its own, tint per instance
-uniform float flash_life = 0.7;
+uniform bool transient = false;   // a flash: it dies away from the moment it was `born`
+uniform float born = 0.0;
 uniform float seed = 0.0;
 uniform vec3 tint = vec3(0.85, 0.9, 1.0);
 uniform float brightness = 0.62;
@@ -26,15 +25,8 @@ void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
 	vec3 wpos = MODEL_MATRIX[3].xyz;
 	float r = cd.z;
-	float lv;
+	float lv = level * cd.y * (transient ? exp(-(now - born) * 5.0) : 1.0);
 	v_tint = tint;
-	if (transient) {
-		float age = now - cd.x;
-		lv = cd.y * exp(-age * 5.0) * step(0.0, age) * step(age, flash_life * 3.0);
-		v_tint = COLOR.rgb;
-	} else {
-		lv = level * cd.y;
-	}
 	// Louder: more of the shape fills in. Quiet: only scattered grains.
 	float shows = step(fract(r * 7.31), 0.22 + lv * 1.1);
 	// each grain has its own way off the surface, most of them short, and it shivers with the sound

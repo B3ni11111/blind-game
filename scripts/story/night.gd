@@ -18,6 +18,8 @@ const AT_THE_BOX := Vector3(5.75, 0.0, 0.08)
 
 func _at_night() -> void:
 	_close_all_doors()
+	if main.keys.get_parent() != main.house:
+		main.keys.reparent(main.house, true)
 	main.keys.global_position = KEYS_AT
 	main.keys.rotation = Vector3.ZERO
 	danny.foot_sound = "step_soft" # (he is dry, and in his socks)
@@ -36,6 +38,7 @@ func _at_night() -> void:
 	if from == "dark":
 		main.had_keys = true
 	if not main.again and not from in ["keys", "dark"]:
+		_under_the_board()
 		if not from in ["two", "board"]:
 			await _the_count()
 		await _ruth_wakes_you()
@@ -80,16 +83,21 @@ func _at_night() -> void:
 
 ## She goes along the corridor to his room, and stays there with him until the front door opens.
 func _ruth_fetches_danny() -> void:
-	await _walk(ruth, [Vector3(6.45, F, -0.95), Vector3(6.6, F, 0.0), Vector3(13.9, F, 0.0)], 1.15)
+	await _walk(ruth, [Vector3(14.02, F, -0.1)], 1.15)
 	var kids: Node3D = main.house._doors["KidsDoor"]
+	_face(ruth, Vector3(14.05, F, -2.0))
+	await _wait(0.4)
 	if not kids.get_meta("open"):
-		main.house.toggle_door(kids)
+		await _opens(ruth, kids)
+	await _wait(0.4)
+	await _walk(ruth, [Vector3(14.0, F, -0.9), Vector3(13.95, F, -1.5)], 1.0)
+	_face(ruth, Vector3(13.9, F, 0.0))
+	await _wait(0.5)
+	if kids.get_meta("open"):
+		await _opens(ruth, kids, false)
 	await _wait(0.8)
-	await _walk(ruth, [Vector3(13.95, F, -0.8), Vector3(13.3, F, -3.0)], 1.0)
-	main.house.toggle_door(kids)
-	await _wait(1.0)
 	if _night != "":
-		_away(ruth)
+		_away(ruth) # (behind a closed door)
 
 
 ## Someone leans on the other side of a door that has a chair under its handle.
@@ -130,17 +138,23 @@ func _lights_out() -> void:
 		father._pause = 0.0
 		father.follow(main.stalker.way(father.global_position, AT_THE_BOX))
 		var t := 0.0
-		while not father.nav_path.is_empty() and t < 16.0:
+		while not father.nav_path.is_empty() and t < 30.0:
 			await get_tree().process_frame
 			t += get_process_delta_time()
-			if bot and t > 1.0:
-				break
 			if main.stalker.at_you():
 				main._caught()
 				return
-		_put(father, AT_THE_BOX, FUSE_BOX)
-		await _wait(0.7)
-	_sfx("power_cut", FUSE_BOX, _parts(["FuseBox"]), 4.0)
+		_face(father, FUSE_BOX)
+		await _wait(0.6)
+	var lever := _prop("FuseLever")
+	if not lever.has_meta("home"):
+		lever.set_meta("home", lever.transform)
+	father.hold_at = {true: [[lever, Vector3(0, 0.03, -0.02)], {"grip": 0.024, "tip": father.arms.fist(true, 0.022), "aim": Vector3(0.2, 0.3, 1), "t": 0.55}]}
+	await _wait(0.65)
+	create_tween().tween_property(lever, "position:y", lever.position.y - 0.09, 0.09)
+	await _wait(0.07)
+	_sfx("power_cut", FUSE_BOX, _parts(["FuseBox", "FuseLever"]), 4.0)
+	get_tree().create_timer(0.5, false).timeout.connect(func(): father.hold_at = {})
 	main.power(false)
 	_hush(1.0, 0.7)
 	_night = "dark"
@@ -262,33 +276,33 @@ func _the_count() -> void:
 	var there := Vector3(6.66, F, -1.0)
 	chair.global_position = there
 	main.place_player(Vector3(5.95, F + 0.05, -2.75), Vector3(6.6, F, -0.7), true, 0.95) # on the edge of the bed
-	_put(father, Vector3(15.9, F, 0.1), Vector3(12, F, 0))
+	_put(father, Vector3(14.4, 0, 3.9), Vector3(16, 0, 4))
 	_hush(0.0, 3.0)
 	main.weather.thunder(0.9)
 	await cinema.card("HALF PAST TEN", "THE COUNT", 1.8)
 	cinema.bars(true, 0.1)
 	await cinema.black(0.0, 1.8)
-	live_touch(chair, 3.0) # you put it there yourself, as Ruth told you
-	await _wait(1.2)
+	_sfx("chair_creak", there + Vector3(0, 0.5, 0), [chair, door], 5.0) # you put it there yourself, as Ruth told you
+	await _wait(0.3)
 	await _shot("70_the_chair")
+	await _wait(0.9)
 	_look(door.global_position + Vector3(0.2, 0.1, 0), 1.2)
-	for tread in [4, 9]:
-		main.law.happen("creak", Vector3(16.7, tread * 0.18, 4.3 - (tread - 0.5) * 0.21875), {"db": 8.0, "tint": RED})
-		await _wait(1.5)
-	_hush(0.6, 1.5)
-	_loud(voice._mouths["father"], 16.0)
 	father.step_scale = 1.6
+	_hush(0.6, 5.0)
+	await _goes(father, Vector3(15.9, F, 0.1), 1.2, 8.0, RED) # up the stairs, all of them
+	_loud(voice._mouths["father"], 16.0)
 	var stops := [[KIDS_DOOR, 0.62, "f_one", BLUE], [HERS, -0.62, "f_two_c", YELLOW], [YOURS, 0.62, "f_three", Color.WHITE]]
 	for i in 3:
 		var d: Vector3 = stops[i][0]
 		await _walk(father, [Vector3(d.x, F, d.z + stops[i][1])], 1.05)
 		_face(father, d)
-		await _wait(0.6)
-		_knock_at(d, signf(stops[i][1]) * 0.08, RED, 4.0)
-		await _wait(0.12)
-		if i == 2:
-			_shot("70a_a_knock_on_your_door")
 		await _wait(0.5)
+		var inside := signf(stops[i][1])
+		await _raps(father, 1, d + Vector3(0.1, 1.15, inside * 0.03), "", [], 0.0, true, func():
+			_knock_at(d, inside * 0.08, RED, 4.0)
+			if i == 2:
+				get_tree().create_timer(0.12, false).timeout.connect(func(): _shot("70a_a_knock_on_your_door")))
+		await _wait(0.3)
 		await voice.say(stops[i][2])
 		await _wait(0.5)
 		if i < 2:
@@ -302,13 +316,21 @@ func _the_count() -> void:
 	await _wait_event("use", "E     KNOCK BACK", 6.5, func(): voice.say("f_three2"), 26.0)
 	may_use = false
 	cinema.prompt("")
-	_knock_at(YOURS, -0.08, Color.WHITE, -2.0)
-	await _wait(0.12)
-	await _shot("70b_you_knock_back")
-	await _wait(0.9)
+	# up, and to the door. Between you and him there is that, and a chair
+	var knuckles := YOURS + Vector3(0.1, 1.15, -0.026)
+	create_tween().tween_property(main.player, "eye_height", main.player.EYE_HEIGHT, 0.8).set_trans(Tween.TRANS_SINE)
+	main.player.led_speed = 0.9
+	main.player.led = PackedVector3Array([Vector3(6.36, F, -1.46)])
+	_look(knuckles, 1.1)
+	await _until(func(): return main.player.led.is_empty(), 4.0)
+	await _wait(0.3)
+	get_tree().create_timer(0.62, false).timeout.connect(_shot.bind("70b_you_knock_back"))
+	await main.you.knocks(knuckles, Vector3.FORWARD, func(): _knock_at(YOURS, -0.08, Color.WHITE, -2.0))
+	await _wait(0.6)
 	await voice.say("f_all")
 	await _wait(1.8)
 	# and then the handle. The door gives a finger's width, and meets the chair
+	_look(door.global_position + Vector3(0.24, 0.0, 0), 0.5)
 	_push_door(hinge, chair, 1.6, 0.0)
 	_sfx("door_locked", door.global_position + Vector3(0.3, 0, 0), [door], -8.0)
 	await _wait(1.3)
@@ -357,27 +379,50 @@ func _ruth_wakes_you() -> void:
 	_hush(0.15, 1.0)
 	await cinema.black(0.0, 1.0)
 	may_use = true
-	var knock := func():
-		for i in 2:
-			_sfx("knock", door.global_position + Vector3(0.1, 0.0, 0.0), [door], -7.0)
-			await _wait(0.3)
+	var knock := func(): await _raps(ruth, 2, door.global_position + Vector3(0.1, 0.1, 0.03), "knock", [door], -7.0)
 	await knock.call()
 	await _wait(0.5)
 	_loud(voice._mouths["ruth"], 14.0)
 	await voice.say("r_wake")
 	await _wait_event("use", "E     MOVE THE CHAIR", 7.0, knock)
 	_loud(voice._mouths["ruth"], 5.0)
+	# both hands on the back of it, and away from under the handle
+	create_tween().tween_property(main.player, "eye_height", main.player.EYE_HEIGHT, 0.8).set_trans(Tween.TRANS_SINE)
+	main.player.led_speed = 1.1
+	main.player.led = PackedVector3Array([Vector3(6.5, F, -1.62)])
+	_look(there + Vector3(0, 0.8, 0), 0.9)
+	await _until(func(): return main.player.led.is_empty(), 4.0)
+	for right in [true, false]:
+		var s := 1.0 if right else -1.0
+		main.you.hold_at[right] = [[chair, Vector3(0.15 * s, 0.84, 0.17)], {"grip": 0.016, "tip": main.you.arms.fist(right, 0.014), "palm": Vector3(0, -0.7, 0.7), "t": 0.45}]
+	await _wait(0.5)
+	for right in [true, false]:
+		main.you.hold_at[right][1]["glue"] = true
 	_sfx("chair_scrape", there + Vector3(0, 0.3, 0), [chair], -9.0)
 	create_tween().tween_property(chair, "global_position", Vector3(7.45, F, -1.45), 1.2).set_trans(Tween.TRANS_SINE)
-	await _wait(1.3)
-	main.house.toggle_door(door)
-	await _wait(0.8)
-	await _walk(ruth, [Vector3(6.4, F, -0.95), Vector3(6.3, F, -1.75)], 0.9)
-	_face(ruth, main.player.global_position)
-	ruth.watch = main.player.camera
-	_look(_head(ruth), 0.8)
-	main.scanner.feel(ruth, ruth.hand_r.global_position, 7.0) # her hand on your arm
+	main.player.led_speed = 0.62
+	main.player.led = PackedVector3Array([Vector3(7.05, F, -1.98)])
 	await _wait(0.7)
+	await _shot("71b_the_chair")
+	await _wait(0.6)
+	main.you.hold_at.clear()
+	main.player.led_speed = 1.1
+	main.player.led = PackedVector3Array([Vector3(6.1, F, -2.7)])
+	_look(Vector3(6.45, F + 1.1, -0.7), 1.0)
+	await _until(func(): return main.player.led.is_empty(), 4.0)
+	await _opens(ruth, door)
+	await _wait(0.4)
+	ruth.watch = main.player.camera
+	await _walk(ruth, [Vector3(6.45, F, -0.95), Vector3(6.28, F, -2.12)], 0.9)
+	_face(ruth, main.player.global_position)
+	_look(_head(ruth), 0.8)
+	# her hand on your arm
+	var you: Vector3 = main.player.global_position
+	var arm: Vector3 = you + ((ruth.global_position - you) * Vector3(1, 0, 1)).normalized() * 0.15 + Vector3(0, 0.66, 0)
+	ruth.hold_at = {true: [arm, {"grip": "cup", "tip": ruth.arms.palm(true), "palm": you + Vector3(0, 0.6, 0) - arm, "t": 0.6}]}
+	await _wait(0.62)
+	main.scanner.feel(ruth, arm, 5.0, false, 0.42)
+	await _wait(0.4)
 	_shot("72_ruth_wakes_you")
 	await voice.say("r_tonight")
 	await voice.say("r_three")
@@ -387,12 +432,35 @@ func _ruth_wakes_you() -> void:
 
 ## One of the boards out there sounds wrong. She has listened for it for a year. You knock, and hear it.
 const BOARD := Vector3(9.35, 2.7, 0.18)
+const HALF_BOARD := Vector2(0.31, 0.075)
+const SHUT := Transform3D(Basis.IDENTITY, BOARD + Vector3(0, 0.0015, 0))
+
+
+## What it has kept, between two floors, for longer than you have known Danny: two pairs of small
+## shoes, with their heels to whoever opens it, and a key. As long as it is shut it is a piece of floor.
+func _under_the_board() -> void:
+	var board := _prop("HollowBoard")
+	board.global_transform = SHUT
+	board.collision_layer = 0
+	var across := Basis(Vector3.UP, PI / 2)
+	_prop("SmallShoesA").global_transform = Transform3D(across, BOARD + Vector3(-0.15, -0.086, 0.0))
+	_prop("SmallShoesB").global_transform = Transform3D(across, BOARD + Vector3(0.09, -0.086, 0.0))
+	_prop("GateKey").global_transform = Transform3D(Basis(Vector3.UP, 0.8), BOARD + Vector3(-0.272, -0.084, 0.02))
+
+
+## Your fingers go round the edge of it, and down.
+func _feel_the_hole(seconds: float) -> void:
+	var c := [Vector3(-HALF_BOARD.x, 0.012, -HALF_BOARD.y), Vector3(HALF_BOARD.x, 0.012, -HALF_BOARD.y), Vector3(HALF_BOARD.x, 0.012, HALF_BOARD.y), Vector3(-HALF_BOARD.x, 0.012, HALF_BOARD.y)]
+	for i in 4:
+		main.live.feel_line(PackedVector3Array([BOARD + c[i], BOARD + c[(i + 1) % 4]]), seconds)
+		main.live.feel_line(PackedVector3Array([BOARD + c[i], BOARD + c[i] - Vector3(0, 0.098, 0)]), seconds)
 
 func _the_hollow_board() -> void:
 	var parts := {}
 	for n in ["HollowBoard", "SmallShoesA", "SmallShoesB", "GateKey"]:
 		parts[n] = _prop(n)
 	ruth.watch = null
+	ruth.hold_at = {}
 	_walk(ruth, [Vector3(6.45, F, -0.95), Vector3(6.9, F, 0.0), Vector3(10.9, F, 0.25)], 1.1)
 	main.release_player()
 	cinema.bars(false)
@@ -406,7 +474,7 @@ func _the_hollow_board() -> void:
 		t += get_process_delta_time()
 		if int(_seen.get("use", 0)) > knocks:
 			knocks = int(_seen["use"])
-			if _knock_on_the_floor():
+			if await _knock_on_the_floor():
 				_seen["board"] = 1
 			elif knocks == 3:
 				cinema.prompt("LOWER, WIDER: YOU ARE CLOSER")
@@ -426,50 +494,97 @@ func _the_hollow_board() -> void:
 	main.player.seated = true
 	_face(ruth, BOARD)
 	_walk(ruth, [Vector3(9.95, F, 0.3)], 1.0)
+	main.player.led_speed = 0.9
+	main.player.led = PackedVector3Array([Vector3(8.84, F, 0.12)])
 	_look(BOARD + Vector3(0, 0.05, 0), 0.7)
 	await _until(func(): return ruth.nav_path.is_empty(), 3.0)
 	_face(ruth, BOARD)
 	ruth.become("kneel", 0.8)
-	parts.HollowBoard.global_position = BOARD + Vector3(0, 0.012, 0)
-	live_touch(parts.HollowBoard, 2.5)
+	var board: Node3D = parts.HollowBoard
+	var beside := Transform3D(Basis(Vector3.UP, 0.12), BOARD + Vector3(0.0, 0.0235, -0.32))
+	board.collision_layer = 1
+	live_touch(board, 2.5)
 	main.weather.thunder(0.8)
-	await _wait(0.9)
-	_sfx("creak", BOARD, [parts.HollowBoard], -2.0)
-	await _flies(parts.HollowBoard, BOARD + Vector3(0, 0.03, -0.32), 0.9, 0.06, Vector3(0, 0.12, 0))
+	await _wait(0.6)
+	# she gets her fingers under the end of it
+	var end := {"grip": "edge", "tip": ruth.arms.rim(true), "aim": Vector3(-1, -0.25, 0), "palm": Vector3.UP, "t": 0.5}
+	ruth.hold_at = {true: [[board, Vector3(0.3, 0.0, 0.0)], end]}
+	await _wait(0.55)
+	_sfx("creak", BOARD, [board], -2.0)
+	main.scanner.hole(BOARD + Vector3(0, 0.012, 0), HALF_BOARD)
+	await _board_goes(board, beside)
+	ruth.hold_at = {}
 	may_use = true
 	await _wait_event("use", "E     PUT YOUR HAND IN", 7.0, Callable(), 14.0)
 	may_use = false
 	cinema.prompt("")
 	# shoes. Small ones. Two pairs
+	_look(BOARD + Vector3(0, -0.04, 0), 0.8)
+	var feels := {"grip": "cup", "tip": main.you.arms.tips(true), "palm": Vector3(0, -1, 0.3), "aim": Vector3(0.5, -0.8, 0.1), "t": 0.75}
+	main.you.hold_at[true] = [BOARD + Vector3(-0.2, 0.0, 0.0), feels.duplicate()]
+	await _wait(0.5)
+	_feel_the_hole(16.0)
+	await _wait(0.4)
 	for n in ["SmallShoesA", "SmallShoesB"]:
-		var a: bool = n == "SmallShoesA"
-		parts[n].global_position = BOARD + Vector3(-0.02 if a else 0.2, 0.04, 0.02)
-		main.live.touch(parts[n], 16.0, BLUE if a else YELLOW)
+		main.you.hold_at[true] = [[parts[n], Vector3(0, 0.05, 0.02)], feels.merged({"t": 0.45}, true)]
+		await _wait(0.4)
+		main.live.touch(parts[n], 16.0, BLUE if n == "SmallShoesA" else YELLOW)
 		_sfx("cloth", parts[n].global_position, [parts[n]], 2.0)
-		main.scanner.add_touch(parts[n].global_position, 0.22, 6.0)
 		await _wait(1.3)
 	await voice.say("n_shoes")
 	await _shot("72c_two_pairs")
+	# one of them is hers. She takes it out, and has it in her lap
+	var hers: Node3D = parts.SmallShoesB
+	main.you.hold_at[true] = [BOARD + Vector3(-0.4, 0.008, 0.1), {"grip": "flat", "tip": main.you.arms.palm(true), "palm": Vector3.DOWN, "aim": Vector3(1, 0, 0.2), "t": 0.6}]
 	_look(_head(ruth), 0.9)
-	main.scanner.feel(ruth, ruth.hand_r.global_position, 9.0)
-	ruth.life.act_out([{"t": 0.8, "r": BOARD + Vector3(0.2, 0.12, 0.05), "look": Vector3(-0.35, 0, 0)}, {"t": 9.0, "r": BOARD + Vector3(0.2, 0.12, 0.05), "look": Vector3(-0.35, 0, 0)}])
+	await _takes(ruth, hers, true, 0.9)
+	_sfx("cloth", hers.global_position, [], 2.0)
+	ruth.hold_at = {true: ruth.with(hers, true, ruth.global_transform * Vector3(0.03, 0.52, -0.3))}
+	ruth.glance(hers, 9.0)
 	await _wait(1.8)
 	await voice.say("r_alone")
 	await _wait(1.6)
 	await voice.say("r_us")
-	await _wait(1.0)
+	await _wait(0.6)
+	# (she keeps them: under that big sweater there is room for four shoes. They are on a shelf, years later)
+	await _into_pocket(ruth, hers, 0.8)
 	_look(BOARD, 0.7)
-	parts.GateKey.global_position = BOARD + Vector3(-0.16, 0.03, 0.1)
-	live_touch(parts.GateKey, 4.0)
-	_sfx("keys_jingle", parts.GateKey.global_position, [parts.GateKey], -10.0)
-	await voice.say("r_gate")
-	for n in ["SmallShoesA", "SmallShoesB", "GateKey"]: # (she takes them with her)
-		_put_away(n)
+	await _takes(ruth, parts.SmallShoesA, false, 0.7)
+	_sfx("cloth", BOARD, [], 0.0)
+	await _into_pocket(ruth, parts.SmallShoesA, 0.8)
+	var key: Node3D = parts.GateKey
+	live_touch(key, 4.0)
+	_sfx("keys_jingle", key.global_position, [key], -10.0)
+	await _wait(0.5)
+	await _takes(ruth, key, true, 0.6)
+	_sfx("keys_jingle", key.global_position, [], -12.0)
+	voice.say("r_gate")
+	await _into_pocket(ruth, key, 0.8)
+	main.you.hold_at.clear()
+	# and nobody has been here: the board goes back
+	ruth.hold_at = {true: [[board, Vector3(0.3, 0.0, 0.0)], end]}
+	await _wait(0.55)
+	await _board_goes(board, SHUT)
+	main.scanner.hole(Vector3.ZERO, Vector2.ZERO)
+	board.collision_layer = 0
+	_sfx("flick", BOARD, [board], 4.0)
+	ruth.hold_at = {}
 	ruth.become("", 0.8)
 	await _wait(0.8)
 	_look(_head(ruth), 0.6)
 	await voice.say("r_go")
 	_ruth_fetches_danny()
+
+
+## One end of it up, over, and down.
+func _board_goes(board: Node3D, there: Transform3D) -> void:
+	var from_at := board.global_transform
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		var up := sin(PI * k)
+		board.global_transform = Transform3D(Basis(from_at.basis.get_rotation_quaternion().slerp(there.basis.get_rotation_quaternion(), k)) * Basis(Vector3.BACK, 0.34 * up),
+			from_at.origin.lerp(there.origin, k) + Vector3(0, 0.115 * up, 0)), 0.0, 1.0, 1.0).set_trans(Tween.TRANS_SINE)
+	await tw.finished
 
 
 ## Your knuckles, where you look. The nearer the hollow, the lower it sounds, and the wider it opens.
@@ -484,9 +599,10 @@ func _knock_on_the_floor() -> bool:
 	at.y = F + 0.01
 	var off := Vector2(at.x - BOARD.x, at.z - BOARD.z).length()
 	var near := clampf(1.0 - off / 2.6, 0.0, 1.0)
-	main.law.happen("knock", at, {"db": lerpf(-9.0, 1.0, near), "pitch": lerpf(1.3, 0.55, near), "noise": 1.5})
-	main.scanner.add_touch(at, lerpf(0.12, 0.75, near * near), lerpf(0.9, 3.2, near))
-	main.sound_sight.pulse(at + Vector3(0, 0.05, 0), lerpf(0.6, 1.6, near), lerpf(0.9, 3.4, near), lerpf(0.5, 2.4, near))
+	await main.you.knocks(at, Vector3.UP, func():
+		main.law.happen("knock", at, {"db": lerpf(-9.0, 1.0, near), "pitch": lerpf(1.3, 0.55, near), "noise": 1.5})
+		main.scanner.add_touch(at, lerpf(0.12, 0.75, near * near), lerpf(0.9, 3.2, near))
+		main.sound_sight.pulse(at + Vector3(0, 0.05, 0), lerpf(0.9, 1.9, near), lerpf(1.2, 3.6, near), lerpf(0.7, 2.4, near)))
 	return off < 0.42
 
 
@@ -551,9 +667,20 @@ func _three_o_clock() -> void:
 	_look(Vector3(-1.6, 1.1, 3.0), 0.8)
 	await _wait(1.0)
 	voice.say("n_three")
-	if father.global_position.distance_to(main.player.global_position) > 7.0:
-		_put(father, Vector3(12.0, 0, 3.8), Vector3(15, 0, 3.9))
-	await _wait(2.6)
+	var lock := Vector3(-1.64, 0.97, 2.99)
+	_you_go(Vector3(-1.52, 0.05, 2.42), lock)
+	await _wait(0.9)
+	var into := {"tool": Vector3(-1, 0, 0), "aim": Vector3.BACK, "thumb": Vector3.UP, "t": 0.8}
+	if main.you.in_hand(true):
+		into["tip"] = main.you.in_hand(true).in_hand
+	main.you.hold_at[true] = [lock - Vector3(0, 0, 0.05), into]
+	_look(lock, 0.8)
+	var turns := func(far: float) -> void: # round, and back
+		for a in [far, 0.0]:
+			into["thumb"] = Vector3(sin(a), cos(a), 0)
+			await _wait(0.2)
+	await _wait(1.7)
+	await _shot("75b_the_first_key")
 	_he_counts()
 	_far_away()
 	_seen.erase("use")
@@ -579,7 +706,7 @@ func _three_o_clock() -> void:
 		if tries >= 2 and _pin:
 			break
 		tries += 1
-		var lock := Vector3(-1.6, 1.0, 3.0)
+		turns.call(0.5)
 		_sfx("keys_jingle", lock, [main.keys], -6.0)
 		_sfx("door_locked", lock, [main.front_door], -4.0 if _cover > 0.0 else 4.0)
 		main.sound_sight.pulse(lock - Vector3(0, 0, 0.2), 0.8, 1.6, 0.8)
@@ -590,7 +717,8 @@ func _three_o_clock() -> void:
 			voice.say("n_two")
 	cinema.prompt("")
 	may_use = false
-	_sfx("unlock", Vector3(-1.6, 1.0, 3.0), [main.front_door], 2.0)
+	into["thumb"] = Vector3(sin(1.4), cos(1.4), 0) # (and there it stays)
+	_sfx("unlock", lock, [main.front_door], 2.0)
 	await _wait(0.8)
 	main.song.tear_off() # and upstairs it stops, in the middle of a word
 	_sfx("needle_off", main.house.DISC_AT, [], 8.0)
@@ -600,9 +728,8 @@ func _three_o_clock() -> void:
 	_whole(false)
 	main.sound_sight.hush = 1.0
 	await _wait(0.6)
-	for tread in [9, 4]:
-		main.law.happen("creak", Vector3(16.7, tread * 0.18, 4.3 - (tread - 0.5) * 0.21875), {"db": 16.0, "tint": RED})
-		await _wait(1.6)
+	father.step_scale = 2.2
+	await _goes(father, Vector3(16.2, 0, 4.2), 2.1, 16.0, RED) # and down he comes
 	_away(danny)
 	_away(ruth)
 
@@ -635,7 +762,6 @@ var _ears: AudioListener3D
 
 func _whole(on: bool) -> void:
 	main.sound_sight.whole = on
-	main.live.set_held(null if on else main.held)
 	if not on:
 		main.scanner.set_whole(0.0)
 		if _ears:
@@ -664,27 +790,35 @@ func _he_counts() -> void:
 	_loud(voice._mouths["father"], 30.0)
 	_put(ruth, KIDS_DOOR + Vector3(0, 0, -0.7), KIDS_DOOR) # she is with Danny's bed, in case; and he is in hers
 	_put(danny, HERS + Vector3(0.1, 0, 0.75), HERS)
-	await _walk(father, [Vector3(14.6, 0, 3.9), Vector3(16.0, 0, 4.0)], 1.5)
-	for tread in [4, 9]:
-		_cover = 1.2
-		main.law.happen("creak", Vector3(16.7, tread * 0.18, 4.3 - (tread - 0.5) * 0.21875), {"db": 14.0, "tint": RED})
-		main.sound_sight.pulse(Vector3(16.7, tread * 0.18 + 0.4, 4.3 - tread * 0.219), 1.2, 2.2, 0.9)
-		await _pause_if_heard(1.4)
-	_put(father, Vector3(15.9, F, 0.05), KIDS_DOOR)
-	var stops := [[KIDS_DOOR, 0.62, "f_one", YELLOW], [HERS, -0.62, "f_two_c", BLUE], [YOURS, 0.62, "f_three", Color.WHITE]]
+	var top := Vector3(15.9, F, 0.05)
+	var on := [false]
+	await _goes(father, top, clampf(_how_far(father.global_position, top) / 9.5, 1.15, 2.3), 14.0, RED, func():
+		for t in TREADS: # (while a tread creaks nobody hears a key)
+			if father.global_position.distance_to(_tread(t)) < 0.35:
+				if not on[0]:
+					_cover = 1.3
+					main.sound_sight.pulse(_tread(t) + Vector3(0, 0.4, 0), 1.2, 2.2, 0.9)
+				on[0] = true
+				return
+		on[0] = false
+		if _wait_for_it > 0.0:
+			father._pause = _wait_for_it
+			_wait_for_it = 0.0)
+	var stops := [[KIDS_DOOR, 0.62, "f_one", YELLOW, ruth], [HERS, -0.62, "f_two_c", BLUE, danny], [YOURS, 0.62, "f_three", Color.WHITE, null]]
 	for i in 3:
 		var d: Vector3 = stops[i][0]
 		await _walk(father, [Vector3(d.x, F, d.z + stops[i][1])], 1.35)
 		_face(father, d)
-		await _pause_if_heard(0.7)
-		_knock_at(d, signf(stops[i][1]) * 0.08, RED, 14.0)
-		await _wait(0.6)
+		await _pause_if_heard(0.6)
+		var inside := signf(stops[i][1])
+		await _raps(father, 1, d + Vector3(0.1, 1.15, inside * 0.03), "", [], 0.0, true, _knock_at.bind(d, inside * 0.08, RED, 14.0))
+		await _wait(0.4)
 		_cover = 1.4
 		await voice.say(stops[i][2])
 		await _wait(0.7)
 		if i < 2:
-			_knock_at(d, -signf(stops[i][1]) * 0.08, stops[i][3], 10.0)
-			await _pause_if_heard(1.2)
+			await _raps(stops[i][4], 1, d + Vector3(0.1, 1.15, -inside * 0.03), "", [], 0.0, true, _knock_at.bind(d, -inside * 0.08, stops[i][3], 10.0))
+			await _pause_if_heard(1.0)
 			if i == 1:
 				await _wait(0.12)
 				_shot("76_the_whole_house")
@@ -702,8 +836,7 @@ func _he_counts() -> void:
 	main.song.hue = 0.58
 	main.song.many = 0.9
 	main.song.play_in("night")
-	main.song.play()
-	main.song.player.volume_db = 6.0
+	main.song.play(0.0, 6.0)
 	main.song.player.unit_size = 14.0
 	_cover = 1.0e6
 	await _wait(3.4)

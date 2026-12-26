@@ -25,6 +25,8 @@ const COLOURS := {
 	"father": [Color(0.7, 0.5, 0.43), Color(0.46, 0.44, 0.38), Color(0.3, 0.28, 0.25)],
 	"danny": [Color(0.78, 0.6, 0.5), Color(0.16, 0.24, 0.2), Color(0.16, 0.11, 0.08)],
 	"ruth": [Color(0.8, 0.63, 0.54), Color(0.3, 0.32, 0.42), Color(0.2, 0.13, 0.09)],
+	"mother": [Color(0.84, 0.68, 0.6), Color(0.94, 0.95, 0.97), Color(0.24, 0.16, 0.11)],
+	"mara": [Color(0.8, 0.62, 0.53), Color(0.27, 0.33, 0.47), Color(0.3, 0.2, 0.13)],
 }
 
 
@@ -51,7 +53,8 @@ var _left := 1.0               # how much of the echo's light is still on them
 var _leaving := false
 var _clock := 0.0
 var seen := 0.0                # how much of the echo's light is on them now (0..1)
-var reek := 1.0                # how much of a smell there is to smell (story.gd)
+var reek := 1.0                # how much of a smell there is on them (story/stage.gd)
+var foul := 1.0                # ...and in their mouth
 var steady := false            # fear does not shake what is this close (caught.gd)
 
 
@@ -161,7 +164,7 @@ func wear(body_name: String, js: Array, solid := true) -> void:
 	joints = js
 	body = load_body(body_name)
 	add_to_group("figures")
-	_rows.resize(54)
+	_rows.resize(102)
 	_dots("scan", body.dots, DOT_LAYER)
 	_dots("live", body.dots, DOT_LAYER)
 	_dots("heard", body.dots, HEARD_LAYER)
@@ -298,9 +301,10 @@ func tick(now: float, fade: float, tremble: float) -> void:
 	_mat.live.set_shader_parameter("touch_k", clampf((_touch_until - now) / 0.5, 0.0, 1.0))
 
 
-## You touch them, or they touch you: all of them, spreading over the body from there.
-func feel(at: Vector3, now: float, seconds: float) -> void:
+## You touch them, or they touch you: what is near that shows, spreading over the body from there.
+func feel(at: Vector3, now: float, seconds: float, far := 0.8) -> void:
 	_mat.live.set_shader_parameter("touch_at", at)
+	_mat.live.set_shader_parameter("touch_far", far)
 	_mat.live.set_shader_parameter("touch_t0", now)
 	_touch_until = now + seconds
 
@@ -337,12 +341,11 @@ func breathe_out(level: float) -> void:
 	_mat.breath.set_shader_parameter("puff", _puff)
 
 
-## How well you can smell them (0..1): the haze, and the colour of the dirt.
+## How well you can smell them (0..1): the breath, the haze, and the colour of the dirt.
 func set_smell(level: float) -> void:
-	level *= reek
 	for way in ["scan", "live", "stink", "breath"]:
 		if _mat.has(way):
-			_mat[way].set_shader_parameter("smell", level)
+			_mat[way].set_shader_parameter("smell", level * (foul if way == "breath" else reek))
 
 
 func set_rain(level: float) -> void:

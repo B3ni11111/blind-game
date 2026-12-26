@@ -15,6 +15,7 @@ var split := 0.0
 var folds := 6.0         # how many mirrors
 var fold_k := 0.0        # and how much of it they are (0..1)
 var fold_turn := 0.0
+var pace := 1.0          # how fast time goes (letters.gd): slowly, a trace stays as much longer
 var amount := 1.0
 var vivid := 0.0         # how much stronger the colours are than they were
 var _rd: RenderingDevice
@@ -84,7 +85,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var ms := Time.get_ticks_msec()
 	if size != _size or ms - _was > 500: # (it was off: nothing is left of then)
 		_blank(size)
-	var f := clampf((ms - _was) * 0.06, 0.25, 4.0)
+	var f := clampf((ms - _was) * 0.06, 0.25, 4.0) * pace
 	_was = ms
 	var picture := buffers.get_color_layer(0)
 	for last in 2:

@@ -3,9 +3,8 @@ extends Control
 ##  - floor vibrations from footsteps (expanding rings of dots on the floor, tinted by who
 ##    stepped: the bad person's peg red, the friend light green, others white)
 ##  - what you touch, "seen" by touch: a clean white outline for as long as you touch it.
-##    What you hold stays outlined low on the right of the view, like a tool in a
-##    first-person game; a door you open is outlined while it swings; the TV when you press
-##    it. When you stop touching it, it is gone. No colour.
+##    A door you open is outlined while it swings; the TV when you press it. When you stop
+##    touching it, it is gone. No colour. (What you have in your hand: you.gd, held.gd.)
 
 const Outline := preload("res://scripts/outline.gd")
 
@@ -15,10 +14,7 @@ const RIPPLE_POINTS := 28
 const FEEL_RANGE := 8.0
 
 var camera: Camera3D
-var held: Node3D = null
-var held_tint := Color.WHITE   # red once there is blood on it
-var held_edges: Array = [] # each: [a, b, n1, n2 or null] in the object's own space
-var _touched: Array = []   # each: {obj, edges, until}
+var _touched: Array = []   # each: {obj, edges (each: [a, b, n1, n2 or null], in its own space), until}
 
 var liquid := {}           # what stands in the glass you carry: {node, y, r, tilt (Vector2), tint}
 var _wires: Array = []     # a line you follow with your hand: {pts, until}
@@ -62,17 +58,17 @@ func add_drop(from: Vector3, to: Vector3, time: float) -> void:
 	_drops.append({"from": from, "to": to, "time": time, "t": -0.35})
 
 
+## One of the many that are a stream: from a bottle, into a glass.
+func add_pour(from: Vector3, to: Vector3, tint: Color) -> void:
+	_drops.append({"from": from, "to": to, "time": sqrt(maxf(from.y - to.y, 0.001) / 4.9), "t": 0.0, "tint": tint})
+
+
 ## Something breaks at `at`: splinters fly, skip along the floor and lie there for a moment.
 func add_chips(at: Vector3, n: Vector3, count: int) -> void:
 	for i in count:
 		var a := randf() * TAU
 		var v := (Vector3(cos(a), 0, sin(a)) * randf_range(0.4, 2.6) + n * randf_range(0.6, 2.8))
 		_chips.append({"pos": at + n * 0.03, "v": v, "floor": at.y, "t": randf_range(-0.2, 0.3), "seed": randf()})
-
-
-func set_held(obj: Node3D) -> void:
-	held = obj
-	held_edges = _edges_for(obj) if obj else []
 
 
 ## You touch something (a door, the TV, a clock): it shows as an outline for `seconds`.
@@ -92,9 +88,14 @@ func touch(obj: Node3D, seconds: float, tint := Color.WHITE, only_top := false) 
 	_touched.append({"obj": obj, "edges": edges, "until": _time + seconds, "tint": tint})
 
 
+## It is not there any more, so there is nothing to feel.
+func forget(obj: Node3D) -> void:
+	_touched = _touched.filter(func(t): return t.obj != obj)
+
+
 ## A cord, a wire, a rope: this bit of it is under your fingers.
-func feel_line(pts: PackedVector3Array, seconds: float) -> void:
-	_wires.append({"pts": pts, "until": _time + seconds})
+func feel_line(pts: PackedVector3Array, seconds: float, wide := 1.6) -> void:
+	_wires.append({"pts": pts, "until": _time + seconds, "wide": wide})
 
 
 func _edges_for(obj: Node3D) -> Array:
@@ -121,8 +122,7 @@ func _process(delta: float) -> void:
 			c.v = Vector3(c.v.x * 0.45, -c.v.y * 0.3 if c.v.y < -0.6 else 0.0, c.v.z * 0.45)
 	_chips = _chips.filter(func(c): return c.t < 1.9)
 	_wires = _wires.filter(func(w): return w.until > _time)
-	_touched = _touched.filter(func(t): return t.until > _time and is_instance_valid(t.obj))
-	queue_redraw()
+	_touched = _touched.filter(func(t): return t.until > _time and is_instance_valid(t.obj)) # (drawn when everything is where it is: main.gd, _last)
 
 
 func _draw() -> void:
@@ -137,7 +137,7 @@ func _draw() -> void:
 			if not camera.is_position_behind(p):
 				on_screen.append(camera.unproject_position(p))
 		if on_screen.size() > 1:
-			draw_polyline(on_screen, Color(1, 1, 1, clampf((w.until - _time) / 1.2, 0.0, 1.0)), 1.6, true)
+			draw_polyline(on_screen, Color(1, 1, 1, clampf((w.until - _time) / 1.2, 0.0, 1.0)), w.wide, true)
 	for c in _chips: # each a small sharp sliver, turning as it flies
 		var px := clampf(4.0 / maxf(camera.global_position.distance_to(c.pos), 0.6), 1.0, 5.0)
 		var a: float = c.seed * TAU + (c.t * 14.0 if absf(c.v.y) > 0.01 else 0.0)
@@ -202,7 +202,12 @@ func _draw_drops() -> void:
 	for d in _drops:
 		var near := clampf(1.25 - camera.global_position.distance_to(d.to) / 5.0, 0.0, 1.0)
 		var px := clampf(5.0 / maxf(camera.global_position.distance_to(d.to), 0.6), 1.2, 5.0)
-		if d.t < 0.0: # it swells before it lets go
+		if d.has("tint"):
+			if d.t < d.time:
+				for k in 3:
+					var tt := maxf(d.t - k * 0.012, 0.0)
+					_draw_world_dot((d.from as Vector3).lerp(d.to, d.t / d.time) * Vector3(1, 0, 1) + Vector3.UP * (d.from.y - 4.9 * tt * tt), px * (0.8 - k * 0.15), near * (0.9 - k * 0.2), d.tint)
+		elif d.t < 0.0: # it swells before it lets go
 			_draw_world_dot(d.from, px * (0.4 + 0.6 * (1.0 + d.t / 0.35)), near * 0.8, water)
 		elif d.t < d.time:
 			for k in 5: # the drop, stretched by its own speed
@@ -220,11 +225,9 @@ func _draw_drops() -> void:
 					_draw_world_dot(d.to + Vector3(cos(a) * 0.09 * u, 0.28 * u * (1.0 - u), sin(a) * 0.09 * u), px * 0.45, near * (1.0 - u), water)
 
 
-## What you hold or touch, drawn as a clean white outline: its silhouette and its sharp
+## What you touch, drawn as a clean white outline: its silhouette and its sharp
 ## edges, only the side facing you. You are touching it, so you know exactly what it is.
 func _draw_held() -> void:
-	if held != null:
-		_draw_outline(held, held_edges, 1.0, held_tint)
 	for t in _touched:
 		_draw_outline(t.obj, t.edges, clampf((t.until - _time) / 0.3, 0.0, 1.0), t.tint)
 

@@ -67,6 +67,7 @@ const FACES := [
 var camera: Camera3D
 var reach := MAX_RANGE           # (the menu's corridor is seen from further away)
 var brief := 0.0                 # seconds until your own echo goes out by itself (0: it stays till you move)
+var loud := 1.0                  # how much of it there is (0..1)
 var _far := MAX_RANGE            # how far the one that is being cast carries
 var _far_of := PackedFloat32Array([4.0, 4.0, 4.0, 4.0])
 var exclude: Array[RID] = []
@@ -102,6 +103,7 @@ var _t0s := PackedFloat32Array()
 var _fades := PackedFloat32Array()
 var _wet := Vector4.ZERO                # whose click each slot is (1: his)
 var _slot_fade := PackedFloat32Array()  # when each slot started to fade (NEVER: holding)
+var _slot_loud := PackedFloat32Array()  # how much there was of it to begin with
 var _slot_used: Array[bool] = []
 
 var _scanning := false
@@ -120,6 +122,7 @@ var _touch_fall := PackedFloat32Array()
 
 ## `house` is the root of the level: its static bodies get the fixed dots.
 func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
+	add_to_group("scanner")
 	camera = cam
 	exclude = exclude_rids
 	_build_dirs()
@@ -143,6 +146,7 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_t0s.append(-100.0)
 		_fades.append(0.0)
 		_slot_fade.append(NEVER)
+		_slot_loud.append(1.0)
 		_slot_used.append(false)
 		var dmat := _detail_mat(k, 1.0, 1.0, true)
 		_d_clouds.append(_instance(_cloud(quad, DETAIL_MAX), dmat))
@@ -153,8 +157,10 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_s_mats.append(smat)
 	# the fixed dots of the house
 	var began := Time.get_ticks_msec()
-	var dots := WorldDots.build(house, func(b: Node) -> bool:
-		return b.is_in_group("interactive") or _is_person(b))
+	var dots := {"parts": {}, "count": 0}
+	if DisplayServer.get_name() != "headless": # (nobody will see them: a test)
+		dots = WorldDots.build(house, func(b: Node) -> bool:
+			return b.is_in_group("interactive") or _is_person(b))
 	_fixed_mat = ShaderMaterial.new()
 	_fixed_mat.shader = FixedShader
 	for k in SLOTS:
@@ -334,7 +340,8 @@ func scan(from := Vector3.INF, far := 0.0, hold := 0.0, his := 0.0) -> bool:
 	_t0s[_cur] = _wave_t0()
 	_slot_fade[_cur] = clock + (brief if yours else hold) if brief > 0.0 or not yours else NEVER
 	_slot_used[_cur] = true
-	_fades[_cur] = 1.0
+	_slot_loud[_cur] = loud if yours else 1.0
+	_fades[_cur] = _slot_loud[_cur]
 	_push_slots()
 	for m in [_d_mats[_cur], _s_mats[_cur]]:
 		m.set_shader_parameter("origin", _origin)
@@ -395,7 +402,7 @@ func _build_detail() -> void:
 				continue
 			_put(_dbuf, n, w, dist, mat_id)
 			n += 1
-		_d_ranges[_cur][body.get_instance_id()] = [first, n - first]
+		_d_ranges[_cur][body.get_instance_id()] = [first, n - first, xf, []]
 	var mm := _d_clouds[_cur].multimesh
 	mm.buffer = _dbuf
 	mm.visible_instance_count = n
@@ -405,10 +412,42 @@ func _build_detail() -> void:
 ## up): what the echo showed of it goes out. You feel or hear where it went.
 func forget(body: Node) -> void:
 	for k in SLOTS:
-		var r: Array = _d_ranges[k].get(body.get_instance_id(), [0, 0])
-		for i in r[1]:
-			_d_clouds[k].multimesh.set_instance_custom_data(r[0] + i, Color(NEVER, 1, 0, 0))
-		_d_ranges[k].erase(body.get_instance_id())
+		_forget_in(k, body.get_instance_id())
+
+
+func _forget_in(k: int, id: int) -> void:
+	if not _d_ranges[k].has(id):
+		return
+	var r: Array = _d_ranges[k][id]
+	for i in r[1]:
+		_d_clouds[k].multimesh.set_instance_custom_data(r[0] + i, Color(NEVER, 1, 0, 0))
+	for i in r[3]: # (and what came back round the corner from it)
+		_s_clouds[k].multimesh.set_instance_custom_data(i, Color(NEVER, 1, 0, 0))
+		if k == _cur:
+			_sbuf[i * 16 + 12] = NEVER
+	_d_ranges[k].erase(id)
+
+
+## Whatever moves, whoever moves it: its light does not stay behind.
+func _what_has_moved() -> void:
+	for k in SLOTS:
+		if not _slot_used[k]:
+			continue
+		for id: int in _d_ranges[k].keys():
+			var b := instance_from_id(id) as Node3D
+			var was: Transform3D = _d_ranges[k][id][2]
+			if b == null or not b.is_visible_in_tree() or b.global_position.distance_squared_to(was.origin) > 0.00015 or b.global_basis.x.dot(was.basis.x) < 0.9985 * was.basis.x.length_squared() \
+					or b.global_basis.y.dot(was.basis.y) < 0.9985 * was.basis.y.length_squared():
+				_forget_in(k, id)
+
+
+## Something is in a hand from now on (held.gd): what the last echo showed of it goes with it.
+func hand_over(fig: Node) -> void:
+	forget(fig.thing)
+	if _slot_used[_cur]:
+		fig.capture(_origins[_cur], Basis(_bx[_cur], Vector3.UP, _bz[_cur]), _texs[_cur], _t0s[_cur], {"max_dist": _far_of[_cur], "wave_speed": WAVE_SPEED,
+			"face_res": FACE_RES, "texel_angle": deg_to_rad(90.0 / FACE_RES)})
+		fig.tick(clock, _fades[_cur], _tremble)
 
 
 func _put(buf: PackedFloat32Array, n: int, w: Vector3, dist: float, mat_id: float) -> void:
@@ -422,10 +461,11 @@ func _put(buf: PackedFloat32Array, n: int, w: Vector3, dist: float, mat_id: floa
 	buf[o + 15] = dist
 
 
-## You are touching this person (or they are touching you): touch is visual, so for `seconds`
-## you have all of them, in dots, spreading over the body from where the touch is.
-func feel(person: Node3D, touch_at: Vector3, seconds: float, at_once := false) -> void:
-	person.figure.feel(touch_at, clock - (2.0 if at_once else 0.0), seconds)
+## You are touching this person (or they are touching you): touch is visual, so for `seconds` you have
+## what is near that, in dots, spreading over the body from there. Their face, only they can show you:
+## with their voice.
+func feel(person: Node3D, touch_at: Vector3, seconds: float, at_once := false, far := 0.8) -> void:
+	person.figure.feel(touch_at, clock - (2.0 if at_once else 0.0), seconds, far)
 	person.figure._touch_until = clock + seconds
 
 
@@ -587,6 +627,12 @@ func comes_apart(from: Vector3, to: Vector3) -> void:
 	_fixed_mat.set_shader_parameter("trip_on", 1.0 if from != to else 0.0)
 
 
+## A board is out of the floor: there is nothing there. (No length: it is back.)
+func hole(at: Vector3, half: Vector2) -> void:
+	_fixed_mat.set_shader_parameter("hole_at", at)
+	_fixed_mat.set_shader_parameter("hole", half)
+
+
 ## The whole house at once, seen from outside it: its edges, very faintly, and nothing is hidden by a wall.
 var _whole := 0.0
 
@@ -639,6 +685,7 @@ func _choose_blocks() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	_what_has_moved()
 	_choose_blocks()
 	for i in range(1, TOUCHES):
 		_touches[i].w = maxf(0.0, _touches[i].w - delta * _touch_fall[i])
@@ -650,6 +697,7 @@ func _process(delta: float) -> void:
 			f = 1.0 - smoothstep(_slot_fade[k], _slot_fade[k] + FADE_TIME, clock)
 			if f <= 0.0:
 				_slot_used[k] = false
+			f *= _slot_loud[k]
 		_fades[k] = f
 		_d_mats[k].set_shader_parameter("fade", f)
 		_s_mats[k].set_shader_parameter("fade", f)
@@ -719,6 +767,8 @@ func _cast_shadow(space: PhysicsDirectSpaceState3D, t0: int) -> void:
 				_sbuf[w + 13] = 1.0
 				_sbuf[w + 14] = randf()
 				_sbuf[w + 15] = _origin.distance_to(p)
+				if _d_ranges[_cur].has(hit.collider_id):
+					_d_ranges[_cur][hit.collider_id][3].append(_s_count)
 				_s_count += 1
 				changed = true
 			if (_s_r & 31) == 0 and Time.get_ticks_usec() - t0 > BUDGET_USEC:

@@ -11,6 +11,7 @@ const WALK_SPEED := 1.45
 const RUN_SPEED := 3.3
 const STEP_WALK := 0.62         # metres per step
 const STEP_RUN := 0.95
+const REST := Vector3(0.165, -0.18, -0.32) # where you carry what you have in your hand, from your eyes
 const EYE_HEIGHT := 1.2          # you are a child: your eyes are level with Danny's, and grown men tower over you
 const Settings := preload("res://scripts/settings.gd")
 const MOUSE_SENS := 0.0022
@@ -56,9 +57,9 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 
-	# Where a held object sits: low on the right, like a tool in a first-person game.
+	# Where you carry what you have in your hand: low on the right (you.gd).
 	hold_point = Node3D.new()
-	hold_point.position = Vector3(0.21, -0.19, -0.5)
+	hold_point.position = REST
 	camera.add_child(hold_point)
 
 
@@ -71,7 +72,74 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-85), deg_to_rad(85))
 
 
+# --- Your body goes with your hand ----------------------------------------------
+# You only want the thing. The knees that give for what lies low, the back that leans over to it, the step
+# that is still missing, and the way up again: all that happens by itself.
+var reach_to: Variant = null    # where a hand of yours is on its way to (world), or null
+var reach_side := 1.0           # which one (1: the right one)
+var reach_walk := true          # it may take a step
+var bent := Vector3.ZERO        # where your head is, from where it is when you just stand (world)
+var _bent_v := Vector3.ZERO
+var _followed := 0.0            # how far your eyes have gone down with it (rad)
+const ARM := 0.39               # as far as a hand gets easily, from the shoulder
+const LOWEST := 0.56            # your eyes, when you squat
+
+
+func _bend(delta: float) -> void:
+	var want := Vector3.ZERO
+	if reach_to != null:
+		var eyes := global_position + Vector3(0, eye_height, 0)
+		var to: Vector3 = reach_to - eyes - global_basis * Vector3(0.115 * reach_side, -0.15, 0.03)
+		var low := clampf(-to.y - 0.22, 0.0, maxf(eye_height - LOWEST, 0.0))
+		var out := Vector3(to.x, 0, to.z)
+		var rest := sqrt(maxf(ARM * ARM - pow(to.y + low, 2.0), 0.004))
+		var lean := clampf(out.length() - rest, 0.0, 0.4)
+		want = out.normalized() * lean + Vector3(0, -low - lean * 0.22, 0)
+		var q := PhysicsRayQueryParameters3D.create(eyes, eyes + want + want.normalized() * 0.16, 1, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q) # (not into the wall)
+		if not hit.is_empty() and want.length() > 0.01:
+			want = want.normalized() * maxf(eyes.distance_to(hit.position) - 0.16, 0.0)
+	var was := _to_it()
+	_bent_v += (( want - bent) * 78.0 - _bent_v * 17.0) * delta
+	bent += _bent_v * delta
+	if want == Vector3.ZERO and bent.length() < 0.001 and _bent_v.length() < 0.01:
+		bent = Vector3.ZERO
+		_bent_v = Vector3.ZERO
+	if seated or frozen: # (where you look is somebody else's business)
+		return
+	# your eyes stay on it while your head goes down, and come up again with you
+	var by := 0.0
+	if reach_to != null:
+		camera.position = Vector3(0, eye_height, 0) + global_basis.inverse() * bent
+		by = clampf(_to_it() - was, -0.06, 0.06)
+	elif _followed != 0.0:
+		by = -_followed * (1.0 - exp(-delta * 4.5))
+		if absf(_followed) < 0.002:
+			by = -_followed
+	_followed += by
+	camera.rotation.x = clampf(camera.rotation.x + by, deg_to_rad(-85), deg_to_rad(85))
+
+
+func straighten() -> void: # (a cut)
+	reach_to = null
+	bent = Vector3.ZERO
+	_bent_v = Vector3.ZERO
+	_followed = 0.0
+
+
+func settled() -> bool: # as near to it as you get
+	return _bent_v.length() < 0.06 and Vector2(velocity.x, velocity.z).length() < 0.12
+
+
+func _to_it() -> float: # how far down it is, from your eyes
+	if reach_to == null:
+		return 0.0
+	var d: Vector3 = reach_to - camera.global_position
+	return atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.12))
+
+
 func _physics_process(delta: float) -> void:
+	_bend(delta)
 	if not led.is_empty():
 		_be_led(delta)
 		return
@@ -99,12 +167,19 @@ func _physics_process(delta: float) -> void:
 	running = Input.is_physical_key_pressed(KEY_SHIFT) and input != Vector2.ZERO
 	var speed := (RUN_SPEED if running else WALK_SPEED) * careful
 	var dir := (transform.basis * Vector3(input.x, 0, input.y))
+	if reach_to != null and reach_walk: # the step that is missing
+		var to: Vector3 = (reach_to - global_position) * Vector3(1, 0, 1)
+		var still := to.length() - 0.5
+		dir = to.normalized() if still > 0.02 else Vector3.ZERO
+		speed = 1.5 * clampf(still / 0.2, 0.25, 1.0)
+		running = false
 	# a body has weight: it takes a moment to get going and to stop
 	var k := 1.0 - exp(-delta * (9.0 if input != Vector2.ZERO else 12.0))
 	velocity.x = lerpf(velocity.x, dir.x * speed, k)
 	velocity.z = lerpf(velocity.z, dir.z * speed, k)
 	move_and_slide()
-	_feel_bumps(delta, dir * speed)
+	if reach_to == null: # (you know what you are leaning on)
+		_feel_bumps(delta, dir * speed)
 	_move_head(delta)
 
 
@@ -153,8 +228,7 @@ func _move_head(delta: float) -> void:
 	var s := sin(PI * _step_phase)          # one swing left, the next right
 	var dip := absf(s)                       # the head dips between footfalls
 	var amp := (1.7 if running else 1.0) * float(Settings.now.shake)
-	camera.position.y = eye_height - dip * 0.035 * amp * _bob
-	camera.position.x = s * 0.022 * amp * _bob
+	camera.position = Vector3(s * 0.022 * amp * _bob, eye_height - dip * 0.035 * amp * _bob, 0.0) + global_basis.inverse() * bent
 	# lean into turns, and roll a little with each step
 	_lean = lerpf(_lean, clampf(_turn / maxf(delta, 0.001) * 0.012, -0.045, 0.045), 1.0 - exp(-delta * 6.0))
 	_turn = 0.0

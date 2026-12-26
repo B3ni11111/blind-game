@@ -133,6 +133,10 @@ func bars(on: bool, seconds := 1.2) -> void:
 	tw.tween_property(_bars[1], "offset_top", -h, seconds)
 
 
+func bar_height() -> float: # (how much of the picture is behind each of them)
+	return _bars[0].offset_bottom
+
+
 func black(to: float, seconds := 1.0) -> void:
 	var tw := create_tween()
 	tw.tween_property(_black, "color:a", to, maxf(seconds, 0.001))
@@ -169,7 +173,7 @@ func prompt(text: String) -> void:
 	_prompt_tw.tween_property(_prompt, "modulate:a", 0.0, 0.25)
 	if text != "":
 		_prompt_tw.tween_callback(func(): _prompt.text = text)
-		_prompt_tw.tween_property(_prompt, "modulate:a", 0.75, 0.8)
+		_prompt_tw.tween_property(_prompt, "modulate:a", 0.9, 0.8) # (it has to be read over whatever is in your hands)
 
 
 ## A card on black: a small line over a big one.

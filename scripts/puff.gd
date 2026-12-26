@@ -4,7 +4,10 @@ extends MultiMeshInstance3D
 
 const Shader_ := preload("res://shaders/puff.gdshader")
 var now := 0.0
+var of: Node3D                # what it comes from: when that is gone, or does not smell any more, so is this
 var _until_gone := true
+var _going := false
+var _streams := false
 var way: Array = []            # Vector4: place, and when (s)
 
 
@@ -37,6 +40,7 @@ static func let_out(where: Node, path: Array, color: Color, many := 1.0, spread 
 	while p.way.size() < 8: # (the last place again: it is still there, and thinner)
 		p.way.append(p.way[-1] + Vector4(0, 0, 0, 0.01))
 	m.set_shader_parameter("way", p.way)
+	p.add_to_group("puffs")
 	where.add_child(p)
 	return p
 
@@ -55,12 +59,16 @@ func turn(path: Array) -> void:
 ## It does not stop coming: a ribbon all along the way, drawn over so many seconds.
 func stream(seconds: float) -> void:
 	_until_gone = false
+	_streams = true
 	material_override.set_shader_parameter("steady", 1.0)
 	material_override.set_shader_parameter("level", 0.0)
 	create_tween().tween_method(func(k: float): material_override.set_shader_parameter("level", k), 0.0, 1.0, seconds)
 
 
 func fade(seconds: float) -> void:
+	if _going:
+		return
+	_going = true
 	var tw := create_tween()
 	tw.tween_method(func(k: float): material_override.set_shader_parameter("level", k), 1.0, 0.0, seconds)
 	tw.tween_callback(queue_free)
@@ -78,5 +86,11 @@ func middle() -> Vector3:
 func _process(delta: float) -> void:
 	now += delta
 	material_override.set_shader_parameter("now", now)
+	if of != null and (not is_instance_valid(of) or not of.is_visible_in_tree() or of.global_position.y < -5.0 or (of.has_meta("smell_source") and of.get_meta("smell_source").gain <= 0.0)):
+		fade(1.6)
+	elif of != null and _streams: # it comes out of the thing, wherever that goes
+		var at := of.global_position
+		way[0] = Vector4(at.x, at.y, at.z, way[0].w)
+		material_override.set_shader_parameter("way", way)
 	if _until_gone and now > float(way[7].w) + 4.0:
 		queue_free()

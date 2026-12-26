@@ -85,6 +85,24 @@
   "chalk_4.wav": [
    233049
   ],
+  "chew_1.wav": [
+   "ElevenLabs"
+  ],
+  "chew_2.wav": [
+   "ElevenLabs"
+  ],
+  "chew_3.wav": [
+   "ElevenLabs"
+  ],
+  "chew_4.wav": [
+   "ElevenLabs"
+  ],
+  "chew_5.wav": [
+   "ElevenLabs"
+  ],
+  "chew_6.wav": [
+   "ElevenLabs"
+  ],
   "chew_loop.wav": [
    "ElevenLabs"
   ],
@@ -515,6 +533,19 @@
    31354,
    207824
   ],
+  "letter_in.wav": [
+   54964
+  ],
+  "letter_out.wav": [
+   54964,
+   26189,
+   233049,
+   369710,
+   121546,
+   108456,
+   104002,
+   394934
+  ],
   "locker.wav": [
    209656
   ],
@@ -664,10 +695,39 @@
   "song.wav": [
    "ElevenLabs",
    394934,
-   54964
+   54964,
+   323238,
+   121546,
+   108456
+  ],
+  "song_band_1.ogg": [
+   "ElevenLabs",
+   323238,
+   121546,
+   108456
+  ],
+  "song_band_2.ogg": [
+   "ElevenLabs",
+   323238,
+   121546,
+   108456
+  ],
+  "song_band_3.ogg": [
+   "ElevenLabs",
+   323238,
+   121546,
+   108456
   ],
   "song_clean.ogg": [
    "ElevenLabs"
+  ],
+  "song_slow.ogg": [
+   "ElevenLabs",
+   394934,
+   54964,
+   323238,
+   121546,
+   108456
   ],
   "song_voice_1.ogg": [
    "ElevenLabs"

@@ -19,6 +19,10 @@ signal struck(world_pos: Vector3, fist: bool) # in a fight on the floor: a fist,
 signal arrived   # the end of `nav_path` was reached
 
 const Figure := preload("res://scripts/figure.gd")
+const Arms := preload("res://scripts/arms.gd")
+const Legs := preload("res://scripts/legs.gd")
+const Held := preload("res://scripts/held.gd")
+const Skirt := preload("res://scripts/skirt.gd")
 
 # --- who this is (set with setup() before adding to the tree) ---
 var who := "person"
@@ -38,15 +42,18 @@ var waypoints: Array[Vector3] = []
 var look := "danny"      # the body: "father", "danny", "ruth"
 var stoop := 0.0         # how far the back is bent and the head hangs forward
 
-## What the body is doing besides walking: "" (walk / stand), "sit", "fight", "reach", "still"
-## (standing dead still: no breath, no turning of the head), "kneel", or a fight on the floor
-## (_floor_pose). It changes at once; `become` lets the body take its way there.
+## What the body is doing besides walking: "" (walk / stand), "sit", "fight" (on their feet, with
+## `foe`), "reach", "still" (standing dead still: no breath, no turning of the head), "kneel", or a
+## fight on the floor (_floor_pose). The body takes its way there, from the pose it is in (`become`: in how many seconds).
 var act := "":
 	set(v):
+		if v != act and visible and _t_cut > 0.05 and figure and v != "lunge":
+			_remember(0.4)
 		act = v
 		if v == "sit":
 			_walk = 0.0
 var step_scale := 1.0    # how loud the steps are (0 = he takes care not to be heard)
+var soft := 1.0          # ...this one: a small step where they stand is not a stride
 var talking := 0.0       # how open the mouth is (0..1): sound_sight sets it from the voice
 var scream := 0.0        # act "lunge": how wide the jaw is torn open (0..1)
 var watch: Node3D = null # who they turn their face to (whoever they talk to)
@@ -63,9 +70,12 @@ var nav_path := PackedVector3Array()
 var pace := 1.0          # speed multiplier (the stalker hurries when he has heard you)
 var _nav_i := 0
 
-## Where their hands are, if the story says so: {right?: the place}. They get there in a moment.
+## Where their hands are, if the story says so: {right?: the place, or [the place, how] (arms.gd)}.
 var hold_at := {}
-var _held := {true: [0.0, Vector3.ZERO], false: [0.0, Vector3.ZERO]}
+var arms := Arms.new()           # how hands get to where they should be
+var legs := Legs.new()           # how feet stay where they are
+var skirt: Skirt                 # (whoever wears one)
+var things: Array = []           # what they have in their hands, or on their back (held.gd)
 var partner: Node3D              # whoever they are dancing with (act "dance")
 var foe: Node3D                  # whoever they are fighting on the floor
 var hand_to: Node3D              # whoever they are leading by the hand
@@ -73,10 +83,19 @@ var _i := 0
 var _dir := 1
 var _pause := 0.0
 var _phase := 0.0
+var in_time := Callable()        # what they dance to: where they are between one foot and the other (rad)
 var _walk := 0.0 # 0 standing .. 1 walking
 var _t := 0.0
+var _t_cut := 0.0                # how long ago they were put here
 var _last_strike := 0
 var _hip_y := 0.95
+var _arm_a := 0.0                # the arms: a pendulum that the walk pushes, and how fast it goes
+var _arm_v := 0.0
+var _arm_e := 0.0                # ...and the elbows, a little behind it
+var _yaw_was := 0.0
+var _turn_v := 0.0
+var _lag := 0.0                  # how far the body still has to turn to face where they face
+var _lag_v := 0.0
 
 var figure: Figure
 var hips: Node3D
@@ -97,6 +116,7 @@ var elbow_l: Node3D
 var elbow_r: Node3D
 var hand_l: Node3D
 var hand_r: Node3D
+var joint := {}                  # name in the file -> the joint
 
 
 func setup(cfg: Dictionary) -> void:
@@ -120,13 +140,17 @@ const BONES := [ # name in the file, the joint it hangs from, the variable here
 	["shR", "chest", "shoulder_r"], ["elR", "shR", "elbow_r"], ["haR", "elR", "hand_r"],
 	["hipL", "hips", "hip_l"], ["knL", "hipL", "knee_l"], ["anL", "knL", "ankle_l"],
 	["hipR", "hips", "hip_r"], ["knR", "hipR", "knee_r"], ["anR", "knR", "ankle_r"],
+	# the fingers: the index, the other three together, the thumb
+	["ixL1", "haL", ""], ["ixL2", "ixL1", ""], ["fiL1", "haL", ""], ["fiL2", "fiL1", ""], ["thL1", "haL", ""], ["thL2", "thL1", ""],
+	["ixR1", "haR", ""], ["ixR2", "ixR1", ""], ["fiR1", "haR", ""], ["fiR2", "fiR1", ""], ["thR1", "haR", ""], ["thR2", "thR1", ""],
+	["skF", "hips", ""], ["skB", "hips", ""], ["skL", "hips", ""], ["skR", "hips", ""], # a skirt (who has one)
 ]
+const HAND := {"father": 1.09, "danny": 0.76, "ruth": 0.87, "mother": 0.92, "mara": 0.74} # how big they are (tools/gen_people.mjs)
 
 func _build_skeleton() -> void:
 	var body := Figure.load_body(look)
-	var made := {}
 	var joints := []
-	for i in BONES.size():
+	for i in body.bones.size():
 		var b: Array = BONES[i]
 		assert(body.bones[i] == b[0])
 		var j := Node3D.new()
@@ -137,15 +161,108 @@ func _build_skeleton() -> void:
 			j.position = at.origin
 			_hip_y = at.origin.y
 		else:
-			made[b[1]].add_child(j)
+			joint[b[1]].add_child(j)
 			var from: Transform3D = body.bind[body.bones.find(b[1])]
 			j.position = from.affine_inverse() * at.origin
-		made[b[0]] = j
+		joint[b[0]] = j
 		joints.append(j)
-		set(b[2], j)
-	figure = Figure.new()
+		if b[2] != "":
+			set(b[2], j)
+	figure = _new_figure()
 	add_child(figure)
 	figure.wear(look, joints)
+	arms.setup(self, HAND[look])
+	for m: Arms.Arm in [arms.r, arms.l]:
+		for n in ["ix", "fi", "th"]:
+			for k in ["1", "2"]:
+				m.joints.append(joint[n + ("R" if m.right else "L") + k])
+	arms.tempo = {"father": 1.16, "danny": 0.92, "mara": 0.92}.get(look, 1.0)
+	arms.belly = 0.3 if look == "father" else 0.0
+	legs.setup(self)
+	legs.landed.connect(_small_step)
+	if joint.has("skF"):
+		skirt = Skirt.new()
+		skirt.setup(self)
+	_yaw_was = rotation.y
+
+
+func _new_figure() -> Figure: # (you have your own: you.gd)
+	return Figure.new()
+
+
+## A cut: they are here now, and stand here as if they always had.
+func settle() -> void:
+	arms.snap()
+	legs.snap()
+	if skirt:
+		skirt.snap()
+	_t_cut = 0.0
+	_yaw_was = rotation.y
+	_lag = 0.0
+	_lag_v = 0.0
+	_walk = 0.0
+	_arm_a = 0.0
+	_arm_v = 0.0
+
+
+func _small_step(at: Vector3, right: bool) -> void:
+	if step_scale > 0.02 and act != "dance": # (a dance has its own steps, on the beat)
+		soft = 0.4
+		stepped.emit(at, right)
+		soft = 1.0
+
+
+# --- What they hold -----------------------------------------------------------
+
+## They have this from now on (how: held.gd). It comes along, and is seen when they are.
+func hold(thing: Node3D, right := true, how := {}) -> Held:
+	if thing.has_meta("holder"):
+		thing.get_meta("holder").who.let_go(thing)
+	var h := Held.new()
+	h.name = "Held" + String(thing.name)
+	add_child(h)
+	h.take(thing, self, right, how)
+	things.append(h)
+	if h.in_one_hand():
+		arms.keep(right, h.fingers)
+	get_tree().call_group("scanner", "hand_over", h)
+	get_tree().call_group("song", "paints", h._mat.live)
+	return h
+
+
+## They let go of it: it stays where it is, or is laid down there (from the hand to `to`, in a moment).
+func let_go(thing: Node3D, to: Variant = null) -> void:
+	for h: Held in things:
+		if h.thing == thing:
+			things.erase(h)
+			if h.in_one_hand():
+				arms.keep(h.right, [])
+			h.leave(to)
+			return
+
+
+func has_thing(thing: Node3D) -> bool:
+	return thing != null and things.any(func(h): return h.thing == thing)
+
+
+func in_hand(right: bool) -> Held:
+	for h: Held in things:
+		if h.right == right and h.in_one_hand():
+			return h
+	return null
+
+
+## Where that hand has to be to take this, as it lies there: for arms.gd.
+func reach_for(thing: Node3D, right := true, how := {}) -> Array:
+	return Held.reach(arms, thing, right, how, global_transform)
+
+
+## Where the hand has to be for this thing, which it holds, to be there (a place, or a Transform3D).
+func with(thing: Node3D, right: bool, there: Variant) -> Array:
+	for h: Held in things:
+		if h.thing == thing:
+			return h.at_place(there, right)
+	return []
 
 
 ## From the pose they are in to another one, over `seconds`.
@@ -153,12 +270,55 @@ var _was: Array[Transform3D] = []
 var _mix := 1.0
 var _mix_time := 0.4
 func become(what: String, seconds: float) -> void:
+	act = what
+	_remember(seconds)
+
+
+func _remember(seconds: float) -> void:
 	_was.clear()
 	for j in figure.joints:
 		_was.append(j.transform)
 	_mix = 0.0
 	_mix_time = maxf(seconds, 0.01)
-	act = what
+
+
+## Up from a chair, to `to`, where their feet are already: first the chest goes forward over them, then
+## the knees push. Down on it: the same, the other way round. (The chair: story/stage.gd.)
+var _bow := 0.0
+func rise(to: Vector3, seconds: float) -> void:
+	nav_path = PackedVector3Array()
+	var feet := Transform3D(Basis(Vector3.UP, rotation.y).scaled(scale), to)
+	become("", seconds)
+	legs.plant(feet, seconds)
+	_bow = 0.62 if look != "father" else 0.75
+	create_tween().tween_property(self, "position", to, seconds * 0.86).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(seconds * 0.08)
+
+
+func sit_down(seat: Vector3, seconds: float) -> void:
+	nav_path = PackedVector3Array()
+	var feet := Transform3D(Basis(Vector3.UP, rotation.y).scaled(scale), position)
+	become("sit", seconds)
+	legs.plant(feet, seconds)
+	_bow = 0.45
+	create_tween().tween_property(self, "position", seat, seconds * 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Off the ground with both feet, and down again there: the knees give before it, and after it.
+var _dip := 0.0
+func hop(to: Vector3, high: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "_dip", 0.13, 0.15).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "_dip", 0.0, 0.05)
+	tw.tween_method(func(k: float): legs.air = high * 4.0 * k * (1.0 - k), 0.0, 1.0, 0.34)
+	tw.parallel().tween_property(self, "position", to, 0.34)
+	tw.tween_property(self, "_dip", 0.14, 0.07)
+	tw.tween_property(self, "_dip", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(0.55, false).timeout
+
+
+## How far in front of the seat the feet of somebody who sits are.
+func lap() -> float:
+	return knee_l.position.length() * scale.x * 0.96
 
 
 ## He goes down: the knees first, then backwards, all of him, and he does not get up. From his
@@ -184,19 +344,27 @@ func fall() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_t_cut += delta
 	var moving := false
+	var left := 100.0 # how far it is to where they stop
+	var most := (3.4 if look == "father" else 5.0) * clampf(pace, 1.0, 1.25) # how fast a body turns (rad/s)
+	# nobody is at full speed with the first step, or until the last
+	var go := lerpf(0.35, 1.0, smoothstep(0.0, 1.0, _walk))
 	if _pause > 0.0:
 		_pause -= delta
 	else:
 		var on_path := not nav_path.is_empty()
 		if not on_path and waypoints.is_empty(): # nowhere to go: he comes to rest
-			_walk = move_toward(_walk, 0.32 if act == "dance" else 0.0, delta * 3.0)
+			_walk = move_toward(_walk, 0.0, delta * 3.0)
 			if act == "dance":
-				_phase += delta * 2.6
+				_phase = in_time.call() if in_time.is_valid() else _phase + delta * 2.6
+			_turn_after(delta)
+			_tread(delta, false)
 			_pose()
 			return
 		var target := nav_path[_nav_i] if on_path else waypoints[_i]
 		var to := target - position # includes height: routes go up and down the stairs
+		left = to.length() if (not on_path or _nav_i == nav_path.size() - 1) else 100.0
 		if to.length() < 0.06:
 			if on_path:
 				_nav_i += 1
@@ -207,76 +375,130 @@ func _process(delta: float) -> void:
 				_advance()
 		else:
 			moving = true
-			var move := to.normalized() * speed * pace * delta
+			go *= clampf(0.35 + left / 0.4, 0.5, 1.0)
+			if _walk <= 0.0:
+				legs.set_off()
+			# they turn to where they are going, and only then do they really go
+			if Vector2(to.x, to.z).length() > 0.0001:
+				var off := angle_difference(rotation.y, atan2(-to.x, -to.z) + (PI if backwards else 0.0))
+				_turn_v = move_toward(_turn_v, clampf(off * 7.0, -most, most), 34.0 * delta) # (nobody spins from one moment to the next)
+				rotation.y += _turn_v * delta if absf(_turn_v * delta) < absf(off) else off
+				go *= lerpf(0.12, 1.0, smoothstep(0.1, 0.85, cos(off)))
+			var move := to.normalized() * speed * pace * go * delta
 			if move.length() > to.length():
 				move = to
-			position += move
-			# turn smoothly toward the walking direction
-			if Vector2(move.x, move.z).length() > 0.0001:
-				var want := atan2(-move.x, -move.z) + (PI if backwards else 0.0)
-				rotation.y = lerp_angle(rotation.y, want, minf(1.0, delta * 6.0))
+			position += move + _makes_way(delta)
 
 	_walk = move_toward(_walk, 1.0 if moving else 0.0, delta * 3.0)
+	if not moving:
+		_turn_v = 0.0
 	if moving:
 		# Limp: the half of the stride spent on the right leg (sin < 0) goes a little faster.
 		var hurry := 1.0 + limp * maxf(0.0, -sin(_phase))
-		_phase += delta * PI / step_interval * hurry * pace * (-1.0 if backwards else 1.0)
+		_phase += delta * PI / step_interval * hurry * pace * go * (-1.0 if backwards else 1.0)
 		# a footfall at each peak of the stride
 		var strike := int(floor((_phase - PI * 0.5) / PI))
 		if strike != _last_strike:
 			_last_strike = strike
 			var right := sin(_phase) < 0.0
-			var foot := (ankle_r if right else ankle_l).global_position
+			var foot: Vector3 = (legs.r if right else legs.l).at
 			var at := Vector3(foot.x, global_position.y, foot.z)
 			if step_scale > 0.02:
 				stepped.emit(at, right) # (main.gd: heard, seen and felt)
+	_turn_after(delta)
+	_tread(delta, moving, left)
 	_pose()
 
 
-## Walk cycle blended with an idle stance (breathing, slowly looking around).
+func _tread(delta: float, moving: bool, left := 100.0) -> void:
+	if act in SEATED and legs.rooted > 0.0:
+		legs.tread(delta, false)
+	elif act in FLOOR_ACTS or act in SEATED: # (not on their feet: they will stand where they get up)
+		legs.snap()
+	else:
+		legs.tread(delta, moving, left)
+
+
+## Where the body really is and faces: while they turn, it has not got there yet.
+func frame() -> Transform3D:
+	return global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, _lag), Vector3.ZERO)
+
+
+## Whoever is told to face somewhere faces it at once; their body takes its time: the head is there
+## first, then the shoulders, and the feet follow.
+func turn_to(yaw: float) -> void:
+	var by := angle_difference(rotation.y, yaw)
+	rotation.y = yaw
+	_yaw_was = yaw
+	if act not in SEATED:
+		_keep_facing(by)
+		hips.rotation.y -= by # (they have their pose for this frame already)
+
+
+## What is above the feet has not turned yet: not the body, not the arms, not the pose they come from.
+func _keep_facing(by: float) -> void:
+	_lag = wrapf(_lag - by, -PI, PI)
+	arms.turned(by)
+	if _mix < 1.0 and not _was.is_empty():
+		var i: int = figure.joints.find(hips)
+		_was[i] = Transform3D(Basis(Vector3.UP, -by), Vector3.ZERO) * (_was[i] as Transform3D)
+
+
+func _turn_after(delta: float) -> void:
+	var by := angle_difference(_yaw_was, rotation.y)
+	_yaw_was = rotation.y
+	if absf(by) > maxf(0.06, 11.0 * delta) and act not in SEATED:
+		_keep_facing(by)
+	var most := 3.4 if look == "father" else 4.6
+	var dt := minf(delta, 0.05)
+	_lag_v = move_toward(_lag_v, clampf(-_lag * 4.5, -most, most), 24.0 * dt)
+	_lag += _lag_v * dt
+	if absf(_lag) < 0.002 and absf(_lag_v) < 0.02:
+		_lag = 0.0
+		_lag_v = 0.0
+
+
+## Their hips come down by this much; the knees take it, and the seat goes back.
+func squat(by: float) -> void:
+	hips.position.y -= by
+	hips.position.z += by * 0.38
+	hips.rotation.x -= by * 0.9
+
+
+## The walk, or how they stand (breathing, slowly looking around), and then what they are doing.
 func _pose() -> void:
+	var delta := get_process_delta_time()
 	var w := _walk
 	var s := sin(_phase)
 	var c := cos(_phase)
 	var fat := look == "father"
-	for j in [knee_l, knee_r, ankle_l, ankle_r, jaw]:
+	for j in [knee_l, knee_r, ankle_l, ankle_r, jaw, hip_l, hip_r]:
 		j.rotation = Vector3.ZERO
-	hips.position.z = 0.0
 
-	# the body dips and lurches over the peg while standing on it
-	var dip := 1.0 if peg_leg else 0.3
-	var on_peg := maxf(0.0, -s) * dip
-	hips.position.y = _hip_y + w * (0.022 * absf(c) - 0.015 - 0.026 * on_peg)
-	hips.position.x = w * s * (-0.035 if fat else -0.012) # weight goes from foot to foot
-	hips.rotation = Vector3(0.0, w * 0.09 * s, w * 0.04 * dip * minf(0.0, s))
-	spine.rotation = Vector3(-0.05 * w, -w * 0.12 * s, -w * 0.1 * on_peg)
-	chest.rotation = Vector3(-stoop * 0.5, 0.0, 0.0)
+	# The weight goes over the leg that stands (left: c < 0), the other side of the hips hangs a
+	# little, and what the hips turn the shoulders turn back. Over the peg all of him lurches.
+	var on_peg := maxf(0.0, c) if peg_leg else 0.0
+	hips.position = Vector3(w * c * (0.045 if fat else 0.02), _hip_y * (0.992 - 0.022 * w) - 0.02 * w * on_peg, 0.0)
+	hips.rotation = Vector3(0.0, _lag - 0.09 * w * s, 0.065 * w * c)
+	spine.rotation = Vector3(-0.045 * w, 0.15 * w * s - _lag * 0.12, -0.05 * w * c - 0.1 * w * on_peg)
+	chest.rotation = Vector3(-stoop * 0.5, -_lag * 0.12, 0.0)
 
-	# legs: hip swing, knee bends while the leg swings forward, foot stays roughly level
-	var hl := 0.45 * s * w
-	var hr := -0.45 * s * w
-	var kl := -(0.06 + 0.75 * maxf(0.0, c)) * w
-	var kr := -(0.06 + 0.75 * maxf(0.0, -c)) * w
-	hip_l.rotation = Vector3(hl, 0.0, 0.0)
-	hip_r.rotation = Vector3(hr, 0.0, 0.0)
-	if peg_leg:
-		# the peg knee barely bends; the leg swings stiffly and a little outward instead
-		kr = -(0.03 + 0.18 * maxf(0.0, -c)) * w
-		hip_r.rotation = Vector3(hr * 0.9, 0.0, 0.09 * maxf(0.0, -c) * w)
-	else:
-		ankle_r.rotation.x = -(hr + kr) * 0.7
-	knee_l.rotation.x = kl
-	knee_r.rotation.x = kr
-	ankle_l.rotation.x = -(hl + kl) * 0.7
-
-	# arms swing opposite to the legs, elbows slightly bent, hanging a little outward
+	# The arms swing against the legs: two pendulums, so they swing on when the legs stop. The
+	# elbows are never straight, and come a little after the shoulders.
+	var swing := (0.2 + 0.16 * minf(pace * speed, 2.0)) * w * s * (0.7 if fat else 1.0)
+	var dt := minf(delta, 0.033)
+	_arm_v += ((swing - _arm_a) * 230.0 - _arm_v * 13.0 - _lag_v * 6.0) * dt
+	_arm_a += _arm_v * dt
+	_arm_e = lerpf(_arm_e, _arm_a, 1.0 - exp(-delta * 9.0))
+	var run := clampf((pace * speed - 1.9) / 1.2, 0.0, 1.0) * w
 	var out := 0.42 if fat else 0.17 # his belly is in the way of his arms
-	shoulder_l.rotation = Vector3(-0.38 * s * w + 0.03, 0.0, -out)
-	shoulder_r.rotation = Vector3(0.38 * s * w + 0.03, 0.0, out)
-	elbow_l.rotation = Vector3(0.2 + 0.25 * maxf(0.0, -s) * w, 0.0, out - 0.1)
-	elbow_r.rotation = Vector3(0.2 + 0.25 * maxf(0.0, s) * w, 0.0, 0.1 - out)
-	hand_l.rotation = Vector3.ZERO
-	hand_r.rotation = Vector3.ZERO
+	var bend := 0.34 + 0.12 * w + 0.85 * run
+	shoulder_l.rotation = Vector3(-_arm_a - 0.06 - 0.25 * run, 0.0, -out)
+	shoulder_r.rotation = Vector3(_arm_a - 0.06 - 0.25 * run, 0.0, out)
+	elbow_l.rotation = Vector3(bend + maxf(-0.18, -_arm_e * 0.85), 0.0, out - 0.1)
+	elbow_r.rotation = Vector3(bend + maxf(-0.18, _arm_e * 0.85), 0.0, 0.1 - out)
+	hand_l.rotation = Vector3(0.0, -0.25, 0.0)
+	hand_r.rotation = Vector3(0.0, 0.25, 0.0)
 
 	# head: steady while walking, slowly turns to look around while standing
 	var face := Vector3(0.02 * w + stoop * 0.35, (1.0 - w) * 0.7 * sin(_t * 0.35), 0.0)
@@ -285,7 +507,7 @@ func _pose() -> void:
 	figure.breath = sin(_t * rate) * (1.0 if act != "still" or fat else 0.0)
 	match act:
 		"sit":
-			hips.position.y = {"father": 0.6, "danny": 0.55}.get(look, 0.57)
+			hips.position.y = {"father": 0.6, "danny": 0.55, "mara": 0.555}.get(look, 0.57)
 			for h in [hip_l, hip_r]:
 				h.rotation = Vector3(PI * 0.47, 0, 0.1 if h == hip_r else -0.1)
 			knee_l.rotation.x = -PI * 0.47
@@ -307,9 +529,11 @@ func _pose() -> void:
 			knee_r.rotation.x = -PI * 0.38 + 0.36 * kick
 			spine.rotation.x = 0.1
 			face = Vector3(-0.3, 0.1 * sin(_t * 0.3), 0) # he looks at his shoes
-		"dance":
-			spine.rotation = Vector3(-0.04, 0.0, 0.07 * s)
-			hips.rotation.z = -0.05 * s
+		"dance": # from one foot to the other, and the shoulders answer
+			hips.position.x = 0.045 * s
+			hips.position.y -= 0.018 * (1.0 - absf(s))
+			hips.rotation.z = 0.075 * s
+			spine.rotation = Vector3(-0.03, 0.1 * s - _lag * 0.12, -0.13 * s)
 			face = Vector3(0.06, 0.0, 0.1 * s)
 		"still":
 			spine.rotation.x = 0.0
@@ -340,10 +564,9 @@ func _pose() -> void:
 			mouth = maxf(mouth, 0.12)
 			if is_instance_valid(watch): # one hand is already there, right in front of your face; the other is coming
 				var here := watch.global_transform
-				reach(true, here * Vector3(-0.1, -0.2, -0.46), 1.0, 0.7)
-				reach(false, here * Vector3(0.34, -0.24, -0.62), 1.0, 0.7)
-				hand_r.rotation = Vector3(0.95, 0, 0)
-				hand_l.rotation = Vector3(0.75, 0, 0)
+				var at_you := here.origin
+				arms.want(true, here * Vector3(-0.1, -0.2, -0.46), {"out": 0.7, "grip": "open", "stay": true, "palm": at_you - here * Vector3(-0.1, -0.2, -0.46), "aim": Vector3(0, 1, 0)})
+				arms.want(false, here * Vector3(0.34, -0.24, -0.62), {"out": 0.7, "grip": "cup", "stay": true, "palm": at_you - here * Vector3(0.34, -0.24, -0.62), "aim": Vector3(0, 1, 0)})
 		"lunge": # he has you: both hands, and the face comes down with the mouth as wide as it goes
 			var j := sin(_t * 47.0) * 0.5 + sin(_t * 71.0) * 0.5
 			spine.rotation = Vector3(-0.3, 0.0, 0.03 * j)
@@ -357,51 +580,84 @@ func _pose() -> void:
 			face = Vector3(0.05 * j, 0.03 * j, 0.09 * sin(_t * 31.0))
 			mouth = 0.62 * scream
 		"hand": # a hand held out to you
-			shoulder_r.rotation = Vector3(1.0, 0.0, 0.05)
-			elbow_r.rotation = Vector3(0.35, 0, 0)
+			arms.want(true, global_transform * Vector3(0.07, _hip_y * 1.06, -0.24 - _hip_y * 0.24), {"grip": "open", "tip": arms.palm(true), "palm": Vector3.UP, "aim": -global_basis.z})
 			face = Vector3(-0.15, 0, 0)
-		"fight":
-			var j := sin(_t * 9.0) * 0.5 + sin(_t * 14.3) * 0.5
-			spine.rotation = Vector3(-0.12 + 0.12 * j, 0.25 * sin(_t * 5.1), 0.1 * sin(_t * 7.7))
-			shoulder_l.rotation = Vector3(1.3 + 0.35 * j, 0.3, 0.0)
-			shoulder_r.rotation = Vector3(1.4 - 0.35 * j, -0.3, 0.0)
-			elbow_l.rotation = Vector3(0.6 + 0.3 * j, 0, 0)
-			elbow_r.rotation = Vector3(0.6 - 0.3 * j, 0, 0)
-			face = Vector3(0.1 * j, 0.2 * j, 0)
-			mouth = maxf(mouth, 0.16 + 0.1 * j)
+		"fight": # on their feet, and neither gives way: he has her by the arms, she pushes him off with all she has
+			if fat:
+				_fight_t += delta
+			var clock: float = _fight_t if fat or not is_instance_valid(foe) else foe._fight_t
+			var gains := (0.6 * sin(clock * 3.1) + 0.4 * sin(clock * 5.3 + 1.0)) * (1.0 if fat else -1.0) # now he does, now she does
+			var j := 0.5 * sin(_t * 8.3) + 0.5 * sin(_t * 13.7)
+			hips.position += Vector3(0.0, -0.04, 0.03 - 0.05 * gains)
+			spine.rotation = Vector3(-0.2 - 0.07 * gains, 0.12 * sin(clock * 2.3) - _lag * 0.12, 0.04 * j)
+			chest.rotation.x -= 0.1
+			face = Vector3(0.1 * j, 0.0, 0.08 * j)
+			mouth = maxf(mouth, 0.15 + 0.08 * j)
+			figure.breath = sin(_t * 5.2) * 1.4
+			if is_instance_valid(foe):
+				var from_them: Vector3 = ((global_position - foe.global_position) * Vector3(1, 0, 1)).normalized()
+				for right in [true, false]:
+					if fat:
+						var up: Vector3 = (foe.shoulder_l if right else foe.shoulder_r).global_position
+						var down: Vector3 = (foe.elbow_l if right else foe.elbow_r).global_position
+						arms.want(right, up.lerp(down, 0.5), {"glue": true, "grip": 0.036, "tip": arms.fist(right, 0.034), "palm": global_basis.x * (-1.0 if right else 1.0), "out": 0.6, "stay": true})
+					else: # both palms on his chest; and one of them goes for his face
+						var at_him: Vector3 = foe.chest.global_position + from_them * 0.24 + global_basis.x * (0.13 if right else -0.13)
+						if right:
+							at_him = at_him.lerp(foe.head.global_position + from_them * 0.12, smoothstep(0.2, 0.8, sin(clock * 2.1)))
+						arms.want(right, at_him, {"glue": true, "grip": "open", "tip": arms.palm(right), "palm": -from_them, "aim": Vector3.UP, "out": 0.6, "stay": true})
 	var low := act in FLOOR_ACTS
 	if low:
-		var f := _floor_pose(get_process_delta_time())
+		var f := _floor_pose(delta)
 		face = Vector3(f.x, f.y, f.z)
 		mouth = maxf(mouth, f.w)
 	if is_instance_valid(hand_to): # they have you by the hand
 		var arm := hand_to.global_position + Vector3(0, 0.74, 0)
-		reach(true, arm + (shoulder_r.global_position - arm).normalized() * 0.16, 1.0, 0.2)
+		arms.want(true, arm + (shoulder_r.global_position - arm).normalized() * 0.1, {"out": 0.2, "grip": 0.022, "tip": arms.fist(true, 0.02), "stay": true})
 	if life:
-		life.pose(get_process_delta_time())
+		life.pose(delta)
 		face += life.face
 		mouth = maxf(mouth, life.jaw())
 	if act == "dance" and is_instance_valid(partner): # both hands in both of theirs
 		var mid := (global_position + partner.global_position) * 0.5 + Vector3(0, 0.8 + 0.03 * sin(_phase * 2.0), 0)
 		for right in [true, false]:
-			reach(right, mid + global_basis.x * (0.2 if right else -0.2) + global_basis.z * 0.05, 1.0, 0.7)
-	for right in _held:
-		var h: Array = _held[right]
-		if hold_at.has(right):
-			h[1] = hold_at[right] if h[0] < 0.01 else (h[1] as Vector3).lerp(hold_at[right], minf(1.0, get_process_delta_time() * 9.0 * quick))
-		h[0] = move_toward(h[0], 1.0 if hold_at.has(right) else 0.0, get_process_delta_time() * 2.6 * quick)
-		if h[0] > 0.0:
-			reach(right, h[1], smoothstep(0.0, 1.0, h[0]), 0.5)
+			arms.want(right, mid + global_basis.x * (0.2 if right else -0.2), {"out": 0.7, "grip": 0.02, "tip": arms.fist(right, 0.015), "stay": true})
+	for right in hold_at:
+		if hold_at[right] is Array and hold_at[right][1] is Dictionary:
+			arms.want(right, hold_at[right][0], hold_at[right][1])
+		else:
+			arms.want(right, hold_at[right])
+	for h: Held in things: # what is too big for a hand goes its own way, and the hands with it
+		h.lead(delta)
 	if not low:
+		arms.brace(delta)
+		if _dip > 0.001:
+			squat(_dip * _hip_y)
+		hips.position.y += legs.air
+		if act not in SEATED:
+			hips.position.y = minf(hips.position.y, legs.room())
+			legs.solve()
 		face = _turned(face)
 	neck.rotation = face * 0.4
 	head.rotation = face * 0.6
 	jaw.rotation.x = -maxf(mouth, 0.0)
+	arms.solve(delta)
 	if _mix < 1.0:
-		_mix = minf(1.0, _mix + get_process_delta_time() / _mix_time)
+		_mix = minf(1.0, _mix + delta / _mix_time)
 		var k := smoothstep(0.0, 1.0, _mix)
 		for i in _was.size():
 			figure.joints[i].transform = _was[i].interpolate_with(figure.joints[i].transform, k)
+		if legs.rooted > 0.0:
+			var over := sin(PI * minf(_mix * 1.15, 1.0))
+			spine.rotation.x -= _bow * over * 0.75
+			chest.rotation.x -= _bow * over * 0.25
+			head.rotation.x += _bow * over * 0.45 # (the eyes stay up)
+			legs.solve()
+	for h: Held in things:
+		h.place(delta)
+	if skirt:
+		skirt.move(delta)
+		figure._mat.live.set_shader_parameter("hem", skirt.hem)
 
 
 # --- A fight on the floor -----------------------------------------------------
@@ -411,6 +667,7 @@ func _pose() -> void:
 # breath), "kneel".
 
 const FLOOR_ACTS := ["pin", "down", "hit", "slump", "lying", "kneel"]
+const SEATED := ["sit", "swing", "dead"] # their legs are not what carries them
 const BLOWS := [1.5, 3.1, 5.2]   # when his fist comes down (seconds)...
 const ROUND := 6.4               # ...and round again
 var _fight_t := 0.0
@@ -448,8 +705,8 @@ func _floor_pose(delta: float) -> Vector4:
 			var ahead := -global_basis.z
 			var beside: Vector3 = Vector3(foe.head.global_position.x, ground + 0.1, foe.head.global_position.z) - ahead * 0.2
 			var drawn := shoulder_r.global_position + Vector3(0, 0.44, 0) + global_basis.x * 0.16 - ahead * 0.08
-			reach(true, beside.lerp(drawn, up), 1.0, 0.8)
-			reach(false, foe.hand_l.global_position + Vector3(0.01 * j, 0.07, 0), 1.0, 0.7)
+			arms.want(true, beside.lerp(drawn, up), {"out": 0.8, "glue": true, "grip": "fist"})
+			arms.want(false, foe.hand_l.global_position + Vector3(0.01 * j, 0.07, 0), {"out": 0.7, "glue": true, "grip": 0.03, "palm": Vector3.DOWN})
 			if up < 0.02 and _fist_was >= 0.02:
 				struck.emit(Vector3(beside.x, ground, beside.z), true)
 			_fist_was = up
@@ -474,9 +731,9 @@ func _floor_pose(delta: float) -> Vector4:
 			var to_feet := -global_basis.z
 			var push := him + (chest.global_position - him).normalized() * 0.14 # her hand in his face
 			var guard := head.global_position + Vector3(0, 0.2, 0) - to_feet * 0.08
-			reach(true, push.lerp(guard, smoothstep(0.0, 1.0, _cover)) + Vector3(j, 0.0, -j) * 0.02, 1.0, 0.6)
+			arms.want(true, push.lerp(guard, smoothstep(0.0, 1.0, _cover)) + Vector3(j, 0.0, -j) * 0.012, {"out": 0.6, "glue": true, "grip": "open", "palm": Vector3.UP})
 			var held := shoulder_l.global_position + to_feet * 0.17 - global_basis.x * 0.2 # and the one he has
-			reach(false, Vector3(held.x + 0.015 * j, ground + 0.08, held.z), 1.0, 0.6)
+			arms.want(false, Vector3(held.x + 0.01 * j, ground + 0.08, held.z), {"out": 0.6, "glue": true, "grip": "fist" if j > -0.2 else "cup"})
 			var f := _face_at(him)
 			return Vector4(f.x, f.y - 0.75 * _cover, 0.1 * j, 0.2 + 0.14 * j)
 		"hit": # he stops. He does not understand yet
@@ -504,7 +761,7 @@ func _floor_pose(delta: float) -> Vector4:
 			spine.rotation = Vector3(-0.04, 0, 0)
 			_leg(false, 0.7, -1.35)
 			_leg(true, 0.14, -0.3)
-			reach(true, chest.global_position + Vector3(0, 0.17, 0), 1.0, 0.8)
+			arms.want(true, chest.global_position + Vector3(0, 0.17, 0), {"out": 0.8, "palm": Vector3.DOWN})
 			var f := _face_at(foe.head.global_position) if against else Vector3.ZERO
 			return Vector4(f.x, f.y, 0, 0.12)
 	_kneel(0.12) # "kneel"
@@ -563,6 +820,7 @@ func _turned(face: Vector3) -> Vector3:
 	if is_instance_valid(watch):
 		var to := global_transform.affine_inverse() * watch.global_position - global_transform.affine_inverse() * head.global_position
 		var want := Vector2(atan2(to.y, Vector2(to.x, to.z).length()) - spine.rotation.x - chest.rotation.x, atan2(-to.x, -to.z))
+		want.y -= _lag * 0.76 # (the body has not turned there yet: the face has)
 		want = want.clamp(Vector2(-0.95, -1.1), Vector2(0.9, 1.1))
 		_gaze = _gaze.lerp(want, minf(1.0, delta * 4.0)) if _gaze_k > 0.05 and act != "lunge" else want
 	var k := smoothstep(0.0, 1.0, _gaze_k)
@@ -570,46 +828,40 @@ func _turned(face: Vector3) -> Vector3:
 	return face + Vector3(0.05 * sin(_t * 3.1) - 0.07 * talking, 0.06 * sin(_t * 1.9), 0.05 * sin(_t * 1.4)) * _lively
 
 
-## Brings a hand to where it should be (its wrist, in the world): two bones, and the elbow goes
-## where elbows go: down, back, and `out` to the side (over a table: up beside the body).
-## `k` (0..1) mixes it with however the arm is held already.
-func reach(right: bool, wrist: Vector3, k := 1.0, out := 0.45) -> void:
-	var sh := shoulder_r if right else shoulder_l
-	var el := elbow_r if right else elbow_l
-	var ha := hand_r if right else hand_l
-	var was := [sh.quaternion, el.quaternion]
-	var from := sh.global_position
-	var big := global_basis.get_scale().x
-	var a := el.position.length() * big
-	var b := ha.position.length() * big
-	var far := clampf(from.distance_to(wrist), absf(a - b) + 0.02, (a + b) * 0.998)
-	var dir := (wrist - from).normalized()
-	var pole := global_basis * Vector3(out if right else -out, -0.75, 0.3)
-	pole = (pole - dir * pole.dot(dir)).normalized()
-	var c := clampf((a * a + far * far - b * b) / (2.0 * a * far), -1.0, 1.0)
-	var elbow := from + dir * (a * c) + pole * (a * sqrt(1.0 - c * c))
-	var upper := (elbow - from).normalized()
-	var fore := (from + dir * far - elbow).normalized()
-	var hinge := upper.cross(fore)
-	hinge = hinge.normalized() if hinge.length() > 0.02 else global_basis.x
-	sh.global_basis = _along(upper, hinge) * _along(el.position.normalized(), Vector3.RIGHT).transposed()
-	el.global_basis = _along(fore, hinge) * _along(ha.position.normalized(), Vector3.RIGHT).transposed()
-	sh.quaternion = was[0].slerp(sh.basis.get_rotation_quaternion(), k)
-	el.quaternion = was[1].slerp(el.basis.get_rotation_quaternion(), k)
-	sh.scale = Vector3.ONE # (whoever is bigger than life has arms to match)
-	el.scale = Vector3.ONE
-
-
-static func _along(bone: Vector3, hinge: Vector3) -> Basis:
-	var x := (hinge - bone * hinge.dot(bone)).normalized()
-	return Basis(x, bone, x.cross(bone))
-
-
 ## Walk this route now (world points), instead of the patrol.
 func follow(path: PackedVector3Array) -> void:
 	nav_path = path
 	_nav_i = 0
 	_pause = 0.0
+
+
+## Somebody is coming towards them, or stands in their way: each goes a little to their own right.
+var _aside := 0.0
+func _makes_way(delta: float) -> Vector3:
+	var ahead := -global_basis.z.normalized()
+	var right := global_basis.x.normalized()
+	var want := 0.0
+	var goal := nav_path[-1] if not nav_path.is_empty() else global_position
+	for o: Node3D in get_tree().get_nodes_in_group("bodies"): # (you are one of them)
+		if o == self or not o.is_visible_in_tree() or o.global_position.y < -5.0 or ("act" in o and (o in [foe, partner, hand_to] or self in [o.foe, o.partner, o.hand_to])):
+			continue
+		var to: Vector3 = o.global_position - global_position
+		if absf(to.y) > 1.0 or goal.distance_to(o.global_position) < 0.95: # (it is them they are going to)
+			continue
+		var far := to.dot(ahead)
+		var off := to.dot(right)
+		if far > -0.1 and far < 1.1 and absf(off) < 0.44: # two who meet both keep to the right. Round somebody who stands they go the short way
+			var meet: bool = "nav_path" in o and not o.nav_path.is_empty() and ahead.dot(o.global_basis.z) > 0.3
+			var side := 1.0 if meet or off <= 0.0 else -1.0
+			var need := (0.44 + side * off) * smoothstep(1.1, 0.5, far)
+			if need > absf(want):
+				want = need * side
+	_aside = move_toward(_aside, clampf(want * 2.4, -0.7, 0.7), delta * 3.0)
+	if absf(_aside) < 0.01:
+		return Vector3.ZERO
+	var by := right * _aside * delta
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 0.6, 0) + right * 0.34 * signf(_aside), 1)
+	return by if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else Vector3.ZERO # (not into the wall)
 
 
 func _advance() -> void:

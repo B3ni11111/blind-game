@@ -10,7 +10,7 @@ const START := {
 	"bright": 1.0, "sharp": 1.0, "shake": 1.0, "full": false,
 	"subtitles": true, "text": 1.0,
 }
-const BUSES := {"Voices": "voices", "World": "world", "Music": "music"}
+const BUSES := {"Voices": "voices", "World": "world", "Music": "music", "Close": "world", "Smear": "world"} # ("Close": what is in your own head, letters.gd; "Smear": what the song takes with it, trip.gd)
 
 static var now := START.duplicate()
 static var env: Environment = null       # the picture you see (main.gd): the brightness goes here

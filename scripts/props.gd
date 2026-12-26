@@ -50,7 +50,9 @@ static func add(b: StaticBody3D, h: Node3D, mesh: Mesh, color: Color, pos := Vec
 	mi.rotation_degrees = rot
 	b.add_child(mi)
 	var cs := CollisionShape3D.new()
-	cs.shape = mesh.create_trimesh_shape()
+	cs.shape = mesh.create_trimesh_shape() if mesh.get_aabb().get_longest_axis_size() > 0.01 else SphereShape3D.new()
+	if cs.shape is SphereShape3D: # (triangles as small as that are none)
+		cs.shape.radius = mesh.get_aabb().get_longest_axis_size() * 0.5
 	cs.position = pos
 	cs.rotation_degrees = rot
 	b.add_child(cs)
@@ -61,6 +63,8 @@ static func chair(h: Node3D, name: String, pos: Vector3, color: Color) -> Static
 	var b := body(h, name, pos, SOLID)
 	b.remove_from_group("grabbable") # too big for one hand
 	b.add_to_group("interactive")
+	b.add_to_group("chairs")
+	b.set_meta("back", Vector3.BACK)
 	add(b, h, box(Vector3(0.45, 0.05, 0.45)), color, Vector3(0, 0.45, 0))
 	add(b, h, box(Vector3(0.45, 0.14, 0.04)), color, Vector3(0, 0.94, 0.21))
 	add(b, h, box(Vector3(0.45, 0.1, 0.04)), color, Vector3(0, 0.72, 0.21))
@@ -68,6 +72,23 @@ static func chair(h: Node3D, name: String, pos: Vector3, color: Color) -> Static
 		add(b, h, box(Vector3(0.04, 0.55, 0.04)), color, Vector3(sx * 0.205, 0.74, 0.21))
 		for sz in [-1, 1]:
 			add(b, h, box(Vector3(0.04, 0.45, 0.04)), color, Vector3(sx * 0.2, 0.225, sz * 0.2))
+	return b
+
+
+## ...and one from a classroom: its back is at +x.
+static func school_chair(h: Node3D, name: String, pos: Vector3, seat: float) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable")
+	b.add_to_group("interactive")
+	b.add_to_group("chairs")
+	b.set_meta("home", b.transform)
+	b.set_meta("back", Vector3.RIGHT)
+	for z in [-0.17, 0.17]:
+		for x in [-0.17, 0.18]:
+			add(b, h, box(Vector3(0.024, seat - 0.02, 0.024)), h.C_METAL, Vector3(x, seat / 2.0 - 0.01, z))
+		add(b, h, box(Vector3(0.022, 0.36, 0.022)), h.C_METAL, Vector3(0.19, seat + 0.17, z))
+	add(b, h, box(Vector3(0.38, 0.024, 0.38)), h.C_WOOD, Vector3(0, seat - 0.012, 0))
+	add(b, h, box(Vector3(0.02, 0.13, 0.38)), h.C_WOOD, Vector3(0.19, seat + 0.3, 0))
 	return b
 
 
@@ -273,6 +294,50 @@ static func school_bag(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
 	return b
 
 
+## A match, its head up; and what it is struck on.
+static func matchstick(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable")
+	add(b, h, box(Vector3(0.0024, 0.046, 0.0024)), h.C_WOOD)
+	add(b, h, sph(0.003), h.C_RED, Vector3(0, 0.024, 0))
+	return b
+
+
+static func matchbox(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, HOLLOW)
+	b.remove_from_group("grabbable")
+	add(b, h, box(Vector3(0.054, 0.015, 0.036)), h.C_WOOD)
+	return b
+
+
+## A towel, the way it hangs: over a hand, over a head. Its fold is along z, the origin inside, at the top.
+static func towel(h: Node3D, name: String, pos: Vector3, long := 0.92, wide := 0.3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable")
+	var round_ := 0.088
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var at := func(i: int, j: int, out: float) -> Vector3:
+		var s := (i / 18.0 - 0.5) * long
+		var z := (j / 9.0 - 0.5)
+		var down := maxf(absf(s) - round_ * PI / 2.0, 0.0)
+		var a := clampf(s / round_, -PI / 2.0, PI / 2.0)
+		var falls := smoothstep(0.0, 0.2, down)
+		var fold := 0.013 * falls * sin(z * 15.0 + signf(s) * 0.8 + down * 3.0) + 0.05 * down
+		var r := round_ + out + fold
+		return Vector3(sin(a) * r, cos(a) * (round_ + out) - round_ - down - 0.012 * falls * z * signf(s), z * wide * (1.0 - 0.14 * falls * (1.0 - down)))
+	for side in [0.008, 0.0]:
+		for i in 18:
+			for j in 9:
+				var p: Array = [at.call(i, j, side), at.call(i + 1, j, side), at.call(i, j + 1, side), at.call(i + 1, j + 1, side)]
+				for k in ([0, 1, 2, 1, 3, 2] if side > 0.0 else [0, 2, 1, 1, 2, 3]):
+					st.add_vertex(p[k])
+	st.generate_normals()
+	add(b, h, st.commit(), h.C_WHITE)
+	return b
+
+
 ## A child's pair of shoes, side by side, toes to -z.
 static func shoes(h: Node3D, name: String, pos: Vector3, color: Color, size := 1.0) -> StaticBody3D:
 	var b := body(h, name, pos, HOLLOW)
@@ -355,6 +420,60 @@ static func keys(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
 			var along := 0.045 + t * 0.012
 			add(b, h, box(Vector3(0.005, 0.0022, 0.004)), col, dir * along + Vector3(-dir.z, 0, dir.x) * 0.0055 + Vector3(0, 0.0012, 0), rot)
 	return b
+
+
+## A fork like everybody's (alive.gd): its handle along y, the prongs up there, and it lies on its back.
+static func fork(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable")
+	var steel := Color(0.75, 0.77, 0.8)
+	add(b, h, box(Vector3(0.011, 0.13, 0.004)), steel)
+	add(b, h, box(Vector3(0.022, 0.022, 0.0035)), steel, Vector3(0, 0.076, 0.001))
+	for i in 4:
+		add(b, h, box(Vector3(0.0032, 0.046, 0.0028)), steel, Vector3(-0.0092 + i * 0.0061, 0.108, 0.003))
+	return b
+
+
+const PIECES := 6
+
+## The orange cake: baked upside down, with slices of orange in the top of it, and cut in six (CakePiece0 .. 5:
+## they lie on the dish, and go where it goes). Of the first one the end comes off, for a fork (CakeBite).
+static func cake(h: Node3D, pos: Vector3) -> StaticBody3D:
+	var dish := body(h, "CakeDish", pos, HOLLOW)
+	dish.remove_from_group("grabbable")
+	add(dish, h, lathe([Vector2(0.0, 0.0), Vector2(0.11, 0.0), Vector2(0.146, 0.012), Vector2(0.15, 0.015), Vector2(0.146, 0.018), Vector2(0.11, 0.005), Vector2(0.0, 0.005)], 30), Color(0.86, 0.85, 0.8))
+	var crumb := Color(0.86, 0.6, 0.25)
+	var peel := Color(0.95, 0.42, 0.04)
+	var smell := Color(1.0, 0.42, 0.02)
+	var r := 0.1
+	var tip := 0.044
+	var half := deg_to_rad(28.8)
+	for i in PIECES:
+		var wedge := []
+		if i > 0:
+			wedge.append(Vector2.ZERO)
+		else:
+			wedge.append_array([Vector2(sin(half), cos(half)) * (tip + 0.0012), Vector2(-sin(half), cos(half)) * (tip + 0.0012)])
+		for k in 9:
+			var a := lerpf(-half, half, k / 8.0)
+			wedge.append(Vector2(sin(a), cos(a)) * r)
+		var turn := Basis(Vector3.UP, i * TAU / PIECES)
+		var b := body(h, "CakePiece%d" % i, pos + Vector3(0, 0.0055, 0), SOLID)
+		b.basis = turn
+		add(b, h, prism(wedge, 0.036), crumb, Vector3(0, 0.018, 0))
+		add(b, h, cyl(0.0255, 0.0255, 0.004, 20), peel, Vector3(0, 0.0375, 0.069))
+		add(b, h, torus(0.0255, 0.0018), peel, Vector3(0, 0.039, 0.069))
+		for k in 3: # (its pieces)
+			add(b, h, box(Vector3(0.0014, 0.0014, 0.047)), Color(1.0, 0.8, 0.55), Vector3(0, 0.0398, 0.069), Vector3(0, 60.0 * k, 0))
+		b.remove_from_group("grabbable")
+		h.food(b, smell)
+		b.reparent(dish)
+	var bite := body(h, "CakeBite", pos + Vector3(0, 0.0235, 0.026), SOLID)
+	add(bite, h, prism([Vector2(0, -0.026), Vector2(sin(half) * tip, cos(half) * tip - 0.026), Vector2(-sin(half) * tip, cos(half) * tip - 0.026)], 0.036), crumb)
+	bite.remove_from_group("grabbable")
+	h.food(bite, smell)
+	bite.reparent(dish)
+	return dish
 
 
 ## A kitchen knife lying on its side: blade along +x, handle behind it.

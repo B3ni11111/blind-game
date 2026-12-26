@@ -5,7 +5,8 @@ extends Node3D
 ## air (shaders/song_cloud.gdshader). It is the only time the whole house has colour.
 ##
 ## `play()` puts the needle down, `tear_off()` lifts it: the colour is sucked back and it is black.
-## The notes come from audio/song.json (node tools/gen_song.mjs, after replacing audio/song.*).
+## The notes come from audio/song.json (node tools/gen_song.mjs, after replacing audio/song.*): hers,
+## and while she draws breath those of the box that plays behind her.
 ## `hue`: the colour of the record you chose turns the whole song.
 
 const PAST := 256                # how many moments back it remembers...
@@ -16,14 +17,21 @@ const GRAINS := 2000
 const WISPS := 38
 const AGAIN := [49.5, 17.64]     # the last verse is over: on from the second one (s)
 const LOUD := 2.0                # dB
+const UNIT := 2.6                # m: how far it carries
+const UNDER := -8.0              # dB: how much room it makes for a voice
 
 var player: AudioStreamPlayer3D
 var hue := 0.62
 var on := false
+var loud := LOUD                 # how far it is turned up (dB)...
+var from_the_box := 1.0          # ...and how much of it still comes out of the record player (trip.gd)
+var under := false               # somebody is talking
+var _under := 0.0
 var many := 0.15                 # how many colours at once (0..1): the more they remember, the more there are
 var shadow: Node3D               # whoever puts the colour out where they walk...
 var shadow_r := 0.0              # ...and how far round them
 var _mats: Array[ShaderMaterial] = []
+var _place := {}                 # the rooms it gets to
 var _past := PackedFloat32Array()
 var _tex: ImageTexture
 var _i := 0                      # the newest moment in _past
@@ -31,7 +39,9 @@ var _clock := 0.0
 var _far := 0.0
 var _k := 0.0
 var _torn := false
-var _notes: Array = []
+var _notes: Array = []           # hers: [which, how loud]
+var _seen := PackedVector2Array() # what there is to see: hers, and in between those of the box (0 low .. 1 high, how loud)
+var _beats := PackedFloat32Array() # when every beat of it falls (s)
 var _low := 50.0
 var _high := 64.0
 var _note_rate := 20.0
@@ -42,13 +52,14 @@ var tune_len := 1.0              # s
 
 
 func setup() -> void:
+	add_to_group("song")
 	player = AudioStreamPlayer3D.new()
 	for kind in ["ogg", "mp3", "wav"]:
 		if ResourceLoader.exists("res://audio/song.%s" % kind):
 			player.stream = load("res://audio/song.%s" % kind)
 			break
 	player.volume_db = LOUD
-	player.unit_size = 2.6
+	player.unit_size = UNIT
 	player.max_distance = 24.0
 	player.bus = &"Music"
 	add_child(player)
@@ -58,9 +69,17 @@ func setup() -> void:
 		_low = j.low
 		_high = j.high
 		_note_rate = j.rate
-	var row := PackedFloat32Array()
+		_beats = PackedFloat32Array(j.get("beats", []))
 	for n in _notes:
-		row.append_array([clampf((n[0] - _low) / maxf(_high - _low, 1.0), 0.0, 1.0), pow(float(n[1]), 0.7)])
+		_seen.append(Vector2(clampf((n[0] - _low) / maxf(_high - _low, 1.0), 0.0, 1.0), pow(float(n[1]), 0.7)))
+	for b in (j.get("bells", []) if j else []): # a stroke, and then it rings
+		for i in range(ceili(b[0] * _note_rate), mini(int((b[0] + 1.4) * _note_rate), _seen.size())):
+			var rings := 0.62 * exp((b[0] - i / _note_rate) / 0.5)
+			if rings > _seen[i].y:
+				_seen[i] = Vector2(clampf((b[1] - 70.0) / 17.0, 0.0, 1.0), rings)
+	var row := PackedFloat32Array()
+	for n in _seen:
+		row.append_array([n.x, n.y])
 	tune = ImageTexture.create_from_image(Image.create_from_data(_notes.size(), 1, false, Image.FORMAT_RGF, row.to_byte_array()))
 	tune_len = _notes.size() / _note_rate
 	_past.resize(PAST * 4)
@@ -101,9 +120,12 @@ func setup() -> void:
 	paints(mat)
 
 
-## Something the colour falls on.
+## Something the colour falls on. (What nobody else has any more is forgotten.)
 func paints(mat: ShaderMaterial) -> void:
+	_mats = _mats.filter(func(m): return m.get_reference_count() > 1)
 	_mats.append(mat)
+	for k in _place:
+		mat.set_shader_parameter(k, _place[k])
 	mat.set_shader_parameter("song_past", _tex)
 	mat.set_shader_parameter("song_span", PAST / RATE)
 
@@ -112,15 +134,24 @@ func _image() -> Image:
 	return Image.create_from_data(PAST, 1, false, Image.FORMAT_RGBAF, _past.to_byte_array())
 
 
-## The colour of a note, 0 (the lowest) .. 1: from the hue of the record round to the warm side.
-func colour(note: float) -> Color:
-	var n := clampf((note - _low) / maxf(_high - _low, 1.0), 0.0, 1.0)
-	return Color.from_hsv(fposmod(hue + 0.46 * n, 1.0), lerpf(0.86, 0.68, n), 1.0)
+## The colour of a note, 0 (the lowest) .. 1: from the hue of the record round to the warm side. (Every
+## colour there is but one: where it would be green it is gold, or turquoise. Green is what he smells of.)
+func colour(n: float) -> Color:
+	var h := fposmod(hue + 0.46 * n, 1.0)
+	if h > 0.13 and h < 0.5:
+		h = 0.13 + (h - 0.13) * 0.21 if h < 0.32 else 0.5 - (0.5 - h) * 0.22
+	return Color.from_hsv(h, lerpf(0.86, 0.68, n), 1.0)
 
 
-func play(from := 0.0) -> void:
+func play(from := 0.0, how_loud := LOUD) -> void:
 	_past.fill(0.0)
 	player.pitch_scale = 1.0
+	player.unit_size = UNIT
+	player.stream_paused = false
+	loud = how_loud
+	from_the_box = 1.0
+	_under = 0.0
+	player.volume_db = loud
 	_far = 0.0
 	_torn = false
 	shadow = null
@@ -137,9 +168,25 @@ func tear_off() -> void:
 	on = false
 
 
-func note_now() -> Array:
+func note_now() -> Array: # hers: [which, how loud]
 	var i := int(player.get_playback_position() * _note_rate)
 	return _notes[i] if player.playing and i >= 0 and i < _notes.size() else [_low, 0.0]
+
+
+func seen_now() -> Vector2: # what there is to see of it: (which, 0 low .. 1 high; how loud)
+	var i := int(player.get_playback_position() * _note_rate)
+	return _seen[i] if player.playing and i >= 0 and i < _seen.size() else Vector2.ZERO
+
+
+## Which beat it is on, counted from the first she sings on (2.5: half way from the third to the fourth;
+## three to a bar). A song nobody has counted has a slow, even one.
+func beat() -> float:
+	var at := player.get_playback_position()
+	if _beats.size() < 2:
+		return at / 0.6
+	var i := clampi(_beats.bsearch(at, false) - 1, 0, _beats.size() - 1)
+	var long := (_beats[i + 1] if i + 1 < _beats.size() else _beats[i] + 0.531) - _beats[i]
+	return i + minf((at - _beats[i]) / long, 0.999)
 
 
 ## Where it can be played: where the disc is, then the rooms the colour gets to from there:
@@ -183,10 +230,10 @@ func play_in(place: String) -> void:
 		lo.append(Vector4(r[0].x, r[0].y - 0.1, r[0].z, way))
 		hi.append(Vector4(r[1].x, r[1].y + 0.15, r[1].z, 0.0))
 		way_in.append(Vector4(from.x, from.y, from.z, 0.0))
+	_place = {"song_lo": lo, "song_hi": hi, "song_in": way_in}
 	for m in _mats:
-		m.set_shader_parameter("song_lo", lo)
-		m.set_shader_parameter("song_hi", hi)
-		m.set_shader_parameter("song_in", way_in)
+		for k in _place:
+			m.set_shader_parameter(k, _place[k])
 
 
 func _process(delta: float) -> void:
@@ -194,15 +241,17 @@ func _process(delta: float) -> void:
 		return
 	if player.playing and player.get_playback_position() > AGAIN[0]:
 		player.seek(player.get_playback_position() - AGAIN[0] + AGAIN[1])
+	_under = move_toward(_under, 1.0 if under else 0.0, delta * (4.0 if under else 1.3))
+	player.volume_db = loud + UNDER * _under + linear_to_db(maxf(from_the_box, 0.001))
 	_clock += delta
 	while _clock > 1.0 / RATE:
 		_clock -= 1.0 / RATE
 		_i = (_i + 1) % PAST
-		var now := note_now()
-		var c := colour(now[0]).srgb_to_linear()
+		var now := seen_now()
+		var c := colour(now.x).srgb_to_linear()
 		for k in 3:
 			_past[_i * 4 + k] = c[k]
-		_past[_i * 4 + 3] = pow(float(now[1]), 0.7)
+		_past[_i * 4 + 3] = now.y
 		_tex.update(_image())
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(global_position) if cam else 0.0
