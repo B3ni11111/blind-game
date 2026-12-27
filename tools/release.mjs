@@ -1,12 +1,12 @@
-// Copies the game as it is now into .play/, which is what play.bat runs. So whoever plays always
-// gets the last version that was checked, also while somebody is in the middle of changing it.
-//   node tools/release.mjs      (after the checks pass; only what changed is copied)
+// Copies the game as it is now into .play/, which is what play.bat runs: a copy, so that nothing
+// changes under a game that is running. play.bat does this by itself each time (tools/play.mjs).
+//   node tools/release.mjs [folder]      (only what changed is copied)
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const to = join(root, '.play');
+const to = process.argv[2] ? resolve(process.argv[2]) : join(root, '.play');
 const what = ['project.godot', 'scenes', 'scripts', 'shaders', 'audio', 'models', '.godot/imported',
 	'.godot/uid_cache.bin', '.godot/global_script_class_cache.cfg'];
 let copied = 0, gone = 0;

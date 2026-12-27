@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-- Everything is on `main`. `play.bat` still starts the version before this work (commit `b703398`): `node tools/release.mjs` was not run, because not everything below is checked.
+- Everything is on `main`. `play.bat` brings itself up to date at every start (`tools/play.mjs`): what is on disk is what gets played, as long as every script loads. The menu shows the version, bottom right.
 - Half built: **the taste scene at supper**. The cake, your fork and the picture of the taste exist (`props.gd`, `you.gd`, `held.gd`, `feast.gd`), but chapter 4 does not use them yet. That is the next thing to do.
 
 ## The plan
@@ -21,6 +21,11 @@
 | 10 | The script, and the night as a game of sneaking | not started |
 | 11 | Sound: a reason, a level and a direction for each | not started |
 | 12 | Check, release, go over all the text together, only then record | not started |
+
+## Asked on 2026-12-27, not built yet
+
+- **Mara never knew her own mother.** In the record scene (7) she watches Danny and Ruth remember theirs, and has nothing to remember. Two lines speak of Mara's mom and no longer fit: `r_phone` ("Call your mom. Tell her you're sick.") and `r_whatsaid` ("What did your mom say?"). Neither is recorded yet. Who she calls instead is for the user to say.
+- **Out of the trance** Danny and Ruth shake her to help her out of it, and she says something like: "Sorry. I suppose I really got into it. My hearing is stronger, you know."
 
 ## Design decisions
 

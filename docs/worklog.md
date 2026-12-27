@@ -43,3 +43,4 @@
 - In `held.gd`, `away` is the side that looks out of the palm, `out` is how far the elbow points out.
 - The law check (`--law`) reports faults that are not there when the computer is busy: two or three chapters at a time, at speed 2.
 - Files of our own: `.body` (u32 header length, JSON header, dots of 16 floats, verts of 14, tris of 3 int32), `.face` (int32 W and H, deflated half floats RGBA, calm and smiling), `.tree` (int32 count, deflated floats, 16 a dot).
+- **What is on disk is what the user plays**: `play.bat` brings `.play` up to date at every start (`tools/play.mjs`) if every script loads, and the menu shows the version. So never leave half-built work in the game's code when stopping.

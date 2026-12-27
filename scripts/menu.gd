@@ -107,6 +107,22 @@ func _ready() -> void:
 	note.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	note.position = Vector2(110, -64)
 	add_child(note)
+	# which version this is, bottom right (only the copy that play.bat makes has this file: tools/play.mjs)
+	if FileAccess.file_exists("res://built.txt"):
+		var built := Label.new()
+		built.text = FileAccess.get_file_as_string("res://built.txt").strip_edges()
+		built.add_theme_font_size_override("font_size", 14)
+		built.add_theme_color_override("font_color", Color(1, 1, 1, 0.35))
+		built.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		built.anchor_left = 1.0
+		built.anchor_right = 1.0
+		built.anchor_top = 1.0
+		built.anchor_bottom = 1.0
+		built.offset_left = -620.0
+		built.offset_right = -110.0
+		built.offset_top = -64.0
+		built.offset_bottom = -40.0
+		add_child(built)
 	_black = ColorRect.new()
 	_black.color = Color(0, 0, 0, 0)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
