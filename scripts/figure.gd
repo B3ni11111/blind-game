@@ -348,6 +348,13 @@ func set_smell(level: float) -> void:
 			_mat[way].set_shader_parameter("smell", level * (foul if way == "breath" else reek))
 
 
+## How much smoke there is between them and you.
+func set_veil(thick: float) -> void:
+	for way in ["live", "scan", "heard"]:
+		if _mat.has(way):
+			_mat[way].set_shader_parameter("veil", thick)
+
+
 func set_rain(level: float) -> void:
 	_mat.live.set_shader_parameter("rain", level)
 

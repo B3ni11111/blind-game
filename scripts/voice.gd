@@ -347,6 +347,7 @@ const LINES := {
 	"d_whereruth": ["danny", "Ruth's still up there."],
 	"m_listen": ["mara", "Ruth! Don't look! Listen!"],
 	"r_again": ["ruth", "Again! Do it again!"],
+	"m_click": ["mara", "I click. You click back."],
 	"r_got": ["ruth", "I've got you. I've got you."],
 	"m_one": ["mara", "One."],
 	"m_two": ["mara", "Two."],

@@ -5,7 +5,7 @@ extends "res://scripts/story/knife.gd"
 #   Danny       went where nobody ever finds him, when the shouting began.
 #   Ruth        thinks he is upstairs. She has eyes, and in smoke eyes are no good.
 #   the father  lies where he fell, and burns, and hums her tune. He does not get to the end of it.
-#   you         are the only one here who can do the dark. Now you count them.
+#   you         are the only one here who can do the dark. You find him, she finds you, and you count them.
 
 const IN_THERE := Vector3(3.45, 0.0, -2.1)
 const AT_THE_DOOR := Vector3(-2.0, 0.05, 2.25)
@@ -59,7 +59,7 @@ func _the_smoke() -> void:
 		await _found()
 	else:
 		_in_hand = [danny]
-	await _knock_her_home()
+	await _click_her_home()
 	_hands_let_go()
 	main.fire.burn = 0.0
 
@@ -188,8 +188,12 @@ func _found() -> void:
 	cinema.prompt("")
 
 
-## You are where the way out is. So make a noise.
-func _knock_her_home() -> void:
+## How far she dares, each time.
+const HER_STEPS := [Vector3(6.6, 0.0, 0.05), Vector3(4.4, 0.0, 0.1), Vector3(3.0, 0.0, 1.15), Vector3(1.35, 0.0, 1.85)]
+
+## You are where the way out is, and she cannot see it. So: you click, she clicks back, and she comes as
+## far as she dares. And again.
+func _click_her_home() -> void:
 	cinema.bars(true, 0.8)
 	_you_go(AT_THE_DOOR, Vector3(1.6, 0, 0.4))
 	_put(ruth, Vector3(13.9, F, 0.0), Vector3(16, F, 0))
@@ -199,29 +203,35 @@ func _knock_her_home() -> void:
 	await voice.say("d_whereruth")
 	_look(Vector3(4.0, 1.4, 0.0), 0.8)
 	await voice.say("r_cantsee")
+	_thicken()
 	await voice.say("m_listen")
+	await voice.say("m_click")
 	may_use = true
-	ruth.step_scale = 2.4
 	main.prints = 12.0
 	var to_us := (AT_THE_DOOR + Vector3(0.66, -0.05, -0.08))
-	var legs := [Vector3(16.0, F, 0.1), Vector3(13.0, 0, 3.9), Vector3(6.6, 0, 0.0), Vector3(4.2, 0, 0.05), to_us]
-	for i in 5:
-		_seen.clear()
-		await _wait_event("use", "E     KNOCK, SO THAT SHE CAN FIND YOU", 5.0, func(): voice.say("r_again"), 12.0)
+	var clicks := int(_seen.get("scan", 0))
+	for i in HER_STEPS.size() + 1:
+		if int(_seen.get("scan", 0)) == clicks: # (one that you made while she was still walking counts)
+			await _wait_event("scan", "SPACE     CLICK, AND SHE CLICKS BACK" if i == 0 else "SPACE     CLICK AGAIN", 6.0, func(): voice.say("r_again"), 14.0)
 		cinema.prompt("")
-		await main.you.knocks(Vector3(-2.5, 1.1, 2.94), Vector3.FORWARD, func():
-			main.law.happen("knock", Vector3(-2.5, 1.1, 2.95), {"db": 8.0, "parts": [main.front_door]})
-			main.sound_sight.pulse(Vector3(-2.4, 1.1, 2.7), 1.4, 3.2, 0.9), 2)
-		if i == 4: # (round what fell from the ceiling)
-			await _walk(ruth, [Vector3(3.2, 0, 1.0), Vector3(2.4, 0, 1.75), Vector3(-0.7, 0, 2.05), legs[4]], 1.5)
-		else:
-			await _goes(ruth, legs[i], 1.7, 14.0, YELLOW)
+		await _wait(0.45)
+		_her_click()
+		clicks = int(_seen.get("scan", 0))
+		await _wait(0.45)
+		if i == 0: # down the stairs, feeling for every one of them
+			await _goes(ruth, HER_STEPS[0], 2.2, 10.0, YELLOW)
+		elif i < HER_STEPS.size():
+			await _walk(ruth, [HER_STEPS[i]], 1.2)
+			if i == 2: # and what is left of the ceiling comes down, just in front of her
+				await _something_falls()
+		else: # she has found you
+			_look(_head(ruth), 0.8)
+			await _walk(ruth, [Vector3(-0.3, 0.0, 2.05), to_us], 1.3)
 		if i == 3:
-			_loud(voice._mouths["ruth"], 6.0)
-			_look(Vector3(2.6, 1.2, 1.4), 0.8)
-			get_tree().create_timer(1.2, false).timeout.connect(func(): _shot("94_out_of_the_smoke"))
+			_shot("94_out_of_the_smoke")
 	may_use = false
-	ruth.step_scale = 1.0
+	cinema.prompt("")
+	_loud(voice._mouths["ruth"], 6.0)
 	_face(ruth, main.player.global_position)
 	_look(_head(ruth), 0.5)
 	# one arm round each of you
@@ -268,6 +278,48 @@ func _house_burns() -> void:
 	_set_alight(Vector3(-3.3, 0.45, -0.6), 0.55, 1.0, 0.9)          # the couch
 	_set_alight(Vector3(0.15, 0.9, -2.95), 0.5, 1.45, 0.5)          # the curtains
 	_set_alight(Vector3(1.5, 0.78, -1.4), 0.4, 0.8, 0.9)            # the table
+
+
+## Her answer: she clicks her tongue back at you. Badly. But you hear where it is, and there she is.
+func _her_click() -> void:
+	var m: AudioStreamPlayer3D = voice._mouths["ruth"]
+	m.stream = load("res://audio/tongue_click.wav")
+	m.pitch_scale = 0.86
+	m.set_meta("mouth", main.sound_sight.loudness_of(m.stream))
+	_loud(m, clampf(1.5 * ruth.global_position.distance_to(main.player.global_position), 6.0, 16.0))
+	m.play()
+	get_tree().create_timer(0.7, false).timeout.connect(func(): m.pitch_scale = 1.0)
+	main.sound_sight.pulse(ruth.figure.mouth, 1.2, 2.2, 0.9)
+	main.scanner.feel(ruth, ruth.figure.mouth, 1.3, false, 0.9)
+
+
+## More of it, all the way down: she is in it, and you only just see her.
+func _thicken() -> void:
+	create_tween().tween_method(func(k: float): main.scanner.set_smoke(k), 0.6, 0.92, 4.0)
+	for p in main.people:
+		p.figure.set_veil(0.32)
+	for way in [[Vector3(5.6, 1.5, 0.0), Vector3(3.6, 1.7, 0.5), Vector3(1.0, 1.7, 1.6), Vector3(-1.4, 1.6, 2.4), Vector3(-2.0, 2.0, 4.0)],
+			[Vector3(3.6, 0.8, -0.5), Vector3(2.2, 1.1, 0.4), Vector3(0.4, 1.2, 1.0), Vector3(-0.6, 1.6, 2.6), Vector3(-2.2, 1.8, 4.2)]]:
+		var path := []
+		for i in way.size():
+			path.append([way[i], i * 1.1])
+		var cloud := Puff.let_out(main, path, Color(0.42, 0.34, 0.28), 1.6, 0.95, 0.5)
+		cloud.stream(3.0)
+		cloud.set_meta("smoke", true)
+		_smokes.append(cloud)
+
+
+## A piece of the ceiling, between you and her.
+func _something_falls() -> void:
+	main._shock = 0.9
+	_sfx("log", Vector3(2.2, 1.4, 0.8), [], 14.0)
+	_sting("sting_soft", 2.0)
+	_set_alight(Vector3(2.15, 0.02, 0.7), 0.42, 0.8, 0.5, 0.6)
+	main.fire.flare = maxf(main.fire.flare, 1.0)
+	await _wait(0.4)
+	_sfx("gasp", ruth.head.global_position, [ruth], 12.0)
+	await _wait(0.9)
+	await voice.say("r_again")
 
 
 ## It gathers under the ceiling and rolls toward the open door: follow it, and you are out.

@@ -312,6 +312,7 @@ func _reset() -> void:
 	_close_all_doors()
 	for p in main.people:
 		_away(p)
+		p.figure.set_veil(0.0)
 	_drip_danny.on = false
 	main.release_player()
 	main.scanner.clear()

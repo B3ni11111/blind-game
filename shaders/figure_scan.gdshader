@@ -60,7 +60,7 @@ void vertex() {
 		if (cd.y > 3.5 && cd.y < 4.5) tint = vec3(1.0, 0.07, 0.04);
 		else if (cd.y > 1.5 && cd.y < 2.5) shade *= 0.75;
 		tint = mix(tint, vec3(0.62, 0.72, 0.16), clamp(cd.w * smell * 1.3, 0.0, 0.85));
-		v_col = tint * shade * near * gain * 1.25 * fade * (1.0 + 0.8 * exp(-age * 14.0));
+		v_col = tint * shade * near * gain * 1.25 * fade * (1.0 + 0.8 * exp(-age * 14.0)) * through(cam_d);
 	}
 	vec4 vc = VIEW_MATRIX * vec4(at, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125);

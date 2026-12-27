@@ -184,6 +184,7 @@ void vertex() {
 	if (her_face && MODEL_MATRIX[3].y < 1.0 && MODEL_MATRIX[3].y > hem && abs(MODEL_MATRIX[3].x) < 0.2) on = false; // (her legs)
 	v_soft = burnt || ghost > 0.5 ? (her_face ? 1.0 : 0.3) : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
 	v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85 - 0.75 * loud) * heard * gain : tint * felt * gain) + painted;
+	v_col *= through(cam_d);
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);
 	if (finest < 1.0) {

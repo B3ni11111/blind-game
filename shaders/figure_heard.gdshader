@@ -28,6 +28,7 @@ void vertex() {
 		float d = distance(p, mouth);
 		v_col += vec3(0.62, 0.74, 1.0) * voice * 0.085 * behind * (0.12 + 0.88 * exp(-d * d * 5.0));
 	}
+	v_col *= through(distance(p, INV_VIEW_MATRIX[3].xyz));
 	float t = now * 0.8 + r * 40.0;
 	p += vec3(sin(t * 1.3 + r * 7.0), sin(t * 1.7 + r * 13.0), sin(t * 1.1 + r * 3.0)) * 0.025;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);

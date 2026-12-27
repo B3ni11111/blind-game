@@ -7,6 +7,11 @@
 uniform vec4 bones[102];       // 34 bones at most, three rows each: from the sculpture to the world
 uniform float tremble = 0.0;   // fear: the dots shake (0..1)
 uniform float jaw = 0.0;       // how far the mouth is open (radians): teeth show only then
+uniform float veil = 0.0;      // smoke between you and them (story/smoke.gd): the further, the less of them
+
+float through(float d) {
+	return exp(-veil * max(d - 0.8, 0.0));
+}
 
 void skin(inout vec3 p, inout vec3 n, vec3 idx, vec3 w) {
 	vec3 rp = vec3(0.0);
