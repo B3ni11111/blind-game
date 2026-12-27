@@ -21,7 +21,7 @@ func begin(chapter: int) -> void:
 	_run(chapter)
 
 
-const WRITTEN := {1: "HA", 6: "WARMNO", 7: "MO", 9: "NO", 11: "SH"} # the letters each chapter writes with
+const WRITTEN := {1: "HA", 6: "WARMNO", 7: "MO", 9: "NO"} # the letters each chapter writes with
 
 func _run(c: int) -> void:
 	while c <= 11:

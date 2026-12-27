@@ -27,7 +27,7 @@ static func build(root: Node, skip: Callable) -> Dictionary:
 	var jobs := {} # where -> [[triangles, material], ...]
 	for c in root.find_children("*", "StaticBody3D", true, false):
 		var body := c as StaticBody3D
-		if body.collision_layer & 1 == 0 or skip.call(body):
+		if int(body.get_meta("layer", body.collision_layer)) & 1 == 0 or skip.call(body): # ("layer": what it has when it is there)
 			continue
 		var mat := float(body.get_meta("echo_material", 1))
 		for m in body.get_children():

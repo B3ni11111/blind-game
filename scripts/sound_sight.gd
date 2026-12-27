@@ -269,9 +269,16 @@ func _new_source(bodies: Array, kind: int) -> Source:
 		mm.set_instance_custom_data(i, Color(-1.0, 1.0, randf(), tremble[i])) # always / strength 1 / random / how far it trembles
 	var s := Source.new()
 	s.mat = _make_mat()
-	_add_instance(mm, s.mat)
+	s.haze = _add_instance(mm, s.mat) # (moved by whoever moves the thing: a passing car)
 	_sources.append(s)
 	return s
+
+
+## A sound that is over for good (a car that has gone by).
+func forget(s: Source) -> void:
+	_sources.erase(s)
+	if s.haze:
+		s.haze.queue_free()
 
 
 ## A short sound: a brief blurry flash of these parts, tinted (white for most things; the people's

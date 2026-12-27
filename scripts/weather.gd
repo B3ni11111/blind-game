@@ -154,7 +154,7 @@ func _process(delta: float) -> void:
 	rolling = maxf(minf(roar, 1.0), rolling * exp(-delta * 0.75))
 	var loud := rain * (1.0 - sound_sight.hush)
 	var at := player.global_position
-	var out := 1.0 if house.room_at(at + Vector3(0, 0.5, 0)) == "outside" else 0.0
+	var out := 1.0 if house.room_at(at + Vector3(0, 0.5, 0)) in ["outside", "pavement", "street"] else 0.0
 	if out == 0.0 and sound_sight.occlusion(Vector3(-2.0, 1.0, 4.0)) > 0.9:
 		out = 0.4 # the door stands open
 	outside = move_toward(outside, out, delta * 1.6)
@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 	scanner._fixed_mat.set_shader_parameter("rain_quiet", QUIET)
 	for f in get_tree().get_nodes_in_group("figures"):
 		var p3: Vector3 = f.global_position
-		var wet: bool = p3.z > 5.4 and p3.z < 15.0 and p3.x < 4.6 and p3.y > -1.0
+		var wet: bool = (p3.z > 5.4 and p3.x < 4.6 or p3.z > 13.3) and p3.z < 26.0 and p3.y > -1.0
 		f.set_rain(loud * outside * clampf(reach - p3.distance_to(at), 0.0, 1.0) if wet else 0.0)
 	# rain on the roof: a breath of light round you, no more (a room is not seen until you click)
 	# (but while it thunders, a good deal more: it comes through every wall there is)

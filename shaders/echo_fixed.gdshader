@@ -191,7 +191,7 @@ void vertex() {
 	}
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
 	// (dry: under the porch, and indoors. The upper floor stands east of x 4.2, up to z 5.1)
-	bool sky = wpos.z > 5.42 ? (wpos.x < 4.75 || wpos.y > 2.62) : (wpos.y > 2.62 && (wpos.x < 4.24 || wpos.z > 5.1 || wpos.y > 5.28));
+	bool sky = wpos.z > 5.42 ? (wpos.x < 4.75 || wpos.y > 2.62 || wpos.z > 13.3) : (wpos.y > 2.62 && (wpos.x < 4.24 || wpos.z > 5.1 || wpos.y > 5.28));
 	vec2 soft = wpos.xz + (h - 0.5) * 0.14;
 	bool quiet = wpos.y < 0.1 && all(greaterThan(soft, rain_quiet.xy)) && all(lessThan(soft, rain_quiet.zw));
 	if (rain_out > 0.003 && sky && !quiet) {

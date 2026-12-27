@@ -314,6 +314,16 @@ func _reset() -> void:
 		_away(p)
 		p.figure.set_veil(0.0)
 	_drip_danny.on = false
+	_gate(false)
+	_kerb(false)
+	var theirs := _prop("NeighbourDoor")
+	if theirs:
+		theirs.rotation.y = 0.0
+		for c in theirs.get_children():
+			if c is StaticBody3D:
+				c.collision_layer = int(c.get_meta("layer", 1))
+			elif c is MultiMeshInstance3D:
+				c.global_transform = Transform3D.IDENTITY
 	main.release_player()
 	main.scanner.clear()
 	main.scanner.set_loud(0.0)
@@ -518,6 +528,33 @@ func _sting(file: String, db := 0.0) -> void:
 	once.stream = load("res://audio/%s.wav" % file)
 	once.volume_db = db
 	once.play()
+
+
+## Your gate: standing open, as it is left, or shut and locked (story/rain.gd).
+func _gate(shut: bool, through := false) -> void: # `through`: the road is open to you
+	for g in [["GateOpen", not shut], ["GateShut", shut]]:
+		var n := _prop(g[0])
+		if n == null:
+			continue
+		n.visible = g[1]
+		if g[0] == "GateShut":
+			n.rotation.y = 0.0
+		for c in n.get_children():
+			if c is StaticBody3D:
+				c.collision_layer = int(c.get_meta("layer", 1)) if g[1] else 0
+			elif c is MultiMeshInstance3D:
+				c.global_transform = Transform3D.IDENTITY
+	var stop := _prop("GateStop")
+	if stop:
+		stop.collision_layer = 0 if through else 0b100
+
+
+## The kerb of the road, while nobody of yours will step off it (house_street.gd `KerbStop`).
+func _kerb(shut: bool) -> void:
+	var stop := _prop("KerbStop")
+	if stop:
+		for b in stop.get_children():
+			b.collision_layer = 0b100 if shut else 0
 
 
 ## Something happens in the room (happen.gd): heard there, seen there, and it lights the place.

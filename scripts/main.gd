@@ -163,6 +163,9 @@ func _ready() -> void:
 		stalker.caught.connect(_caught)
 		if level == "story":
 			stalker.enabled = false
+	var gap := house.find_child("GateStop", true, false) as StaticBody3D
+	if gap: # (after the walking mesh: the road is the last night's only, story/rain.gd)
+		gap.collision_layer = 0b100
 	fear = Fear.new()
 	fear.npc = npc if (_autotest == "" or _stalker_test) else null
 	fear.player = player
@@ -729,7 +732,7 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 
 ## Your own footstep: heard, and seen as a faint ripple at your feet (running: louder, wider).
 func _on_own_step(pos: Vector3, running: bool) -> void:
-	if pos.z > 3.2 and house.room_at(pos + Vector3(0, 0.5, 0)) == "outside": # the wet path
+	if pos.z > 3.2 and house.room_at(pos + Vector3(0, 0.5, 0)) in ["outside", "pavement", "street"]: # the wet path
 		law.happen("step_out", pos, {"db": -2.0 if running else -7.0})
 		live.add_ripple(pos, false, Color.WHITE, 0.6)
 		return
@@ -1008,6 +1011,7 @@ func _do_scan() -> void:
 		return
 	if _ending != "":
 		return
+	_tell("tongue") # (every try of it, too soon or not: a signal is made of them, story/rain.gd)
 	var yours: Vector2 = story.your_click() if story else Vector2(1.0, 0.0)
 	if yours.x < 0.03:
 		_tell("no_click")

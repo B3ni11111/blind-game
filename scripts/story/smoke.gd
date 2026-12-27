@@ -207,6 +207,7 @@ func _click_her_home() -> void:
 	await voice.say("m_listen")
 	await voice.say("m_click")
 	may_use = true
+	ruth.step_scale = 2.4 # (she stamps: you hear her come)
 	main.prints = 12.0
 	var to_us := (AT_THE_DOOR + Vector3(0.66, -0.05, -0.08))
 	var clicks := int(_seen.get("scan", 0))
@@ -231,6 +232,7 @@ func _click_her_home() -> void:
 			_shot("94_out_of_the_smoke")
 	may_use = false
 	cinema.prompt("")
+	ruth.step_scale = 1.0
 	_loud(voice._mouths["ruth"], 6.0)
 	_face(ruth, main.player.global_position)
 	_look(_head(ruth), 0.5)
@@ -362,6 +364,11 @@ func _dances(delta: float) -> void:
 	if _hand_t > 0.0:
 		return
 	_hand_t = 0.2
+	_keep_up()
+
+
+## Behind you, each after the one before, no further than an arm.
+func _keep_up() -> void:
 	var ahead: Vector3 = main.player.global_position
 	var arm := 0.0
 	for p in _in_hand:

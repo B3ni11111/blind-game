@@ -55,14 +55,41 @@ func _fence() -> void:
 	for x in [-2.6, -1.4]:
 		h.box(Vector3(x, 0.62, 13.4), Vector3(0.12, 1.24, 0.12), House.SOLID, "GatePost")
 		h.sph(Vector3(x, 1.3, 13.4), 0.07, House.SOLID, "GatePostTop")
-	var gate: Node3D = h.group(Vector3(-2.52, 0, 13.32), 98.0) # it stands open
-	for y in [0.25, 0.85]:
-		h.box(Vector3(0.5, y, 0), Vector3(1.0, 0.05, 0.03), House.SOLID, "GateRail", gate)
-	for i in 5:
-		h.box(Vector3(0.06 + i * 0.22, 0.55, 0), Vector3(0.06, 0.9, 0.02), House.SOLID, "GateBar", gate)
+	_gate("GateOpen", 98.0)  # it stands open...
+	_gate("GateShut", 0.0)   # ...except on the night you leave by it (story/rain.gd)
+	var stop := StaticBody3D.new() # (nobody squeezes between its bars)
+	stop.name = "GateStop"
+	stop.position = Vector3(-2.0, 0.6, 13.34)
+	stop.collision_layer = 0
+	stop.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.1, 1.2, 0.06)
+	shape.shape = box
+	stop.add_child(shape)
+	h.add_child(stop)
 	h.paint(House.C_METAL)
 	h.cyl(Vector3(-0.95, 0.5, 13.0), 0.03, 1.0, House.SOLID, "LetterboxPost")
 	h.box(Vector3(-0.95, 1.1, 13.0), Vector3(0.2, 0.22, 0.38), House.HOLLOW, "Letterbox")
+
+
+## One leaf of your gate, hung on its left post: dots of its own, so it can be there or not.
+func _gate(label: String, yaw: float) -> void:
+	var gate: Node3D = h.group(Vector3(-2.52, 0, 13.32), yaw)
+	gate.name = label
+	gate.add_to_group("own_dots")
+	var parts: Array[StaticBody3D] = []
+	for y in [0.25, 0.85]:
+		parts.append(h.box(Vector3(0.5, y, 0), Vector3(1.0, 0.05, 0.03), House.SOLID, "GateRail", gate))
+	for i in 5:
+		parts.append(h.box(Vector3(0.06 + i * 0.22, 0.55, 0), Vector3(0.06, 0.9, 0.02), House.SOLID, "GateBar", gate))
+	for b in parts:
+		b.set_meta("own", true)
+		b.set_meta("layer", b.collision_layer)
+	if label == "GateShut":
+		gate.visible = false
+		for b in parts:
+			b.collision_layer = 0
 
 
 ## A bare tree, and a child's swing on its lowest branch.

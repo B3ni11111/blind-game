@@ -122,6 +122,9 @@ var _touch_fall := PackedFloat32Array()
 
 
 ## `house` is the root of the level: its static bodies get the fixed dots.
+var _dot_quad: QuadMesh
+
+
 func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	add_to_group("scanner")
 	camera = cam
@@ -134,6 +137,7 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_touch_fall.append(1.0)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
+	_dot_quad = quad
 	_dbuf = _identity_buffer(DETAIL_MAX)
 	_sbuf = _identity_buffer(SHADOW_MAX)
 	for k in SLOTS:
@@ -161,7 +165,7 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	var dots := {"parts": {}, "count": 0}
 	if DisplayServer.get_name() != "headless": # (nobody will see them: a test)
 		dots = WorldDots.build(house, func(b: Node) -> bool:
-			return b.is_in_group("interactive") or _is_person(b))
+			return b.is_in_group("interactive") or _is_person(b) or b.has_meta("own"))
 	_fixed_mat = ShaderMaterial.new()
 	_fixed_mat.shader = FixedShader
 	for k in SLOTS:
@@ -181,6 +185,8 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		block.custom_aabb = AABB(Vector3(part.x * WorldDots.BLOCK, -0.3 if part.y == 0 else 2.5, part.z * WorldDots.BLOCK), Vector3(WorldDots.BLOCK, 3.2, WorldDots.BLOCK)).grow(0.25)
 		_fixed.append([part, block])
 	print("echo: %d fixed dots (%.1f s)" % [dots.count, (Time.get_ticks_msec() - began) / 1000.0])
+	for g in get_tree().get_nodes_in_group("own_dots"):
+		_own_dots(g)
 
 	_query.collision_mask = RAY_MASK
 	_query.exclude = exclude
@@ -189,6 +195,23 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	# Work out the structure dots of everything interactive now, not on the first click.
 	for node in get_tree().get_nodes_in_group("interactive"):
 		_object_points(node)
+
+
+## Things that can go away, or move (your gate): fixed dots of their own, which are theirs to hide.
+func _own_dots(root: Node3D) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var dots := WorldDots.build(root, func(_b: Node) -> bool: return false)
+	for part: Vector3i in dots.parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _dot_quad
+		mm.instance_count = dots.parts[part].size() / 16
+		mm.buffer = dots.parts[part]
+		var inst := _instance(mm, _fixed_mat)
+		inst.reparent(root, false)
+		inst.global_transform = Transform3D.IDENTITY
 
 
 func _is_person(n: Node) -> bool:
@@ -659,8 +682,13 @@ func _choose_blocks() -> void:
 	var at := camera.global_position
 	var out := at.z > 3.2
 	var far := roundi(at.x / 60.0) # (the house, the school, and the last room are a long way from each other)
+	var away := at.z > 15.0 and far == 0 # out on the road: only what is near
 	for f in _fixed:
 		var part: Vector3i = f[0]
+		if away and _whole <= 0.0 and _trip_box.size.x <= 0.0:
+			var mid := (Vector2(part.x, part.z) + Vector2(0.5, 0.5)) * WorldDots.BLOCK
+			f[1].visible = roundi(mid.x / 60.0) == 0 and mid.distance_to(Vector2(at.x, at.z)) < (22.0 if part.z >= 2 and part.y == 0 else 15.0)
+			continue
 		if _trip_box.size.x > 0.0:
 			var a := Vector3(part.x, 0, part.z) * WorldDots.BLOCK
 			f[1].visible = part.y == (1 if _trip_box.position.y > 2.0 else 0) and a.x < _trip_box.end.x + 0.2 and a.x + WorldDots.BLOCK > _trip_box.position.x - 0.2 \
