@@ -430,10 +430,8 @@ func _the_knocks() -> void:
 		await voice.say(k[0])
 		await _wait(0.35)
 	danny.hold_at = {}
-	await voice.say("d_younow")
-	await _you_knock(2, "d_two")
-	await voice.say("d_andhide")
-	await _you_knock(3, "d_three")
+	await _you_knock(2, "d_younow", "d_two")
+	await _you_knock(3, "d_andhide", "d_three")
 	_laughs(danny)
 	await voice.say("d_good")
 	await _wait(0.6)
@@ -456,29 +454,43 @@ func _the_knocks() -> void:
 
 
 ## Knock `n` times on the locker (E), and then leave it at that. If it is another number, he says it again.
-func _you_knock(n: int, again: String) -> void:
+## You can begin while he is still asking: your fist is there already, and a knock is heard as you press.
+func _you_knock(n: int, asks: String, again: String) -> void:
+	var door := School.LAST_LOCKER + Vector3(-0.36, 0, 0)
+	var said := [false]
+	var ask := func():
+		await voice.say(asks)
+		said[0] = true
 	may_use = true
+	ask.call()
 	while true:
+		main.you.poise(door, Vector3.BACK)
 		cinema.prompt("E     KNOCK")
 		_look(School.LAST_LOCKER + Vector3(-0.35, 0, 0), 0.5)
 		_seen.erase("use")
 		var count := 0
 		var quiet := 0.0
 		if bot:
-			for i in n:
-				get_tree().create_timer(0.7 + 0.35 * i, false).timeout.connect(_press.bind(KEY_E))
-		while count == 0 or quiet < 1.15:
+			for i in n: # (quickly: none of them may get lost)
+				get_tree().create_timer(0.5 + 0.14 * i, false).timeout.connect(_press.bind(KEY_E))
+		while count == 0 or quiet < (0.7 if count >= n else 1.2):
 			await get_tree().process_frame
 			quiet += get_process_delta_time()
-			if _seen.has("use"):
-				_seen.erase("use")
+			var presses := int(_seen.get("use", 0))
+			if presses == 0:
+				continue
+			_seen.erase("use")
+			quiet = 0.0
+			for i in presses:
 				count += 1
-				quiet = 0.0
-				main.you.knocks(School.LAST_LOCKER + Vector3(-0.36, 0, 0), Vector3.BACK, func():
-					_sfx("locker_knock", School.LAST_LOCKER + Vector3(-0.36, 0, 0), [], 1.0)
-					main.scanner.add_touch(School.LAST_LOCKER + Vector3(-0.36, 0, -0.01), 0.5, 1.0))
-				if count >= n:
-					cinema.prompt("")
+				main.you.rap(func():
+					_sfx("locker_knock", door, [], 1.0)
+					main.scanner.add_touch(door + Vector3(0, 0, -0.01), 0.5, 1.0))
+			if count >= n:
+				cinema.prompt("")
+		if bot: # (a test counts them)
+			print("knock: %d of %d" % [count, n])
+		main.you.unpoise()
 		_look(_head(danny), 0.5)
 		if count == n:
 			break
@@ -488,6 +500,7 @@ func _you_knock(n: int, again: String) -> void:
 		await voice.say(again)
 	cinema.prompt("")
 	may_use = false
+	await _until(func(): return said[0], 4.0)
 
 
 func _the_bell_rings() -> void:

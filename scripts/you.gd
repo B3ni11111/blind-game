@@ -202,6 +202,7 @@ func _wait(seconds: float) -> void:
 func stops() -> void:
 	_job += 1
 	_knocks = 0
+	_poised = {}
 	_does.clear()
 	_on.clear()
 	hold_at.clear()
@@ -410,9 +411,7 @@ func knocks(at: Vector3, n: Vector3, hit: Callable, times := 1) -> void:
 	_knocks = times
 	var right := free_hand()
 	var free: bool = in_hand(right) == null
-	var level := absf(n.y) < 0.6
-	var how := {"grip": "fist", "tip": Vector3(0, -0.078, 0.0) * arms.size, "aim": -n, "out": 0.5,
-		"palm": (Vector3.DOWN if level else basis.z) + basis.x * (-0.5 if right else 0.5)}
+	var how := _knuckles(right, n)
 	if free and not await _goes_to(right, at + n * 0.07, how, 1.3):
 		_knocks = 0
 		return
@@ -432,6 +431,53 @@ func knocks(at: Vector3, n: Vector3, hit: Callable, times := 1) -> void:
 			return
 	if free:
 		_done(right)
+
+
+func _knuckles(right: bool, n: Vector3) -> Dictionary:
+	var level := absf(n.y) < 0.6
+	return {"grip": "fist", "tip": Vector3(0, -0.078, 0.0) * arms.size, "aim": -n, "out": 0.5,
+		"palm": (Vector3.DOWN if level else basis.z) + basis.x * (-0.5 if right else 0.5)}
+
+
+# --- Knocking in a rhythm: your fist waits in front of it, and every knock is at once ----------
+
+var _poised := {}                # {right, at, n, how} while it waits there
+var _raps := 0
+
+
+## The fist up in front of it (`n`: the way it faces). E is never held up by the hand (`busy`).
+func poise(at: Vector3, n: Vector3) -> void:
+	var right := free_hand()
+	if in_hand(right) != null: # (your hands are full: you only hear it)
+		return
+	_job += 1
+	pl.reach_walk = true
+	_poised = {"right": right, "at": at, "n": n, "how": _knuckles(right, n)}
+	_does = {right: [at + n * 0.05, _poised.how.duplicate()]}
+
+
+## A knock, now: it is heard with the press itself, and the fist goes with it.
+func rap(hit: Callable) -> void:
+	hit.call()
+	if _poised.is_empty():
+		return
+	_raps += 1
+	var mine := _raps
+	var job := _job
+	var right: bool = _poised.right
+	var at: Vector3 = _poised.at
+	var n: Vector3 = _poised.n
+	var how: Dictionary = _poised.how
+	_does = {right: [at + n * 0.004, how.merged({"t": 0.06, "new": true})]}
+	await _wait(0.11)
+	if mine == _raps and job == _job:
+		_does = {right: [at + n * 0.05, how.merged({"t": 0.1, "new": true})]}
+
+
+func unpoise() -> void:
+	if not _poised.is_empty():
+		_does.erase(_poised.right)
+		_poised = {}
 
 
 ## With all you have, forward, into that. (The knife is in your fist, the blade in front.)
