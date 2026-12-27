@@ -13,7 +13,7 @@ const SoundSight := preload("res://scripts/sound_sight.gd")
 const WAVES := 8
 const DOTS := 1300               # in a wave
 const MIST := 14
-const ASIDE := -8.0              # dB: how far everything else steps back
+const ASIDE := -5.0              # dB: how far everything else steps back
 const SWEET := 0
 const SOUR := 1
 const SALT := 2
@@ -26,7 +26,7 @@ const OF := {
 	"orange": [[SOUR, Color(1.0, 0.84, 0.16), Color(1.0, 0.95, 0.6), 0.0, 0.3, 0.66], [SWEET, Color(1.0, 0.42, 0.03), Color(1.0, 0.72, 0.2), 0.2, 1.0, 0.62]],
 	"dinner": [[SALT, Color(0.62, 0.6, 0.56), Color(0.8, 0.78, 0.72), 0.0, 0.5, 0.13], [WARM, Color(0.46, 0.4, 0.31), Color(0.58, 0.5, 0.38), 0.2, 1.0, 0.17]],
 	"cake": [[WARM, Color(1.0, 0.46, 0.07), Color(1.0, 0.78, 0.36), 0.0, 1.0, 0.8], [SOUR, Color(1.0, 0.8, 0.14), Color(1.0, 0.93, 0.6), 0.2, 0.6, 0.95], [SWEET, Color(1.0, 0.4, 0.03), Color(1.0, 0.7, 0.2), 0.6, 1.0, 1.0]],
-	"apple": [[SMOKE, Color(0.6, 0.5, 0.78), Color(1.0, 0.5, 0.25), 0.0, 0.5, 0.95], [SWEET, Color(1.0, 0.14, 0.09), Color(1.0, 0.6, 0.16), 0.2, 1.0, 1.05], [SALT, Color(1.0, 0.8, 0.45), Color(1.0, 0.95, 0.8), 0.25, 0.75, 0.9]],
+	"apple": [[SMOKE, Color(0.6, 0.5, 0.78), Color(1.0, 0.5, 0.25), 0.0, 0.5, 0.75], [SWEET, Color(1.0, 0.14, 0.09), Color(1.0, 0.6, 0.16), 0.2, 1.0, 0.82], [SALT, Color(1.0, 0.8, 0.45), Color(1.0, 0.95, 0.8), 0.25, 0.75, 0.5]],
 }
 
 var main: Node3D
@@ -83,7 +83,7 @@ func setup(m: Node3D) -> void:
 
 ## One bite: in it goes, so many times round, and down. Returns how long that takes (s).
 func eat(what: String, chews := 6, beat := 0.6, strong := 1.0) -> float:
-	_hear("slurp", -9.0)
+	_hear("slurp", -15.0)
 	if _down > 0.0: # (what you have swallowed does not come back)
 		for w in WAVES:
 			_waves[w].w = 0.0
@@ -99,7 +99,7 @@ func eat(what: String, chews := 6, beat := 0.6, strong := 1.0) -> float:
 
 ## Once round with it. `k`: how far you have got with this bite (0..1).
 func chew(what: String, k: float, strong := 1.0) -> void:
-	_hear("chew", -4.0)
+	_hear("chew", -11.0)
 	for n in OF[what]:
 		if k >= n[3] and k <= n[4]:
 			var at: float = (k - n[3]) / maxf(n[4] - n[3], 0.01)
@@ -108,7 +108,7 @@ func chew(what: String, k: float, strong := 1.0) -> void:
 
 
 func swallow() -> void:
-	_hear("gulp", -2.0)
+	_hear("gulp", -9.0)
 	_down = _now + 0.12
 
 

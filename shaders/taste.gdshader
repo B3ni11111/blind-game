@@ -13,6 +13,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://shaders/smoke.gdshaderinc"
 const int WAVES = 8;
+const float TASTE_PACE = 0.7;     // it unfolds slowly: a taste is not a blow
+const float TASTE_REACH = 0.68;     // of how far it could go
+const float TASTE_GLOW = 0.6;    // and of how bright it could be
 uniform float now = 0.0;
 uniform vec4 wave[WAVES];      // when it began, how far it goes (1: to the top of the picture), what kind, how strong
 uniform vec3 ink[WAVES];
@@ -31,8 +34,8 @@ void vertex() {
 	int w = int(floor(c.w));
 	bool mist = fract(c.w) > 0.25;
 	vec4 v = wave[w];
-	float t = now - v.x;
-	float reach = v.y;
+	float t = (now - v.x) * TASTE_PACE;
+	float reach = v.y * TASTE_REACH;
 	int kind = int(v.z + 0.5);
 	float own = h11(float(w) * 3.7 + floor(v.x * 10.0)); // (no two waves are the same)
 	float k = 0.0;
@@ -60,21 +63,21 @@ void vertex() {
 		float in_ = smoothstep(0.2, 0.75, t);
 		float along = sqrt(c.y);
 		a *= 1.0 - 0.5 * in_;
-		float r = reach * 2.0 * along * (0.45 + 0.55 * h) * (1.0 - exp(-t * 11.0)) * (1.0 - 0.66 * in_);
+		float r = reach * 2.0 * along * (0.45 + 0.55 * h) * (1.0 - exp(-t * 6.0)) * (1.0 - 0.66 * in_);
 		s = vec2(sin(a), cos(a)) * r + (vec2(c.z, fract(c.x * 731.0)) - 0.5) * 0.012;
-		s += vec2(sin(t * 60.0 + ray * 3.0), 0.0) * 0.006 * (1.0 - in_);
-		k = smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.75, 1.5, t)) * (0.35 + 0.65 * step(0.3, h11(floor(t * 22.0) + ray * 7.0)));
+		s += vec2(sin(t * 14.0 + ray * 3.0), 0.0) * 0.004 * (1.0 - in_);
+		k = smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.75, 1.5, t)) * (0.75 + 0.25 * sin(t * 8.0 + ray * 7.0)); // (it shimmers; it does not flicker)
 		size *= 0.75;
-		white = 0.65 * along * (1.0 - in_);
+		white = 0.3 * along * (1.0 - in_);
 	} else if (kind == 2) {
 		float a = (c.x * 2.0 - 1.0) * 1.5;
 		float r = reach * 2.0 * sqrt(c.y) * (1.0 - exp(-t * 6.0));
 		s = vec2(sin(a), cos(a)) * r;
-		s = mix(s, floor(s * 24.0 + 0.5) / 24.0, 0.8);
-		float lit = bell((t - 0.05 - 1.5 * fract(c.z * 13.0)) / 0.07);
-		k = lit * 1.3;
-		size = 0.0032 + 0.004 * lit;
-		white = 0.6;
+		s += (vec2(fract(c.x * 577.0), fract(c.y * 311.0)) - 0.5) * 0.05;
+		float lit = bell((t - 0.2 - 1.5 * fract(c.z * 13.0)) / 0.2);
+		k = 0.6 * lit;
+		size = 0.0024 + 0.0022 * lit;
+		white = 0.18;
 	} else if (kind == 3) {
 		float g = 1.0 - exp(-t * 0.8);
 		s = vec2((c.x * 2.0 - 1.0) * reach * 2.4 * g, reach * 0.75 * c.y * c.y * (0.4 + 0.6 * vnoise(vec2(c.x * 7.0 + own * 20.0, t * 0.5))));
@@ -110,8 +113,8 @@ void vertex() {
 		float g = 1.0 - exp(-t * (kind == 1 ? 7.0 : 1.4));
 		float r = reach * 2.0 * g * (0.12 + 0.75 * c.y) * (kind == 1 ? 1.0 - 0.6 * smoothstep(0.2, 0.75, t) : 1.0);
 		s = vec2(sin(a) * r, cos(a) * r * (kind == 3 ? 0.35 : 1.0));
-		size = (0.16 + 0.42 * c.z) * min(reach, 1.0) * (0.35 + 0.65 * g);
-		k = 0.2 * smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(1.0, kind == 1 ? 1.4 : 3.2, t)) * (kind == 2 ? 0.3 : 1.0);
+		size = (0.12 + 0.3 * c.z) * min(reach, 1.0) * (0.35 + 0.65 * g);
+		k = 0.14 * smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(1.0, kind == 1 ? 1.4 : 3.2, t)) * (kind == 2 ? 0.3 : 1.0);
 		white = 0.0;
 	}
 	if (now > down && v.x < down) { // you have swallowed: down it goes, all of it
@@ -119,7 +122,7 @@ void vertex() {
 		s *= 1.0 - d * d;
 		k *= 1.0 - d;
 	}
-	k *= v.w * step(0.0, t);
+	k *= v.w * TASTE_GLOW * step(0.0, t);
 	float wide = VIEWPORT_SIZE.y / VIEWPORT_SIZE.x;
 	vec2 at = vec2(s.x * wide, lip + s.y) + sway * (0.2 + 0.5 * length(s));
 	at += VERTEX.xy * size * 2.0 * vec2(wide, 1.0);
