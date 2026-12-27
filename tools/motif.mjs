@@ -95,6 +95,17 @@ function hum() {
 	// the last time: three notes of the four, the third of them giving way under him
 	const last = [[0.4, 1.3, 44, 0.8], [1.4, 3.1, 51, 0.95], [3.2, 4.3, 49, 0.6, -1.6]];
 	write(join(audio, 'hum_last.wav'), sing(him, HIM, last, 4.6, -19));
-	console.log('hum_ruth.wav, hum_back.wav, hum_loop.wav, hum_last.wav');
+	// when he burns (story/knife.gd, smoke.gd): the same tune, higher, harder and shaking, and he does not stop
+	const shaking = 'vibrato=f=6:d=0.45,tremolo=f=7.5:d=0.4,acompressor=threshold=0.1:ratio=4:makeup=2';
+	const burns = [
+		[0.15, 0.75, 47, 1.0], [0.80, 2.05, 54, 1.25, -0.4], [2.10, 2.65, 52, 1.1], [2.70, 4.10, 49, 1.05, -1.2],
+		[4.45, 5.00, 52, 1.0], [5.05, 6.20, 57, 1.3, -0.8], [6.25, 6.75, 54, 1.1], [6.80, 8.10, 52, 1.05, -1.5],
+		[8.40, 9.00, 47, 1.0], [9.05, 10.50, 54, 1.35, -0.6], [10.55, 11.10, 52, 1.1], [11.15, 12.60, 49, 0.95, -2.0],
+	];
+	write(join(audio, 'hum_burn.wav'), read(sing(him, HIM, burns, 12.9, -15), { af: shaking }));
+	// and the end of it: three notes, the third gives way, and there is no fourth
+	const die = [[0.15, 1.25, 47, 1.1, -0.3], [1.35, 3.10, 54, 1.3, -0.8], [3.20, 4.90, 52, 0.9, -5.0]];
+	write(join(audio, 'hum_die.wav'), read(sing(him, HIM, die, 5.2, -15), { af: shaking }));
+	console.log('hum_ruth.wav, hum_back.wav, hum_loop.wav, hum_last.wav, hum_burn.wav, hum_die.wav');
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) hum();

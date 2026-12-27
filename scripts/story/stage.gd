@@ -15,7 +15,7 @@ extends Node
 ##  6 The Fire             the coin, the school bag, the first No
 ##  7 Her Records          their mother's song, the needle, the telephone
 ##  8 The House at Night   the chair, the plan, the hollow board, his keys, his own click
-##  9 The Knife            the front door, his hand, Ruth, the counter
+##  9 The Axe              the front door, his hands, Ruth, his axe in the block
 ## 10 The Rain             the garden again, and him in it. Years later
 ##
 ## Every chapter sets up everything it needs, so any of them can be started from (being
@@ -278,6 +278,8 @@ func _reset() -> void:
 	main.player.led = PackedVector3Array()
 	main.player.careful = 1.0
 	_put_down_the_glass()
+	_his_tune("hum_loop")
+	main.front_door.set_meta("exit", true)
 	main.prints = 0.0
 	temper = 0.0
 	smelt = 1.0
@@ -329,6 +331,9 @@ func _put(p: Node3D, at: Vector3, face: Vector3, act := "") -> void:
 	p.rotation.z = 0.0
 	p.foe = null
 	p.partner = null
+	p.choke = 0.0
+	p.weak = 0.0
+	p.writhe = 0.0
 	p.hold_at = {}
 	p.quick = 1.0
 	p.backwards = false
@@ -795,6 +800,21 @@ func _push_off(plate: Node3D, to: Vector3, seconds: float) -> void:
 		n.reparent(main.house, true)
 		main.law.let_go(n, v * randf_range(0.8, 1.5) + Vector3(0, randf_range(0.3, 1.2), randf_range(-0.6, 0.6)), "soft", false)
 	main.law.let_go(plate, v * 1.6, "plate", false)
+
+
+## Which of the ways he has it, her tune (tools/motif.mjs).
+func _his_tune(which: String) -> void:
+	var path := "res://audio/%s.wav" % which
+	if hum.stream.resource_path == path:
+		return
+	var on := hum.playing
+	hum.stop()
+	hum.stream = load(path) if which == "hum_die" else main.Weather._loop(path) # (the end of it is heard once)
+	for s in main.sound_sight._sources:
+		if s.player == hum:
+			s.env = main.sound_sight.loudness_of(hum.stream)
+	if on:
+		hum.play()
 
 
 func _loud(p: AudioStreamPlayer3D, db: float) -> void:

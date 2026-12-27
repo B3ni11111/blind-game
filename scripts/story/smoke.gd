@@ -4,18 +4,16 @@ extends "res://scripts/story/knife.gd"
 # Who wants what:
 #   Danny       went where nobody ever finds him, when the shouting began.
 #   Ruth        thinks he is upstairs. She has eyes, and in smoke eyes are no good.
-#   the father  wants to get out. He hears everything in this house. He hears this, too.
+#   the father  lies where he fell, and burns, and hums her tune. He does not get to the end of it.
 #   you         are the only one here who can do the dark. Now you count them.
 
 const IN_THERE := Vector3(3.45, 0.0, -2.1)
 const AT_THE_DOOR := Vector3(-2.0, 0.05, 2.25)
-var _fires: Array = []            # [where, how near you can get to it, its flames]
 var _hot := 0.0
 var _in_hand: Array = []          # hand in hand behind you: each follows the one before
 const AT_YOUR_SIDE := Vector3(-0.2, 0.68, 0.24)
 var _joined := AT_YOUR_SIDE       # where your left hand has the first of them (as you stand)
 var _hand_t := 0.0
-var _smokes: Array = []
 
 
 func _the_smoke() -> void:
@@ -23,11 +21,20 @@ func _the_smoke() -> void:
 	_hands_let_go()
 	main.hold_nothing()
 	main.place_player(AT_THE_DOOR, Vector3(0.6, 0, -0.6), true)
-	_put(father, HIS_CHAIR, main.house.HEARTH, "sit")
+	_he_lies()
 	_away(ruth)
 	_away(danny)
 	_house_burns()
+	_his_fires(0.2)
+	var one := _a_log()
+	one.global_position = HE_FALLS + HIS_HEAD_WAY * 0.72 + Vector3(0.12, 0.4, 0.08)
 	_front(true)
+	if from != "ruth": # it is heard all over the house
+		_his_tune("hum_burn")
+		hum.play()
+		_loud(hum, 4.0)
+	else:
+		father.writhe = 0.0
 	_hush(0.0, 0.1)
 	var box: Node3D = main.house.find_child("Wardrobe", true, false)
 	for n in main.house.find_children("*", "StaticBody3D", true, false):
@@ -120,6 +127,7 @@ func _found() -> void:
 	may_use = false
 	cinema.bars(true, 0.8)
 	main.player.seated = true
+	await _you_go(Vector3(3.45, 0.05, -1.8), Vector3(3.5, 1.1, -2.34), 1.0) # (as near as an arm is long)
 	await main.you.touches(Vector3(3.5, 1.08, -2.338), 0.7, {"grip": "flat", "tip": main.you.arms.palm(true), "palm": Vector3.FORWARD, "aim": Vector3(-0.2, 1, 0)})
 	_sfx("wardrobe", IN_THERE + Vector3(0, 1.1, 0), _parts(["Wardrobe"]), 6.0)
 	live_touch(_prop("Wardrobe"), 5.0)
@@ -134,35 +142,35 @@ func _found() -> void:
 	await _shot("92_found_him")
 	await voice.say("d_found")
 	await _walk(danny, [IN_THERE + Vector3(0, 0, 0.05)], 0.6)
-	# behind you, a chair creaks
-	_look(Vector3(-0.4, 1.3, -1.2), 0.9)
-	await _gets_up(father, 1.6, 8.0)
-	father.hold_at = {true: [[father.chest, Vector3(0.21, -0.16, -0.02)], {"grip": "flat", "tip": father.arms.palm(true), "palm": -father.global_basis.x, "out": 0.9, "t": 0.8, "stay": true}]}
-	main.prints = 60.0
-	await _walk(father, [Vector3(-0.9, 0, -0.2), Vector3(-1.7, 0, 1.4)], 0.75)
-	_loud(voice._mouths["danny"], 12.0)
-	father.pace = 0.6
-	father.follow(PackedVector3Array([father.global_position, Vector3(-2.0, 0, 2.5)]))
-	await voice.say("d_dad")
-	father.nav_path = PackedVector3Array()
-	father.act = "still"
-	await _wait(0.85)
-	await _shot("93_he_heard")
-	await _wait(1.35)
-	_loud(voice._mouths["danny"], 5.0)
-	_out_into_the_rain()
-	await _until(func(): return father.global_position.z > 5.0, 14.0)
-	await voice.say("n_heard")
+	# and by the fire it has not stopped
+	_look(Vector3(-0.4, 1.0, -1.2), 0.9)
+	danny.watch = father.head
+	_loud(hum, 8.0)
+	await _wait(2.6)
+	_loud(voice._mouths["danny"], 6.0)
+	await voice.say("d_dadq")
+	await _wait(0.5)
+	# three notes, and the third gives way
+	_his_tune("hum_die")
+	_loud(hum, 10.0)
+	_look(HE_FALLS + HIS_HEAD_WAY * 1.1 + Vector3(0, 0.3, 0), 1.6)
+	await _wait(3.4)
+	create_tween().tween_property(father, "writhe", 0.0, 1.6)
+	await _wait(1.8)
+	await _shot("93_the_third_note")
+	await voice.say("n_unfinished")
+	await _wait(0.5)
 	_look(_head(danny), 0.8)
+	danny.watch = main.player.camera
 	may_use = true
 	_seen.clear()
 	danny.become("hand", 0.7)
 	await _wait_event("use", "E     TAKE HIS HAND", 8.0, Callable(), 14.0)
 	_you_hold(danny, true, false, 0.5)
 	await _wait(0.5)
+	danny.watch = null
 	main.scanner.feel(danny, danny.hand_r.global_position, 9.0, false, 0.45)
 	_sfx("cloth", danny.hand_r.global_position, [], 5.0)
-	danny.watch = null
 	_in_hand = [danny]
 	danny.step_scale = 1.4
 	main.release_player()
@@ -178,15 +186,6 @@ func _found() -> void:
 			t = 0.0
 			main.scanner.feel(danny, danny.hand_r.global_position, 3.2, false, 0.45)
 	cinema.prompt("")
-
-
-## Out through the front door, and on, to the one place where the rain makes no sound (rain.gd).
-func _out_into_the_rain() -> void:
-	await _walk(father, [Vector3(-2.0, 0, 3.4), Vector3(-2.2, 0, 5.4), Vector3(-3.4, 0, 6.8), Vector3(-3.95, 0, 7.15)], 0.8)
-	_face(father, Vector3(-4.7, 0, 7.15))
-	await _wait(0.8)
-	father.hold_at = {}
-	father.become("kneel", 1.4)
 
 
 ## You are where the way out is. So make a noise.
@@ -269,25 +268,6 @@ func _house_burns() -> void:
 	_set_alight(Vector3(-3.3, 0.45, -0.6), 0.55, 1.0, 0.9)          # the couch
 	_set_alight(Vector3(0.15, 0.9, -2.95), 0.5, 1.45, 0.5)          # the curtains
 	_set_alight(Vector3(1.5, 0.78, -1.4), 0.4, 0.8, 0.9)            # the table
-
-
-func _set_alight(at: Vector3, wide: float, high: float, near: float, seconds := 0.2) -> void:
-	var f: Node3D = main.fire.small(wide, high, clampf(wide * high * 0.75, 0.15, 0.6), 0.5)
-	f.global_position = at
-	create_tween().tween_property(f, "burn", 1.15, seconds)
-	_fires.append([at, near, f])
-
-
-func _put_out() -> void:
-	for f in _fires:
-		f[2].queue_free()
-	_fires.clear()
-	for s in _smokes:
-		if is_instance_valid(s):
-			s.queue_free()
-	_smokes.clear()
-	main.scanner.set_smoke(0.0)
-	main.fire.spread(main.house.HEARTH + Vector3(0, 0.16, 0.3))
 
 
 ## It gathers under the ceiling and rolls toward the open door: follow it, and you are out.

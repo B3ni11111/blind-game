@@ -1,15 +1,26 @@
 extends "res://scripts/story/night.gd"
 
-# --- 9. The knife --------------------------------------------------------------
+# --- 9. The axe ----------------------------------------------------------------
 # Who wants what:
 #   the father  has counted, and one is missing. He is not even angry. He is never angry with a guest.
-#   Ruth        said no to him once tonight, and it changed nothing. This time she does not only say it.
+#   Ruth        said no to him once tonight, and it changed nothing. This time she does not only say it,
+#               and he does to her what he did to her mother.
 #   you         are between a door that is open, and the only ones who ever knocked for you.
+#   his axe     is where you saw him leave it: in the block, until somebody needs it.
 
 const AT_THE_LOCK := Vector3(-1.32, 0.05, 2.12) # (out of the way of the door, which opens into the room)
 const BEHIND_YOU := Vector3(-2.14, 0.0, 1.56)
+const SHE_HAS := 60.0                            # (s) from when his hands close
+const HE_FALLS := Vector3(-1.35, 0.0, -1.55)     # between his chair and the fire...
+const HIS_HEAD_WAY := Vector3(-0.74, 0.0, -0.67) # ...and his head on the stone of it
+const HIS_BOTTLE := Vector3(-1.04, 0.0, -1.55)   # (beside his chair, where his left hand finds it)
 
-func _the_knife() -> void:
+var _fires: Array = []            # [where, how near you can get to it, its flames]
+var _smokes: Array = []
+var _wood_log: Node3D             # one that does not stay in the fire
+var _axe_rain := {}               # the rain that taps on it
+
+func _the_axe() -> void:
 	main.sound_sight.hush = 1.0
 	main.power(false)
 	main.fire.burn = 0.14 # what is left of the evening's
@@ -18,10 +29,13 @@ func _the_knife() -> void:
 		bottle.set_meta("home", bottle.transform)
 	bottle.global_position = HIS_BOTTLE # he always has one beside that chair
 	bottle.rotation = Vector3.ZERO
+	_axe_in_the_block()
+	main.weather.reach = 22.0 # (the rain shows you the garden, as far as that)
 	_away(danny)
-	if main.again or from in ["fight", "chair"]: # (you know how it began)
+	if main.again or from in ["fight", "axe"]: # (you know how it began)
 		main.place_player(AT_THE_LOCK, Vector3(-2.0, 0, 3.1), true)
 		main.hold_nothing()
+		_front(false)
 		_on_the_floor(0.0)
 		_look(FIGHT_HEAD + Vector3(0.15, 0.45, 0), 0.1)
 		await _wait(1.0)
@@ -37,7 +51,7 @@ func _the_knife() -> void:
 		main.hold_nothing()
 	_you_go(AT_THE_LOCK, Vector3(-2.0, 0, 3.1))
 	if cinema._black.color.a > 0.5: # (straight from the menu)
-		await cinema.card("THREE O'CLOCK", "THE KNIFE", 1.4)
+		await cinema.card("THREE O'CLOCK", "THE AXE", 1.4)
 		await cinema.black(0.0, 0.8)
 		_sfx("unlock", Vector3(-1.6, 1.0, 3.0), [main.front_door])
 		await _wait(1.4)
@@ -166,11 +180,11 @@ func _front(open: bool) -> void:
 
 
 ## Where they fight when he has thrown her down: her head is here, her feet are that way, and he
-## kneels on the floor beside her head, between her and the room.
-const FIGHT_HEAD := Vector3(-1.25, 0, 0.95)
+## kneels on the floor beside her head, between her and the door, with his back to it.
+const FIGHT_HEAD := Vector3(-1.2, 0, 0.35)
 
 
-const FIGHT_ALONG := Vector3(0.77, 0, 0.638)
+const FIGHT_ALONG := Vector3(-0.96, 0, -0.29)
 
 
 func _on_the_floor(seconds: float) -> void:
@@ -210,21 +224,28 @@ func _the_struggle() -> void:
 	await _until(func(): return father._fist(father._fight_t) > 0.95, 4.0)
 	await _shot("82b_his_fist")
 	await _until(func(): return father._fist(father._fight_t) < 0.02, 2.0)
-	await _wait(0.8)
+	await _wait(0.6)
 	_hush(0.45, 2.0)
 	tension.volume_db = -30.0
 	_tension = 1.0
+	# and then it is not a beating any more. He says what it is
+	_loud(voice._mouths["father"], 9.0)
+	await voice.say("f_mother")
+	_loud(voice._mouths["ruth"], 7.0)
+	await voice.say("r_axe")
+	await _his_hands_close()
+	await _shot("82c_his_hands")
 	main.release_player()
 	cinema.bars(false)
 	may_use = true
-	voice.say("r_knife")
-	_fight_left = 80.0
-	cinema.prompt("THE KNIFE     KITCHEN COUNTER     SHIFT TO RUN")
+	_fight_left = SHE_HAS
+	_she_chokes()
+	main.front_door.remove_meta("exit") # (this once the door opens for you, keys or no keys)
 	if bot:
-		_bot_knife()
-	await _until(func(): return _seen.has("knife"), 1.0e9)
-	await _shot("83_knife_in_hand")
-	cinema.prompt("GO BACK")
+		_bot_axe()
+	await _pull_it_out()
+	cinema.prompt("BACK TO HER")
+	await _shot("83_axe_in_hand")
 	await _this_time()
 	# --- it happens
 	_fight_left = -1.0
@@ -234,12 +255,14 @@ func _the_struggle() -> void:
 	may_use = false
 	main.player.seated = true
 	main.sound_sight.hush = 1.0
-	_fight.stop()
 	voice.quiet()
-	var wound: Vector3 = father.chest.global_position
+	var wound: Vector3 = father.chest.global_position + Vector3(0, 0.1, 0)
+	await _swing(wound)
+	_fight.stop()
 	_look(wound + Vector3(0, 0.1, 0), 0.12)
 	main.scanner.feel(father, wound, 1.5, true, 0.5)
-	_sting("stab", 4.0)
+	_sting("stab", 3.0)
+	_sfx("body_fall", wound, [], 4.0)
 	main._shock = 1.0
 	var b := Blood.new()
 	main.add_child(b)
@@ -248,13 +271,17 @@ func _the_struggle() -> void:
 	b.spray(wound + out.normalized() * 0.2, out.normalized(), 0.0)
 	main.you.stain = Color(1.0, 0.1, 0.07) # it is on your hands
 	create_tween().tween_property(main.you.figure, "blood", 0.85, 0.3)
-	main.you.stabs(wound)
+	father.choke = 0.0
 	father.become("hit", 0.16)
+	ruth.weak = 0.0
 	ruth.become("lying", 0.5)
 	await _wait(0.34)
 	await _shot("84_blood")
+	await _it_slips()
+	main.front_door.set_meta("exit", true)
 	main.fear.forced = 0.75
-	await _wait(1.6)
+	_sfx("gasp", ruth.head.global_position, [ruth], 10.0) # and she breathes
+	await _wait(1.3)
 	cinema.bars(true, 1.0)
 	_loud(voice._mouths["father"], 13.0)
 	_one_breath()
@@ -264,8 +291,7 @@ func _the_struggle() -> void:
 	await _wait(0.7)
 	await voice.say("n_proud")
 	create_tween().tween_property(main.fear, "forced", 0.2, 9.0)
-	await _to_his_chair()
-	await _whisky()
+	await _into_the_fire()
 	# she gets up, and has your hand before you have hers
 	ruth.foe = null
 	ruth.become("kneel", 1.0)
@@ -284,10 +310,6 @@ func _the_struggle() -> void:
 	await _wait_event("use", "E     TAKE HER HAND", 9.0, Callable(), 14.0)
 	may_use = false
 	cinema.prompt("")
-	var knife: Node3D = main.held # you need that hand
-	if knife:
-		await _you_drop()
-		await _wait(0.8)
 	_you_hold(ruth, true, true, 0.5)
 	await _wait(0.45)
 	main.scanner.feel(ruth, ruth.hand_r.global_position, 7.0, false, 0.45)
@@ -295,9 +317,9 @@ func _the_struggle() -> void:
 	await _wait(0.85)
 	await _shot("87_her_hand")
 	await voice.say("r_smell")
-	_look(main.house.HEARTH + Vector3(0.9, 0.7, 0.8), 0.9)
-	await _wait(1.4)
-	await _shot("88_the_rug")
+	_look(HE_FALLS + HIS_HEAD_WAY * 0.7 + Vector3(0, 0.35, 0), 0.9)
+	await _wait(1.8)
+	await _shot("88_he_burns")
 	_look(_head(ruth), 0.5)
 	await voice.say("r_upstairs")
 	ruth.become("", 0.5)
@@ -311,6 +333,120 @@ func _the_struggle() -> void:
 	ruth.step_scale = 1.0
 
 
+# --- Her throat ----------------------------------------------------------------
+
+func _his_hands_close() -> void:
+	create_tween().tween_property(father, "choke", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+	_sfx("cloth", ruth.head.global_position, [ruth, father], 4.0)
+	await _wait(0.5)
+	_sfx("gasp", ruth.head.global_position, [ruth, father], 6.0)
+	await _wait(0.6)
+
+
+## Less and less of her: her breath comes further apart, and her heels stop.
+func _she_chokes() -> void:
+	var was := _fight.volume_db
+	while _fight_left > 0.0:
+		var k := clampf(1.0 - _fight_left / SHE_HAS, 0.0, 1.0)
+		ruth.weak = maxf(ruth.weak, minf(k * 1.2, 0.95))
+		_fight.volume_db = was - 16.0 * k
+		_sfx("gasp", ruth.head.global_position, [ruth, father], lerpf(2.0, -10.0, k))
+		await _wait(lerpf(1.5, 4.2, k))
+	_fight.volume_db = was
+
+
+# --- His axe -------------------------------------------------------------------
+
+## How it was left: its head in the block, the handle up toward where he stood. The rain taps on it.
+func _axe_in_the_block() -> void:
+	var axe := _prop("Axe")
+	var toward: Vector3 = ((BLOCK - Vector3(0.86, 0, 6.62)) * Vector3(1, 0, 1)).normalized()
+	var up := (toward - Vector3(0, 0.36, 0)).normalized()
+	axe.global_transform = _axe_is(BLOCK + Vector3(0, 0.525, 0) - up * 0.745, up, Vector3.DOWN)
+	axe.remove_from_group("grabbable") # (it is pulled out, or it stays: nobody picks it up)
+	_axe_rain = main.weather.add_drip(axe, Vector3(0, 0.68, 0), [axe] + _parts(["ChoppingBlock"]), 0.3, 0.1, 6.0)
+
+
+## Out of the door and into the rain, which shows you everything there is. And there is the block.
+func _pull_it_out() -> void:
+	var axe := _prop("Axe")
+	var near := func() -> bool: return Vector2(main.player.global_position.x - BLOCK.x, main.player.global_position.z - BLOCK.z).length() < 1.35
+	var presses := int(_seen.get("use", 0))
+	var shown := ""
+	var been_out := false
+	while not _seen.has("axe"):
+		var now := "E     PULL IT OUT" if near.call() else "HIS AXE     IN THE BLOCK, OUTSIDE     SHIFT TO RUN"
+		if now != shown:
+			shown = now
+			cinema.prompt(now)
+		await get_tree().process_frame
+		var out: bool = main.player.global_position.z > 3.3
+		main.sound_sight.hush = move_toward(main.sound_sight.hush, 0.1 if out else 0.45, get_process_delta_time()) # (out there it is all rain)
+		if out and not been_out:
+			been_out = true
+			main.weather.thunder(0.8, 1) # and all of the yard at once
+		if int(_seen.get("use", 0)) > presses:
+			presses = int(_seen.get("use", 0))
+			if near.call():
+				break
+	cinema.prompt("")
+	_axe_rain["on"] = false
+	_sfx("creak", BLOCK + Vector3(0, 0.5, 0), _parts(["ChoppingBlock"]) + [axe], 8.0)
+	axe.add_to_group("grabbable")
+	axe.set_meta("kept", true) # (you do not let go of it)
+	main.held = axe
+	main.you.hold(axe, true, {"t": 0.6, "hands": [Vector3(0, 0.3, 0), Vector3(0, 0.06, 0)], "local": Transform3D(_axe_is(Vector3.ZERO, Vector3(0.62, 0.72, -0.3), Vector3(0.6, -0.4, -0.5)).basis, Vector3(-0.23, 0.48, -0.24))})
+	await _wait(0.7)
+
+
+# Your swing, with the axe as you hold it (your own frame): from behind your head, over, and down onto
+# `on`, where its head is to land.
+static func _my_swing(k: float, on: Vector3) -> Transform3D:
+	var from := Vector3(0.05, 1.32, 0.02)
+	var over := Vector3(0.02, 1.55, -0.4)
+	var to := Vector3(0.0, clampf(on.y, 0.5, 1.1) + 0.11, -(clampf(-on.z, 0.8, 1.4) - 0.737))
+	var a := lerpf(-0.9, 1.72, k)
+	return _axe_is(from * (1.0 - k) * (1.0 - k) + over * 2.0 * k * (1.0 - k) + to * k * k, Vector3(0, cos(a), -sin(a)), Vector3(0, -sin(a), -cos(a)))
+
+
+## Up, with everything you have, and down into his back.
+func _swing(at: Vector3) -> void:
+	var axe := _prop("Axe")
+	if not axe.has_meta("holder"):
+		return
+	var it = axe.get_meta("holder")
+	it.how.hands = [Vector3(0, 0.26, 0), Vector3(0, 0.05, 0)]
+	_look(at + Vector3(0, 0.35, 0), 0.4)
+	await _wait(0.4)
+	var on: Vector3 = main.you.frame().affine_inverse() * at
+	var was: Transform3D = it.local
+	_sfx("cloth", main.player.camera.global_position + Vector3(0, -0.2, 0), [axe], 4.0)
+	var up := create_tween()
+	up.tween_method(func(k: float): it.local = was.interpolate_with(_my_swing(0.0, on), k), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE)
+	await up.finished
+	await _wait(0.2)
+	await _shot("83b_over_your_head")
+	_look(at, 0.2)
+	on = main.you.frame().affine_inverse() * at
+	var down := create_tween()
+	down.tween_method(func(k: float): it.local = _my_swing(k, on), 0.0, 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await down.finished
+
+
+## Your hands let go of it by themselves.
+func _it_slips() -> void:
+	await _wait(0.45)
+	var axe := _prop("Axe")
+	axe.remove_meta("kept")
+	if not main.you.has_thing(axe):
+		return
+	main.held = null
+	main.you.let_go(axe)
+	if axe.get_parent() != main.house:
+		axe.reparent(main.house, true)
+	main.law.let_go(axe, -main.player.global_basis.z * 0.2 + Vector3(0, -0.4, 0), "metal", false)
+
+
 const BLOOD := [Color(1.0, 0.97, 0.95), Color(1.0, 0.25, 0.14), Color(1.0, 0.08, 0.05)]
 
 ## That word has been said twice tonight: by you, and by her. He did not hear it. This time nobody says it.
@@ -321,13 +457,12 @@ func _this_time() -> void:
 		cinema.prompt("")
 		main.player.seated = true # (your feet have stopped)
 		_look(father.chest.global_position + Vector3(0, 0.12, 0), 0.35)
-		await _wait(0.35)
-		await _until(func(): return father._fist(father._fight_t) > 0.9, 2.4)
+		await _wait(0.55)
 		var how := {"colours": BLOOD, "goal": func(): return father.chest.global_position, "wide": Vector2(0.3, 0.3), "patience": 9.0, "far": 3.4}
 		var done := await _letter("N", how.merged({"beats": 112.0}))
 		if done: # one step more
 			main.player.led_speed = 1.5
-			main.player.led = PackedVector3Array([father.global_position + way.call().normalized() * maxf(1.18, way.call().length() - 0.6)])
+			main.player.led = PackedVector3Array([father.global_position + way.call().normalized() * 1.15])
 			_look(father.chest.global_position + Vector3(0, 0.12, 0), 0.4)
 			await _wait(0.5)
 			done = await _letter("O", how.merged({"beats": 138.0, "big": 0.62}))
@@ -338,30 +473,39 @@ func _this_time() -> void:
 		await _wait(1.4)
 
 
-const HIS_WAY := [Vector3(-1.0, 0, 0.35), Vector3(-0.35, 0, -0.5), Vector3(-0.75, 0, -1.15)]
-
-## One shoe, one knock, as every evening, and slower. He goes to his chair and sits down.
-func _to_his_chair() -> void:
+## One shoe, one knock, as every evening, and slower: to his chair. He does not get there.
+func _into_the_fire() -> void:
 	father.foe = null
 	father.become("", 1.5)
 	_sfx("creak", father.global_position, [], 8.0)
 	await _wait(1.0)
-	father.hold_at = {true: [[father.chest, Vector3(0.21, -0.16, -0.02)], {"grip": "flat", "tip": father.arms.palm(true), "palm": -father.global_basis.x, "out": 0.9, "t": 0.8, "stay": true}]} # where it went in
-	await _wait(0.7)
+	father.hold_at = {true: [[father.chest, Vector3(0.2, -0.12, 0.12)], {"grip": "flat", "tip": father.arms.palm(true), "palm": -father.global_basis.x, "out": 0.9, "t": 0.8, "stay": true}]} # where it went in
+	await _wait(0.5)
 	main.prints = 90.0
 	father.step_scale = 1.4
-	for p in HIS_WAY:
+	for p in [Vector3(-0.55, 0, 0.4), Vector3(-0.35, 0, -0.5), Vector3(-0.9, 0, -1.2)]:
 		_look(p + Vector3(0, 1.3, 0), 1.2)
 		await _walk(father, [p], 0.5)
 		_drip(p)
-		await _wait(0.5)
-	await _shot("85_he_goes_to_his_chair")
+		if p.z < 0.0 and p.z > -0.8:
+			voice.say("f_coldin")
+		await _wait(0.45)
+	await _walk(father, [HE_FALLS], 0.4)
+	_face(father, HE_FALLS - HIS_HEAD_WAY) # (his back to the fire)
+	await _wait(0.9)
+	_sfx("chair_creak", HIS_CHAIR + Vector3(0, 0.4, 0), [], 9.0) # he reaches for it
+	await _wait(0.5)
 	father.hold_at = {}
-	await _sits_down(father, HIS_CHAIR, main.house.HEARTH, 1.5)
-	_sfx("chair_creak", HIS_CHAIR + Vector3(0, 0.4, 0), [], 9.0)
-	_drip(HIS_CHAIR + Vector3(-0.45, 0, 0.2))
+	_look(HE_FALLS + HIS_HEAD_WAY * 0.6 + Vector3(0, 0.3, 0), 0.8)
+	father.fall()
+	await _wait(0.85)
+	_sfx("body_fall", HE_FALLS + HIS_HEAD_WAY * 0.6, [father], 8.0)
+	main._shock = 0.8
+	_drip(HE_FALLS + Vector3(0.1, 0, 0.3))
 	father.step_scale = 1.0
-	await _wait(1.2)
+	await _wait(1.0)
+	await _shot("85_by_the_fire")
+	await _it_has_him()
 
 
 func _drip(at: Vector3) -> void:
@@ -370,48 +514,122 @@ func _drip(at: Vector3) -> void:
 	b.pool(Vector3(at.x, 0.012, at.z), 0.17, 2.5, 420)
 
 
-const HIS_BOTTLE := Vector3(-1.04, 0.0, -1.55) # (beside his chair, where his left hand finds it)
-
-## He always has a bottle beside that chair. He gets it as far as his knee.
-func _whisky() -> void:
-	await voice.say("f_coldin")
-	await _wait(0.6)
+## His arm takes the bottle with it, what is in it runs to the fire, something in the fire settles and
+## rolls. And he lies there and hums her tune, and louder.
+func _it_has_him() -> void:
+	var hearth: Vector3 = main.house.HEARTH
 	var bottle := _prop("Bottle")
-	await _takes(father, bottle, false, 1.1)
-	_sfx("flick", bottle.global_position, [], 6.0)
-	_look(bottle.global_position, 0.6)
-	father.hold_at = {false: father.with(bottle, false, HIS_CHAIR + Vector3(-0.62, 0.66, 0.02))}
-	await _wait(1.15)
-	father.hold_at = {}
-	father.let_go(bottle) # and there his hand forgets it
-	var to: Vector3 = main.house.HEARTH - bottle.global_position
-	var lies := Vector3(bottle.global_position.x - 0.12, 0.034, bottle.global_position.z - 0.02)
-	await _flies(bottle, lies, 0.36, 0.0, Vector3(PI / 2, atan2(to.x, to.z), 0))
+	var lies := Vector3(-1.38, 0.034, -2.2)
+	var to: Vector3 = hearth - lies
+	await _flies(bottle, lies, 0.4, 0.1, Vector3(PI / 2, atan2(to.x, to.z), 0))
 	_sfx("land_glass", lies, [bottle], 4.0)
-	await _wait(0.3)
 	var neck: Vector3 = bottle.global_transform * Vector3(0, 0.29, 0)
 	_sfx("pour", neck, [], 6.0)
-	Puff.let_out(main, [[neck, 0.0], [neck.lerp(main.house.HEARTH + Vector3(0.3, 0.05, 0.5), 0.4) + Vector3(0, 0.04, 0), 1.0], [main.house.HEARTH + Vector3(0.3, 0.05, 0.5), 2.0], [main.house.HEARTH, 2.6]], Color(1.0, 0.62, 0.15), 0.6, 0.16, 0.3)
-	_look(neck, 0.5)
-	await _wait(1.4)
+	Puff.let_out(main, [[neck, 0.0], [neck.lerp(hearth + Vector3(0.3, 0.05, 0.4), 0.5) + Vector3(0, 0.04, 0), 1.0], [hearth + Vector3(0.2, 0.05, 0.35), 2.0]], Color(1.0, 0.62, 0.15), 0.6, 0.16, 0.3)
+	_look(neck, 0.6)
+	voice.say("n_bottle")
+	await _wait(2.4)
+	_look(HE_FALLS + HIS_HEAD_WAY * 0.9 + Vector3(0, 0.25, 0), 0.9)
+	hum.play()
+	_loud(hum, 1.0)
+	await _wait(3.2)
+	var one := _a_log()
+	one.global_position = hearth + Vector3(0.15, 0.03, 0.15)
+	_sfx("log", one.global_position, [one], 8.0)
+	await _flies(one, HE_FALLS + HIS_HEAD_WAY * 0.72 + Vector3(0.12, 0.4, 0.08), 0.8, 0.3, Vector3(2.6, 0.9, 0.3))
+	_sfx("log", one.global_position, [one], 4.0)
+	_his_fires(1.2)
 	main.fire.throw_in(1.8)
-	main._shock = 0.6
+	main._shock = 0.7
 	create_tween().tween_property(main.fire, "burn", 1.25, 7.0)
-	_look(main.house.HEARTH + Vector3(0.3, 0.6, 0.3), 0.4)
-	await _wait(0.5)
-	await _shot("86_whoosh")
-	await voice.say("n_bottle")
+	await _wait(0.8)
+	await _shot("86_it_has_him")
+	_his_tune("hum_burn")
+	create_tween().tween_method(func(db: float): _loud(hum, db), 1.0, 6.0, 14.0)
+	create_tween().tween_property(father, "writhe", 1.0, 2.0)
+	await _wait(3.0)
+	await _shot("86b_and_he_hums")
 
 
-func _bot_knife() -> void:
-	await _wait(1.0)
-	if from != "chair":
-		await _bot_go(Vector3(12.9, 0, 0.05))
-		await _look(Vector3(13.4, 0.92, 0.05), 0.4)
-		_press(KEY_E)
-		await _wait(1.15)
+## Him on the floor by the fire, as he fell: for what comes after.
+func _he_lies() -> void:
+	_put(father, HE_FALLS, HE_FALLS - HIS_HEAD_WAY, "dead")
+	father._fall = 1.0
+	father.rotation.x = PI * 0.5
+	father.global_position.y += 0.24
+	father.writhe = 1.0
+
+
+## Along the whole length of him.
+func _his_fires(seconds: float) -> void:
+	for k in [[0.25, 0.24, 0.5], [0.75, 0.38, 0.75], [1.2, 0.26, 0.45]]:
+		_set_alight(HE_FALLS + HIS_HEAD_WAY * k[0] + Vector3(0, 0.28, 0), k[1], k[2], 0.5, seconds)
+
+
+func _a_log() -> Node3D:
+	if _wood_log == null or not is_instance_valid(_wood_log):
+		_wood_log = Node3D.new()
+		_wood_log.name = "RolledLog"
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.05
+		c.bottom_radius = 0.05
+		c.height = 0.5
+		m.mesh = c
+		m.rotation.z = PI / 2
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.22, 0.1, 0.05)
+		m.material_override = mat
+		_wood_log.add_child(m)
+		main.house.add_child(_wood_log)
+	_wood_log.visible = true
+	return _wood_log
+
+
+# --- what burns ----------------------------------------------------------------
+
+func _set_alight(at: Vector3, wide: float, high: float, near: float, seconds := 0.2) -> void:
+	var f: Node3D = main.fire.small(wide, high, clampf(wide * high * 0.75, 0.15, 0.6), 0.5)
+	f.global_position = at
+	create_tween().tween_property(f, "burn", 1.15, seconds)
+	_fires.append([at, near, f])
+
+
+func _put_out() -> void:
+	for f in _fires:
+		f[2].queue_free()
+	_fires.clear()
+	for s in _smokes:
+		if is_instance_valid(s):
+			s.queue_free()
+	_smokes.clear()
+	if is_instance_valid(_wood_log):
+		_wood_log.visible = false
+	main.scanner.set_smoke(0.0)
+	main.fire.spread(main.house.HEARTH + Vector3(0, 0.16, 0.3))
+
+
+# --- The test player -----------------------------------------------------------
+
+func _bot_axe() -> void:
+	await _wait(0.8)
+	if from == "axe":
+		_seen["axe"] = 1
+		await _wait(0.9)
 	else:
-		main.take(main.house.find_child("Knife", true, false))
-		_seen["knife"] = 1
-		await _wait(0.6)
-	await _bot_go(Vector3(-1.9, 0, 1.9))
+		await _bot_go(Vector3(-1.9, 0, 2.3))
+		await _look(Vector3(-2.0, 1.0, 3.0), 0.4)
+		_press(KEY_E) # the door
+		await _wait(1.4)
+		await _bot_go(Vector3(-2.0, 0, 4.4))
+		await _look(BLOCK + Vector3(0, 0.6, 0), 0.5)
+		await _wait(0.7)
+		await _shot("82d_the_yard")
+		await _bot_go(BLOCK + Vector3(-0.85, 0, -0.5))
+		await _look(BLOCK + Vector3(0, 0.55, 0), 0.4)
+		await _wait(0.4)
+		await _shot("82e_the_block")
+		_press(KEY_E)
+		await _wait(1.4)
+	await _bot_go(Vector3(-2.0, 0, 3.6))
+	await _bot_go(Vector3(-1.7, 0, 2.4))

@@ -39,7 +39,7 @@ func _run(c: int) -> void:
 			6: await _the_fire()
 			7: await _her_records()
 			8: await _at_night()
-			9: await _the_knife()
+			9: await _the_axe()
 			10: await _the_smoke()
 			11: await _the_rain()
 		c += 1

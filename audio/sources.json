@@ -49,6 +49,10 @@
   "burp.wav": [
    187333
   ],
+  "car_loop.wav": [
+   423210,
+   382582
+  ],
   "chair_creak_1.wav": [
    159645
   ],
@@ -430,6 +434,12 @@
    25648
   ],
   "hum_back.wav": [
+   "ElevenLabs"
+  ],
+  "hum_burn.wav": [
+   "ElevenLabs"
+  ],
+  "hum_die.wav": [
    "ElevenLabs"
   ],
   "hum_last.wav": [

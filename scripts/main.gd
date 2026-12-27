@@ -1260,7 +1260,8 @@ func _toggle_grab() -> void:
 				live.touch(house.find_child(n, true, false), 1.4)
 		return
 	if held:
-		_drop()
+		if not held.has_meta("kept"): # (his axe: you do not let go of it)
+			_drop()
 		return
 	if body == null or not (body is Node and body.is_in_group("grabbable")):
 		# Nothing in front: feel around a bit (closest grabbable within reach of the view ray)
@@ -1361,7 +1362,7 @@ func _throw() -> void:
 	if coin and story and story.may_use and story._night != "" and (held == null or held.has_meta("key")):
 		_throw_the_coin()
 		return
-	if held == null or held.has_meta("full") or (story and not story.may_use):
+	if held == null or held.has_meta("full") or held.has_meta("kept") or (story and not story.may_use):
 		return
 	if held.name == "Knife" or held.has_meta("key"):
 		_say("Not this.", 1.5)

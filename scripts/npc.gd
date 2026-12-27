@@ -552,6 +552,15 @@ func _pose() -> void:
 			face = Vector3(0.25 * _fall, 0.0, 0.45 * k)
 			mouth = 0.3
 			figure.breath = 0.0
+			if writhe > 0.0:
+				var a := sin(_t * 3.1) * writhe
+				var b := sin(_t * 4.7 + 1.3) * writhe
+				shoulder_l.rotation += Vector3(0.45 * a, 0, -0.3 * b)
+				shoulder_r.rotation += Vector3(0.4 * b, 0, 0.3 * a)
+				elbow_l.rotation = Vector3(0.6 + 0.5 * b, 0, 0)
+				elbow_r.rotation = Vector3(0.6 - 0.5 * a, 0, 0)
+				knee_l.rotation.x += 0.22 * b
+				face += Vector3(0.12 * a, 0.28 * b, 0.1 * a)
 		"reach":
 			shoulder_l.rotation = Vector3(1.35, 0.25, 0.0)
 			shoulder_r.rotation = Vector3(1.5, -0.25, 0.0)
@@ -667,6 +676,10 @@ func _pose() -> void:
 # breath), "kneel".
 
 const FLOOR_ACTS := ["pin", "down", "hit", "slump", "lying", "kneel"]
+var choke := 0.0                 # (him, "pin") 0: he beats her .. 1: both his hands are on her throat
+var weak := 0.0                  # (her, "down") 0: she fights .. 1: nothing of her moves any more
+var writhe := 0.0                # ("dead") he is not: it hurts
+var _kick_t := 0.0
 const SEATED := ["sit", "swing", "dead"] # their legs are not what carries them
 const BLOWS := [1.5, 3.1, 5.2]   # when his fist comes down (seconds)...
 const ROUND := 6.4               # ...and round again
@@ -696,32 +709,46 @@ func _floor_pose(delta: float) -> Vector4:
 	match act:
 		"pin":
 			_fight_t += delta
-			var up := _fist(_fight_t)
-			_kneel(0.82 - 0.3 * up + 0.02 * j)
-			spine.rotation = Vector3(-0.45 + 0.25 * up, -0.3 * up, 0.04 * j)
-			chest.rotation = Vector3(-stoop * 0.5 - 0.3 + 0.1 * up, -0.2 * up, 0.03 * j)
+			var up := _fist(_fight_t) * (1.0 - choke)
+			_kneel(0.82 - 0.3 * up + 0.02 * j + 0.05 * choke)
+			spine.rotation = Vector3(-0.45 + 0.25 * up - 0.12 * choke, -0.3 * up, 0.04 * j)
+			chest.rotation = Vector3(-stoop * 0.5 - 0.3 + 0.1 * up - 0.08 * choke, -0.2 * up, 0.03 * j)
 			if not against:
 				return Vector4.ZERO
 			var ahead := -global_basis.z
 			var beside: Vector3 = Vector3(foe.head.global_position.x, ground + 0.1, foe.head.global_position.z) - ahead * 0.2
 			var drawn := shoulder_r.global_position + Vector3(0, 0.44, 0) + global_basis.x * 0.16 - ahead * 0.08
-			arms.want(true, beside.lerp(drawn, up), {"out": 0.8, "glue": true, "grip": "fist"})
-			arms.want(false, foe.hand_l.global_position + Vector3(0.01 * j, 0.07, 0), {"out": 0.7, "glue": true, "grip": 0.03, "palm": Vector3.DOWN})
-			if up < 0.02 and _fist_was >= 0.02:
+			var right_to := beside.lerp(drawn, up)
+			var left_to: Vector3 = foe.hand_l.global_position + Vector3(0.01 * j, 0.07, 0)
+			if choke > 0.0: # both of them, on her throat
+				var throat: Vector3 = foe.head.global_position.lerp(foe.chest.global_position, 0.34) + Vector3(0, 0.03, 0)
+				right_to = right_to.lerp(throat + global_basis.x * 0.045, choke)
+				left_to = left_to.lerp(throat - global_basis.x * 0.045, choke)
+			var closed := choke > 0.5
+			var right_how := {"out": 0.8, "glue": true, "grip": "fist"}
+			if closed:
+				right_how.merge({"grip": 0.05, "palm": Vector3.DOWN}, true)
+			arms.want(true, right_to, right_how)
+			arms.want(false, left_to, {"out": 0.7, "glue": true, "grip": 0.05 if closed else 0.03, "palm": Vector3.DOWN})
+			if up < 0.02 and _fist_was >= 0.02 and not closed:
 				struck.emit(Vector3(beside.x, ground, beside.z), true)
 			_fist_was = up
 			var f := _face_at(foe.head.global_position)
 			return Vector4(f.x, f.y, 0.06 * j, 0.22 + 0.1 * j + 0.14 * up)
 		"down":
-			var up := _fist(foe._fight_t) if against and foe.act == "pin" else 0.0
+			var choked: float = foe.choke if against and foe.act == "pin" else 0.0
+			var up := _fist(foe._fight_t) * (1.0 - choked) if against and foe.act == "pin" else 0.0
+			var alive := 1.0 - weak
+			_kick_t += delta * (0.35 + 0.65 * alive)
+			figure.breath *= alive
 			_cover = move_toward(_cover, 1.0 if up > 0.2 else 0.0, delta * (7.0 if up > 0.2 else 2.0))
-			_lie(0.2 * sin(_t * 3.9) + 0.1 * sin(_t * 7.1))
-			spine.rotation = Vector3(-0.08 - 0.18 * maxf(0.0, sin(_t * 2.3)), 0.2 * sin(_t * 4.7), 0.07 * j)
-			chest.rotation = Vector3(-0.06, 0.12 * sin(_t * 5.9), 0)
+			_lie((0.2 * sin(_t * 3.9) + 0.1 * sin(_t * 7.1)) * alive)
+			spine.rotation = Vector3(-0.08 - 0.18 * maxf(0.0, sin(_t * 2.3)) * alive, 0.2 * sin(_t * 4.7) * alive, 0.07 * j * alive)
+			chest.rotation = Vector3(-0.06, 0.12 * sin(_t * 5.9) * alive, 0)
 			for right in [false, true]: # her heels: one, the other, never in time
-				var lift := pow(maxf(0.0, sin(_t * (5.3 if right else 4.1) + (0.0 if right else 1.9))), 2.0)
+				var lift := pow(maxf(0.0, sin(_kick_t * (5.3 if right else 4.1) + (0.0 if right else 1.9))), 2.0) * alive
 				_leg(right, 0.25 + 0.7 * lift, -0.5 - 1.15 * lift)
-				if lift < 0.03 and _heel_was[int(right)] >= 0.03:
+				if lift < 0.03 and _heel_was[int(right)] >= 0.03 and alive > 0.2:
 					var heel := (ankle_r if right else ankle_l).global_position
 					struck.emit(Vector3(heel.x, ground, heel.z), false)
 				_heel_was[int(right)] = lift
@@ -731,11 +758,19 @@ func _floor_pose(delta: float) -> Vector4:
 			var to_feet := -global_basis.z
 			var push := him + (chest.global_position - him).normalized() * 0.14 # her hand in his face
 			var guard := head.global_position + Vector3(0, 0.2, 0) - to_feet * 0.08
-			arms.want(true, push.lerp(guard, smoothstep(0.0, 1.0, _cover)) + Vector3(j, 0.0, -j) * 0.012, {"out": 0.6, "glue": true, "grip": "open", "palm": Vector3.UP})
+			var right_to := push.lerp(guard, smoothstep(0.0, 1.0, _cover)) + Vector3(j, 0.0, -j) * 0.012
 			var held := shoulder_l.global_position + to_feet * 0.17 - global_basis.x * 0.2 # and the one he has
-			arms.want(false, Vector3(held.x + 0.01 * j, ground + 0.08, held.z), {"out": 0.6, "glue": true, "grip": "fist" if j > -0.2 else "cup"})
+			var left_to := Vector3(held.x + 0.01 * j, ground + 0.08, held.z)
+			if choked > 0.0: # her hands on his wrists, until they let go and lie
+				var slack := smoothstep(0.55, 0.9, weak)
+				var flat := chest.global_position + global_basis.x * 0.24
+				flat.y = ground + 0.04
+				right_to = right_to.lerp((foe.hand_r.global_position + Vector3(0, 0.02, 0)).lerp(flat, slack), choked)
+				left_to = left_to.lerp((foe.hand_l.global_position + Vector3(0, 0.02, 0)).lerp(flat - global_basis.x * 0.48, slack), choked)
+			arms.want(true, right_to, {"out": 0.6, "glue": true, "grip": "open" if choked < 0.5 else 0.02, "palm": Vector3.UP})
+			arms.want(false, left_to, {"out": 0.6, "glue": true, "grip": "fist" if j > -0.2 and choked < 0.5 else "cup"})
 			var f := _face_at(him)
-			return Vector4(f.x, f.y - 0.75 * _cover, 0.1 * j, 0.2 + 0.14 * j)
+			return Vector4(f.x, f.y - 0.75 * _cover, 0.1 * j * alive, (0.2 + 0.14 * j + 0.2 * choked) * alive)
 		"hit": # he stops. He does not understand yet
 			_kneel(-0.04)
 			spine.rotation = Vector3(0.12, 0, 0)
