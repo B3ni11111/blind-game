@@ -429,6 +429,12 @@
   "heartbeat.wav": [
    25648
   ],
+  "hum_back.wav": [
+   "ElevenLabs"
+  ],
+  "hum_last.wav": [
+   "ElevenLabs"
+  ],
   "hum_loop.wav": [
    "ElevenLabs"
   ],

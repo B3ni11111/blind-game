@@ -44,9 +44,9 @@ func _the_guest() -> void:
 	cinema.bars(true, 0.1)
 	_hush(0.0, 4.0) # first you only hear it
 	await cinema.black(0.0, 0.5)
-	await _wait(2.2)
+	await _wait(1.6)
 	create_tween().tween_property(main.weather, "reach", 22.0, 9.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await _wait(1.0)
+	await _wait(0.85)
 	voice.say("n_rain") # and then it draws, from your feet outward: the path, the car, the tree, the house
 	await _wait(8.0)
 	await _shot("10_the_rain_draws")
@@ -138,7 +138,7 @@ func _hide_and_seek() -> void:
 	await cinema.card("TEN PAST SIX", "HIDE AND SEEK", 1.8)
 	cinema.bars(true, 0.1)
 	await cinema.black(0.0, 1.6)
-	await _wait(1.6) # he hums in the kitchen: it is a good day after all
+	await _wait(1.2) # he hums in the kitchen: it is a good day after all
 	_face(danny, main.player.global_position)
 	cinema.bars(false)
 	await _look(_head(danny))
@@ -176,12 +176,12 @@ func _hide_and_seek() -> void:
 	_the_tally()
 	# Danny goes to count against the far wall
 	_walk(danny, [Vector3(2.75, 0, 0.0), Vector3(0.3, 0, 1.0), Vector3(-0.6, 0, 2.2)], 1.3)
-	await _wait(3.2)
+	await _wait(2.25)
 	voice.say("d_count")
 	await _wait(4.2)
 	_hush(0.92, 4.0)
 	_dread(-17.0, 4.0)
-	await _wait(1.8)
+	await _wait(1.35)
 	hum.stop()
 	await _wait(1.4)
 	# the counting stops: his father is standing in the doorway. Danny does not have to be told
@@ -190,16 +190,16 @@ func _hide_and_seek() -> void:
 	danny.watch = null
 	_drip_danny.on = false
 	_walk(danny, [Vector3(1.6, 0, 1.3), Vector3(3.5, 0, 0.45), Vector3(4.6, 0, 0.45), Vector3(9.0, 0, 0.1), Vector3(11.0, 0, -0.6)], 1.7)
-	await _wait(3.4)
+	await _wait(2.4)
 	_dread(-14.0, 3.0)
 	await _walk(father, [Vector3(3.6, 0, -0.1), Vector3(3.05, 0, -0.6), Vector3(3.4, 0, -1.62)], 0.62)
 	_face(father, Vector3(3.45, 0, -2.65))
 	father.act = "still"
 	_breathe(Vector2(3.6, 4.6), 1.0)
 	_look(_head(father), 1.2)
-	await _wait(1.0)
+	await _wait(0.85)
 	await _shot("15_outside_the_wardrobe")
-	await _wait(3.4)
+	await _wait(2.4)
 	_sting("sting_soft", -3.0)
 	await voice.say("f_found")
 	_breathe()
@@ -216,7 +216,7 @@ func _in_the_garden() -> void:
 	await _wait(0.4)
 	_look(Vector3(-6.8, 0.2, 11.9), 0.8)
 	danny.watch = null
-	await _wait(0.9)
+	await _wait(0.75)
 	await _shot("12b_a_chain")
 	await voice.say("d_dog")
 	await _wait(0.5)
@@ -229,9 +229,9 @@ func _in_the_garden() -> void:
 	await _until(func(): return main.player.global_position.distance_to(danny.global_position) < 1.7, 14.0)
 	voice.say("d_car")
 	_look(Vector3(2.2, 0.8, 9.4), 0.9)
-	await _wait(1.6)
+	await _wait(1.2)
 	await _shot("12c_moms_car")
-	await _wait(1.0)
+	await _wait(0.85)
 	await _the_puddle()
 	_walk(danny, [stops[1]], 1.15)
 	if bot:
@@ -278,13 +278,13 @@ func _come_in() -> void:
 	rub.tween_interval(0.35)
 	for i in 5: # it goes with her hands
 		rub.tween_method(func(k: float): worn.how.yaw = k, 0.11 * (1 if i % 2 else -1) * signf(i), 0.11 * (-1 if i % 2 else 1) * signf(4 - i), 0.34).set_trans(Tween.TRANS_SINE)
-	await _wait(1.1)
+	await _wait(0.9)
 	await _shot("13b_a_towel")
-	await _wait(1.7)
+	await _wait(1.3)
 	ruth.watch = main.player.camera
 	await _wait(0.5)
 	await voice.say("r_mara")
-	await _wait(0.9) # and she understands what her brother has in mind
+	await _wait(0.75) # and she understands what her brother has in mind
 	await voice.say("r_what")
 	await _wait(0.4)
 	await voice.say("d_shecan")
@@ -292,7 +292,7 @@ func _come_in() -> void:
 	voice.say("r_kid")
 	await _wait(1.5)
 	await _shot("13c_not_tonight")
-	await _wait(1.0)
+	await _wait(0.85)
 	hum.stop()
 	_hush(1.0, 0.4)
 	danny.life.hold = true
@@ -314,7 +314,7 @@ func _come_in() -> void:
 	voice.say("f_welcome")
 	await _wait(1.6)
 	await _shot("14_the_famous_mara")
-	await _wait(3.4)
+	await _wait(2.4)
 	await voice.say("f_leg")
 	await _wait(0.3)
 	await _his_hand()
@@ -404,7 +404,7 @@ func _shoes_off() -> void:
 	await _wait(1.2)
 	hum.play()
 	_hush(0.0, 3.0)
-	await _wait(1.6)
+	await _wait(1.2)
 	_look(_head(danny), 0.8)
 	await voice.say("d_morning")
 	await _wait(0.5)
@@ -526,7 +526,7 @@ func _the_stairs() -> void:
 	voice.say("d_still")
 	await _wait(1.4)
 	await _shot("18_stand_still")
-	await _wait(3.0)
+	await _wait(2.15)
 
 
 ## It creaks, all through the house. Downstairs the humming stops.
@@ -538,15 +538,15 @@ func _it_talks(tread: Node3D, at: Vector3, times: int, asking: Array) -> void:
 	hum.stop()
 	_hush(1.0, 0.25)
 	if times == 1:
-		await _wait(1.5)
+		await _wait(1.15)
 		_loud(voice._mouths["father"], 16.0)
 		await voice.say("f_stairs")
 		await _wait(0.2)
 		await voice.say("d_me")
-		await _wait(2.4)
+		await _wait(1.75)
 		_loud(voice._mouths["father"], 5.0)
 	else:
-		await _wait(3.4)
+		await _wait(2.4)
 	hum.play()
 	_hush(0.0, 1.5)
 	asking[0] = false
@@ -589,7 +589,7 @@ func _the_nails() -> void:
 	voice.say("n_nails")
 	await _wait(1.0)
 	await _shot("19b_a_nail")
-	await _wait(2.6)
+	await _wait(1.85)
 	main.you.hold_at.clear()
 
 
@@ -598,7 +598,7 @@ func _bot_stairs() -> void:
 	var on := func(z: float) -> Vector3: return Vector3(16.7, (4.3 - z) / 3.5 * F, z)
 	await _bot_go(on.call(4.1))
 	await _bot_go(on.call(3.2))
-	await _wait(0.8)
+	await _wait(0.7)
 	await _shot("17c_it_talks")
 	await _until(func(): return main.weather.rolling > 0.4, 25.0)
 	await _bot_go(on.call(2.0))
@@ -630,7 +630,7 @@ func _the_tally() -> void:
 		if row == 1:
 			voice.say("n_tally")
 	await _shot("14_somebody_used_to_count")
-	await _wait(0.8)
+	await _wait(0.7)
 	main.you.hold_at.clear()
 
 
@@ -661,7 +661,7 @@ func _the_puddle() -> void:
 	await _wait_event("use", "E     JUMP", 9.0)
 	voice.say("n_puddle")
 	await mine.call()
-	await _wait(1.3)
+	await _wait(1)
 	voice.say("d_again")
 	await _wait_event("use", "E     JUMP", 9.0, Callable(), 14.0)
 	may_use = false
@@ -674,7 +674,7 @@ func _the_puddle() -> void:
 	_sting("sting_soft", -7.0)
 	_hush(1.0, 0.15)
 	await _shot("12e_under_the_porch")
-	await _wait(1.9)
+	await _wait(1.4)
 	await voice.say("n_coat")
 	await _wait(0.3)
 	await _opens(father, main.front_door)
@@ -683,7 +683,7 @@ func _the_puddle() -> void:
 	father.step_scale = 1.0
 	smelt = 1.0
 	await voice.say("n_coat2")
-	await _wait(0.8)
+	await _wait(0.7)
 	_hush(0.0, 2.0)
 	main.player.led = PackedVector3Array()
 	main.player.seated = false
@@ -737,7 +737,7 @@ func _splash(at: Vector3, far: float, hold: float, tint: Color) -> void:
 func _his_hand() -> void:
 	for right in [true, false]:
 		father.hold_at[right] = [[father.hips, _pocket(father, right)], {"grip": "cup", "t": 0.7, "stay": true}]
-	await _wait(0.8)
+	await _wait(0.7)
 	await voice.say("f_hand")
 	_seen.clear()
 	may_use = true
@@ -752,7 +752,7 @@ func _his_hand() -> void:
 			clicked = true
 			t = 0.0
 			_look(_head(father) + Vector3(0, -0.55, 0), 0.5)
-			await _wait(0.9)
+			await _wait(0.75)
 			await _shot("14b_there_is_no_hand")
 			voice.say("n_nohand")
 		elif not clicked and before < 7.0 and t >= 7.0:
@@ -766,7 +766,7 @@ func _his_hand() -> void:
 		main.you.hold_at = {true: [[main.player.camera, Vector3(0.09, -0.27, -0.46)], {"grip": "open", "aim": -main.player.global_basis.z, "palm": Vector3(0, 0.35, 0) - main.player.global_basis.x, "t": 0.7, "stay": true}]}
 		await voice.say("n_held")
 		await _shot("14ba_nobody_takes_it")
-		await _wait(1.6)
+		await _wait(1.2)
 		main.you.hold_at.clear()
 		await _look(_head(father), 0.9)
 		await voice.say("f_checking")

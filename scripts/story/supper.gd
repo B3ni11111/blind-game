@@ -32,21 +32,21 @@ func _supper() -> void:
 	cinema.bars(true, 0.1)
 	main.player.camera.rotation.x = -0.42
 	await cinema.black(0.0, 2.0)
-	await _wait(5.0) # forks, a knife, his mouth: the table draws itself, a touch at a time
+	await _wait(3.45) # forks, a knife, his mouth: the table draws itself, a touch at a time
 	await _shot("20_supper_plates")
 	_look(_head(father), 1.6)
 	await voice.say("f_eat")
-	await _wait(3.2)
+	await _wait(2.25)
 	await _shot("20b_he_eats")
 	_look((_head(father) + _head(danny)) * 0.5, 1.4)
 	if bot:
 		_press(KEY_SPACE)
-	await _wait(1.6)
+	await _wait(1.2)
 	await _shot("21_supper_people")
-	await _wait(1.0)
+	await _wait(0.85)
 	if from in ["", "glass", "trick"]:
 		await _his_trick()
-		await _wait(3.5) # forks
+		await _wait(2.45) # forks
 		await _not_on_monday()
 	_look(_head(father), 1.2)
 	ruth.watch = father.head # she knows where this is going before he has said it
@@ -61,7 +61,7 @@ func _supper() -> void:
 	await _wait(1.2)
 	father.life.act_out([{"t": 1.6, "chew": true, "mouth": 0.2}] + father.life._drink(3.0, "slurp", 1.1))
 	_look(_head(father), 1.2)
-	await _wait(4.9)
+	await _wait(3.35)
 	_sfx("burp", father.figure.mouth)
 	for i in 5:
 		father.figure.breathe_out(1.0)
@@ -71,7 +71,7 @@ func _supper() -> void:
 	danny.life.hold = false # so they eat
 	ruth.life.hold = false
 	await _shot("21b_he_hears_everything")
-	await _wait(3.4)
+	await _wait(2.4)
 	_hold(true) # and then he says your name
 	father.life.act_out([{"t": 0.4, "r": father.life._side(0.13, -0.02, 0.02), "hit": ["fork", 3.0]},
 		{"t": 0.9, "r": father.life._side(0.2, 0.06, 0.06), "l": father.life._side(-0.16, 0.1, 0.06), "lean": 0.25}])
@@ -79,7 +79,7 @@ func _supper() -> void:
 	_dread(-15.0, 3.0)
 	_breathe(Vector2(9.0, 13.0), 1.0)
 	await voice.say("f_come")
-	await _wait(1.6)
+	await _wait(1.2)
 	await voice.say("n_table")
 	await _called()
 	# --- you go to him
@@ -87,17 +87,17 @@ func _supper() -> void:
 	_you_get_up()
 	father.watch = main.player.camera
 	create_tween().tween_property(father, "rotation:y", father.rotation.y - 0.7, 1.6).set_trans(Tween.TRANS_SINE) # he turns on his chair, to you
-	await _wait(1.0)
+	await _wait(0.85)
 	_look(_head(father), 1.0)
 	main.player.led_speed = 0.55
 	main.player.led = PackedVector3Array([Vector3(0.52, 0, -0.42), Vector3(0.16, 0, -0.85), Vector3(0.14, 0, -1.45)])
 	await _wait(0.5)
 	_sting("riser", -9.0)
 	_look(_head(father), 1.2)
-	await _wait(1.3)
+	await _wait(1)
 	_look(_head(father), 1.0)
 	_shot("21d_on_your_way_to_him")
-	await _wait(1.0)
+	await _wait(0.85)
 	# now, before you get there. Ruth's hand comes out of her lap, and her plate goes over the edge
 	var plate: Node3D = main.house.find_child("RuthPlate", true, false)
 	ruth.life.act_out([{"t": 0.12, "l": plate.global_position + Vector3(-0.1, 0.03, 0.0)}, {"t": 0.34, "l": Vector3(2.32, 0.82, -1.76)}, {"t": 0.5, "l": "free", "r": "free"}])
@@ -117,12 +117,12 @@ func _supper() -> void:
 	voice.say("r_slipped") # quickly: it has to have been an accident
 	_gets_up(ruth, 0.8)
 	_look(_head(ruth), 0.7)
-	await _wait(1.9)
+	await _wait(1.4)
 	# he knows. He heard it slide
 	father.watch = ruth.head
 	_look(_head(father), 0.9)
 	_one_breath()
-	await _wait(1.1)
+	await _wait(0.9)
 	await voice.say("f_plate")
 	await _shot("23_he_knows")
 	_he_gets_up()
@@ -131,7 +131,7 @@ func _supper() -> void:
 	danny.life.hold = false
 	# and Ruth keeps the table between her and him, all the way round to you
 	_walk(ruth, [Vector3(2.62, 0, -2.12), Vector3(2.74, 0, -1.3), Vector3(2.45, 0, -0.18), Vector3(0.75, 0, -0.1), Vector3(0.2, 0, -0.62), Vector3(0.12, 0, -0.86)], 1.75)
-	await _wait(1.5)
+	await _wait(1.15)
 	_look(_head(father), 0.8)
 	await _until(func(): return ruth.nav_path.is_empty(), 5.0)
 	_face(ruth, main.player.global_position)
@@ -148,10 +148,10 @@ func _supper() -> void:
 	main.player.led_speed = 1.35
 	main.player.led = PackedVector3Array([Vector3(0.1, 0, -0.5), Vector3(0.6, 0, 0.08), Vector3(2.7, 0, 0.12), Vector3(3.8, 0, 0.0), Vector3(4.6, 0, 0.0)])
 	_look(Vector3(3.6, 1.0, 0.1), 0.9)
-	await _wait(1.7)
+	await _wait(1.3)
 	await _look(_head(father), 0.8) # you look back
 	await _shot("25_looking_back")
-	await _wait(0.9)
+	await _wait(0.75)
 	cinema._black.color.a = 1.0
 	main.player.led = PackedVector3Array()
 	_by_the_hand(null)
@@ -225,7 +225,7 @@ func _the_bathroom() -> void:
 		_sfx("cup", Vector3(4.75, 0.95, -2.2), _parts(["Toothbrushes", "SinkTap"]), 9.0 - i * 4.0)
 		await _wait(0.13)
 	await _shot("26_his_fist")
-	await _wait(2.0)
+	await _wait(1.5)
 	_hush(0.0, 3.0)
 	await _look(_head(ruth), 0.8)
 	_by_the_hand(ruth)
@@ -235,7 +235,7 @@ func _the_bathroom() -> void:
 	voice.say("r_warn")
 	await _wait(3.6)
 	await _shot("27_never_alone_with_him")
-	await _wait(4.6)
+	await _wait(3.15)
 	await cinema.black(1.0, 1.2)
 	_by_the_hand(null)
 
@@ -295,7 +295,7 @@ func _his_glass() -> void:
 		var y := top * lerpf(0.12, 0.93, k)
 		main.live.liquid = {"node": glass, "y": y, "r": lerpf(0.026, 0.034, y / top) * main.GLASS_SIZE, "tilt": Vector2(0.05 * sin(k * 60.0), 0.05 * cos(k * 47.0)), "tint": main.WHISKY}
 	create_tween().tween_method(rises, 0.0, 1.0, 1.75)
-	await _wait(1.5)
+	await _wait(1.15)
 	await _shot("20_to_the_top")
 	await _wait(0.25)
 	tips.call(0.6, 0.3)
@@ -359,22 +359,22 @@ func _his_glass() -> void:
 	goes.tween_interval(0.9)
 	goes.tween_method(rises, 1.0, -0.12, 2.0)
 	goes.tween_callback(func(): main.live.liquid = {})
-	await _wait(2.4)
+	await _wait(1.75)
 	await _shot("20c_in_one_go")
-	await _wait(2.2)
+	await _wait(1.6)
 	father.life.hold = true
 	father.watch = danny.head
 	await _wait(0.6)
 	if spilt == 0:
 		await voice.say("f_drop")
-		await _wait(0.8)
+		await _wait(0.7)
 	else:
 		voice.say("f_short")
 		await _wait(1.4)
 		_look(_head(danny), 0.8)
 		danny.life.shake_head()
 		danny.watch = father.head
-		await _wait(2.6)
+		await _wait(1.85)
 		await voice.say("n_fault")
 	father.watch = null
 	await cinema.black(1.0, 0.7)
@@ -404,7 +404,7 @@ func _spilled(at: Vector3, times: int) -> void:
 	_hush(1.0, 0.2)
 	if times == 1:
 		_shot("20b_spilt")
-	await _wait(2.4)
+	await _wait(1.75)
 	if _full.is_empty():
 		return
 	if times == 1: # Danny has a cloth in his hand before anybody has said a word
@@ -458,7 +458,7 @@ func _bot_glass() -> void:
 		t += get_process_delta_time()
 	main.player.autopilot = Vector3.ZERO
 	print("bot: spilt after %.1f s, %.1f m" % [t, 11.6 - main.player.global_position.x])
-	await _wait(7.5)
+	await _wait(5.05)
 	await _shot("20b_danny_cleans_up")
 	await _bot_go(Vector3(0.25, 0, -2.0))
 	await _look(father.life._cup_home, 0.4)
@@ -479,13 +479,13 @@ func _his_trick() -> void:
 	await _wait_event("scan", "SPACE     CLICK")
 	father.life.hold = true
 	_they_look([danny, ruth], 2.6) # (you have shown him. They would rather you hadn't)
-	await _wait(1.6)
+	await _wait(1.2)
 	await _shot("21a_show_me")
-	await _wait(0.8)
+	await _wait(0.7)
 	await voice.say("f_again")
 	main.scanner.clear()
 	await _wait_event("scan", "SPACE     CLICK")
-	await _wait(1.8)
+	await _wait(1.35)
 	main.scanner.start_fade()
 	_hush(1.0, 0.6)
 	await _wait(1.3)
@@ -500,14 +500,14 @@ func _his_trick() -> void:
 	await _wait(0.55)
 	await _shot("21aa_he_does_it_too")
 	_look(Vector3(1.05, 1.5, 3.0), 0.75) # it has gone past you
-	await _wait(1.5)
+	await _wait(1.15)
 	danny.life.hold = true
 	voice.say("n_tock")
 	await _wait(0.6)
 	await _shot("21ab_your_own_shadow")
-	await _wait(2.6)
+	await _wait(1.85)
 	_look(_head(father), 0.9)
-	await _wait(1.0)
+	await _wait(0.85)
 	father.watch = main.player.camera
 	await voice.say("f_purpose")
 	await _wait(0.6)
@@ -532,16 +532,16 @@ func _not_on_monday() -> void:
 	await _wait(1.3)
 	danny.life.hold = true
 	await _look(_head(danny), 0.9)
-	await _wait(2.1)
+	await _wait(1.55)
 	ruth.life.hold = true
 	await _look(_head(ruth), 1.0)
-	await _wait(1.0)
+	await _wait(0.85)
 	var plate: Node3D = main.house.find_child("RuthPlate", true, false)
 	ruth.life.act_out([{"t": 0.7, "r": plate.global_position + Vector3(-0.17, 0.03, 0.02), "look": Vector3(0.1, 0.4, 0.0), "hit": ["fork", -4.0]}, {"t": 2.0}])
-	await _wait(0.9)
+	await _wait(0.75)
 	await _shot("21ab_she_puts_down_her_fork")
 	await voice.say("n_fork")
-	await _wait(0.8)
+	await _wait(0.7)
 	danny.life.hold = false
 	ruth.life.hold = false
-	await _wait(2.4)
+	await _wait(1.75)

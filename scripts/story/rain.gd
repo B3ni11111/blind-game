@@ -89,12 +89,19 @@ func _the_garden() -> void:
 	await _into_his_hand()
 	await _shot("96b_he_does_not_answer")
 	await voice.say("n_noanswer")
+	# behind you, by the swing, he begins it: her tune. Three notes of the four
+	_look(_head(father), 1.4)
+	_sfx("hum_last", father.head.global_position, [father], 14.0)
+	await _wait(4.6)
+	await _shot("96c_three_notes")
+	await voice.say("n_unfinished")
+	await _wait(0.8)
 	_look(Vector3(-2.0, 1.1, 20.0), 1.2)
 	main.player.led_speed = 1.0
 	main.player.led = PackedVector3Array([Vector3(-2.0, 0, 14.6)])
 	await _wait(1.6)
-	# the tune he took from them. She takes it back
-	_sfx("hum_ruth", ruth.head.global_position, [ruth], 3.0)
+	# the tune he took from them. She takes it back, beginning with the note he never got to
+	_sfx("hum_back", ruth.head.global_position, [ruth], 3.0)
 	cinema.black(1.0, 4.0)
 	await _wait(4.2)
 	_hands_let_go()

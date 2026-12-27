@@ -85,7 +85,7 @@ func _the_lesson() -> void:
 		kid.hold_at = {}
 		_walk(kid, [Vector3(kid.global_position.x + 0.1, 0, lerpf(kid.global_position.z, 4.6, 0.45)), Vector3(63.4, 0, 3.9), Vector3(62.6, 0, 2.2)], 1.9)
 		await _wait(0.16)
-	await _wait(1.5)
+	await _wait(1.15)
 	await cinema.black(1.0, 0.35)
 	_the_bell_stops()
 	main.scanner.set_loud(0.0)
@@ -132,6 +132,50 @@ func _class_sits_down() -> void:
 	_bag_to(Vector3(66.75, 0, 3.42), 70.0)
 
 
+## A bit of paper out of his pocket, his pencil off the desk, and every stroke of it you hear: so you
+## see him do it. (He forgets that you cannot read. That is what you like about him.)
+func _danny_writes(note: Node3D) -> void:
+	var pencil := _prop("DannysPencil")
+	if not pencil.has_meta("home"):
+		pencil.set_meta("home", pencil.transform)
+	pencil.transform = pencil.get_meta("home")
+	var at := Vector3(65.9, 0.722, 3.99) # (the paper, on his own desk)
+	await _out_of_pocket(danny, note, false, 0.45)
+	_sfx("cloth", note.global_position, [note], 2.0)
+	_look(at + Vector3(0.1, 0.18, -0.02), 0.8)
+	await _lays(danny, note, Transform3D(Basis(Vector3.UP, -0.2), at), 0.45)
+	danny.watch = note
+	# one hand holds the paper still, the other goes for the pencil
+	danny.hold_at[false] = [at + Vector3(0.0, 0.012, 0.055), {"grip": "flat", "tip": danny.arms.tips(false), "palm": Vector3.DOWN, "aim": Vector3(-1, -0.1, -0.35), "t": 0.35, "stay": true}]
+	var grip := {"grip": "pinch", "tip": danny.arms.pinch(true), "aim": Vector3(-0.45, -0.85, -0.15), "t": 0.22, "stay": true}
+	var lean := Vector3(0.5, 0.82, -0.18).normalized() # (from its point to its end)
+	danny.hold_at[true] = [pencil.global_position + Vector3(0, 0.015, 0), grip]
+	await _wait(0.4)
+	var held := func(tip: Vector3) -> Transform3D: return Transform3D(Basis.looking_at(-lean), tip + lean * 0.075)
+	create_tween().tween_property(pencil, "global_transform", held.call(at + Vector3(0, 0.008, -0.035)), 0.25)
+	danny.hold_at[true] = [at + Vector3(0, 0.008, -0.035) + lean * 0.06, grip]
+	await _wait(0.3)
+	for i in 17: # across the paper, in little hooks, and lifted between the words
+		var tip := at + Vector3(0.006 * sin(i * 2.6), 0.008 + (0.012 if i % 6 == 5 else 0.0), -0.035 + i * 0.0043)
+		create_tween().tween_property(pencil, "global_position", tip + lean * 0.075, 0.1)
+		danny.hold_at[true] = [tip + lean * 0.06, grip]
+		if i % 3 != 2:
+			main.law.happen("chalk", tip, {"parts": [note, pencil], "db": -8.0, "pitch": 1.75})
+		await _wait(0.12)
+	var home: Transform3D = pencil.get_parent().global_transform * (pencil.get_meta("home") as Transform3D)
+	create_tween().tween_property(pencil, "global_transform", home, 0.3)
+	danny.hold_at[true] = [home.origin + Vector3(0, 0.015, 0), grip]
+	await _wait(0.35)
+	_sfx("land_plastic", home.origin, [pencil], -12.0)
+	# and he takes the paper up, and folds it
+	danny.hold_at.erase(false)
+	danny.hold_at[true] = [at + Vector3(0.02, 0.02, 0.0), grip]
+	await _wait(0.3)
+	danny.hold(note, true, {"at_once": true})
+	_sfx("cloth", at, [note], 1.0)
+	danny.watch = null
+
+
 ## Danny's school bag, with the apple on top.
 func _bag_to(at: Vector3, turn := 24.0) -> void:
 	var bag := _prop("SchoolBag")
@@ -165,14 +209,14 @@ func _how_a_bat_sees(words: int) -> void:
 	voice.say("b_likemara")
 	await _wait(0.5)
 	_giggles(LILY)
-	await _wait(0.9)
+	await _wait(0.75)
 	await voice.say("t_exactly")
 	for i in [BEN, LILY, SAM, TOM]:
 		main.kids[i].glance(main.player.camera, 6.0)
 	voice.say("b_doit")
 	await _wait(1.0)
 	await _wait_event("scan", "SPACE     CLICK YOUR TONGUE")
-	await _wait(0.9)
+	await _wait(0.75)
 	await _shot("00c_do_it")
 	voice.say("all_whoa")
 	await _wait(1.4)
@@ -218,11 +262,10 @@ func _smell_strength(to: float, seconds: float) -> void:
 func _who_has_an_orange() -> void:
 	var note := _prop("DannysNote")
 	_look(_head(danny), 0.9)
-	await _out_of_pocket(danny, note, false, 0.6)
-	_sfx("cloth", note.global_position, [note], 2.0)
+	await _danny_writes(note)
 	_look(Vector3(65.82, 0.72, 4.4), 0.8)
-	get_tree().create_timer(0.35, false).timeout.connect(func(): _sfx("cloth", note.global_position, [], 0.0))
-	await _lays(danny, note, Transform3D(Basis(Vector3.UP, 0.2), Vector3(65.82, 0.724, 4.4)), 0.8)
+	get_tree().create_timer(0.3, false).timeout.connect(func(): _sfx("cloth", note.global_position, [], 0.0))
+	await _lays(danny, note, Transform3D(Basis(Vector3.UP, 0.2), Vector3(65.82, 0.724, 4.4)), 0.7)
 	_sfx("cloth", note.global_position, [note], 3.0)
 	may_use = true
 	await _wait_event("use", "E     TAKE THE NOTE")
@@ -333,7 +376,7 @@ func _peels() -> void:
 		var off := thumb.duplicate()
 		off["at"] = School.ORANGE + Vector3(0.015, 0.06, -0.035)
 		lily.life.act_out([{"t": 0.5, "r": on, "look": Vector3(-0.3, -0.3, 0)}, {"t": 0.5, "r": off, "begin": ["scratch", -2.0]}, {"t": 0.6}])
-		await _wait(1.7)
+		await _wait(1.3)
 
 
 # --- Somebody did ----------------------------------------------------------------
@@ -346,7 +389,7 @@ func _somebody_did() -> void:
 		p.life.hold = true
 	create_tween().tween_method(main.scanner.set_loud, QUITE, 0.12, 0.8)
 	_look(Vector3(64.3, 1.0, 3.6), 1.6)
-	await _wait(2.0)
+	await _wait(1.5)
 	var from_: Vector3 = tom.global_position + Vector3(0.13, 0.5, 0.0)
 	tom.life.act_out([{"t": 0.45, "sway": 0.055, "lean": 0.35, "look": Vector3(0, 0, 0.1)}, {"t": 1.1, "lean": 0.3}, {"t": 0.35, "sway": 0.0, "lean": 0.0, "look": Vector3(0.12, 0, 0)}])
 	await _wait(0.5)
@@ -356,7 +399,7 @@ func _somebody_did() -> void:
 		[Vector3(65.75, 1.2, 4.25), 11.0], [Vector3(65.3, 1.3, 4.75), 18.0], [Vector3(64.9, 1.35, 5.0), 40.0], [Vector3(64.5, 1.4, 5.2), 90.0]], FART)
 	await _wait(0.55)
 	await _shot("00g_somebody_did")
-	await _wait(1.9) # nobody moves
+	await _wait(1.4) # nobody moves
 	await _shot("00h_it_spreads")
 	_sfx("sniff", _head(danny), [], 4.0)
 	await _wait(0.8)
@@ -383,7 +426,7 @@ func _somebody_did() -> void:
 	tom.glance(main.player.camera, 2.5)
 	await _wait(0.7)
 	_everybody_laughs(false)
-	await _wait(1.1)
+	await _wait(0.9)
 	await _shot("00i_tom")
 	voice.say("tm_chair")
 	await _wait(1.7)
@@ -395,13 +438,13 @@ func _somebody_did() -> void:
 	main.law.happen("fart_small", from_, {"db": 0.0, "tint": FART})
 	main.sound_sight.pulse(from_ + Vector3(0.2, 0.1, 0), 0.8, 1.2, 0.7)
 	Puff.let_out(main, [[from_, 0.0], [from_ + Vector3(0.3, 0.05, 0.02), 0.6], [from_ + Vector3(0.45, 0.4, 0.1), 3.5], [from_ + Vector3(0.4, 0.8, 0.4), 8.0]], FART, 0.22, 0.3, 0.2)
-	await _wait(1.0)
+	await _wait(0.85)
 	await voice.say("tm_chair2")
 	await _in_your_hand()
 	_everybody_laughs(true)
-	await _wait(1.2)
+	await _wait(0.95)
 	await _shot("00j_everybody")
-	await _wait(1.6)
+	await _wait(1.2)
 
 
 const GOLD := [Color(1.0, 0.8, 0.28), Color(1.0, 0.48, 0.16), Color(1.0, 0.95, 0.72)]
@@ -475,7 +518,7 @@ func _the_window() -> void:
 	_cloud.turn([[Vector3(65.1, 1.42, 5.1), 1.5], [ben.global_position + Vector3(0.25, 1.25, -0.25), 4.2], [ben.global_position + Vector3(0.1, 1.3, 0.1), 7.0],
 		[Vector3(65.2, 1.85, 7.0), 9.6], [Vector3(65.4, 2.42, 7.72), 11.4], [Vector3(65.5, 2.7, 8.8), 13.2]])
 	_look(ben.global_position + Vector3(0, 1.3, 0), 2.0)
-	await _wait(0.8)
+	await _wait(0.7)
 	voice.say("n_warn")
 	await _wait(3.4)
 	await _shot("00k_i_could_have_warned_him")
@@ -486,11 +529,11 @@ func _the_window() -> void:
 	voice.say("b_ew")
 	await _wait(0.5)
 	_everybody_laughs(false)
-	await _wait(1.6)
+	await _wait(1.2)
 	_look(School.VENT, 2.2)
-	await _wait(3.2)
+	await _wait(2.25)
 	await _shot("00l_out_it_goes")
-	await _wait(1.6)
+	await _wait(1.2)
 
 
 # --- Laughing ------------------------------------------------------------------

@@ -43,7 +43,7 @@ func _the_smoke() -> void:
 	await cinema.card("TEN PAST THREE", "THE SMOKE", 1.8)
 	cinema.bars(true, 0.1)
 	await cinema.black(0.0, 1.8)
-	await _wait(0.8)
+	await _wait(0.7)
 	await _shot("90_all_of_it_at_once")
 	await voice.say("n_lit")
 	_smoke(0.6, 7.0)
@@ -62,7 +62,7 @@ func _where_is_he() -> void:
 	_put(ruth, Vector3(13.0, F, 0.0), Vector3(4, F, 0))
 	await voice.say("r_calls2")
 	await voice.say("r_cantsee")
-	await _wait(1.0)
+	await _wait(0.85)
 	_two_knocks() # and that did not come from upstairs
 	await _look(Vector3(2.6, 1.0, -1.6), 1.0)
 	await _wait(0.6)
@@ -104,11 +104,11 @@ func _the_ceiling() -> void:
 		_set_alight(Vector3(-0.1 + i * 0.62, 0.02, 0.0 + i * 0.22), 0.36, 0.75 + 0.25 * (i % 2), 0.52, 0.8)
 	main.fire.flare = maxf(main.fire.flare, 1.0)
 	_look(Vector3(0.9, 0.8, 0.3), 0.3)
-	await _wait(1.1)
+	await _wait(0.9)
 	_shot("91_the_ceiling")
 	await _wait(0.6)
 	cinema.prompt("GO ROUND IT")
-	await _wait(4.0)
+	await _wait(2.8)
 	cinema.prompt("")
 
 
@@ -146,9 +146,9 @@ func _found() -> void:
 	await voice.say("d_dad")
 	father.nav_path = PackedVector3Array()
 	father.act = "still"
-	await _wait(1.0)
+	await _wait(0.85)
 	await _shot("93_he_heard")
-	await _wait(1.8)
+	await _wait(1.35)
 	_loud(voice._mouths["danny"], 5.0)
 	_out_into_the_rain()
 	await _until(func(): return father.global_position.z > 5.0, 14.0)

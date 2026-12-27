@@ -295,6 +295,8 @@ func _his_bag() -> void:
 	h.interactive(h.sph(BAG + APPLE, 0.037, House.SOLID, "BagApple")) # (a whole one: it keeps to itself)
 	h.paint(House.C_WHITE)
 	h.interactive(h.box(Vector3(64, -30, 4), Vector3(0.09, 0.012, 0.065), House.SOLID, "DannysNote")) # (school/lesson.gd)
+	h.paint(House.C_WOOD)
+	h.interactive(h.box(Vector3(65.95, 0.7185, 4.08), Vector3(0.007, 0.007, 0.15), House.SOLID, "DannysPencil")) # (on his desk)
 	var ball := Props.ball(h, "GymBall", BALL)
 	ball.remove_from_group("grabbable")
 	ball.collision_layer = 0

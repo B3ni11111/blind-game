@@ -48,14 +48,14 @@ func _the_knife() -> void:
 	_put(father, Vector3(9.6, 0, 0.0), Vector3(0, 0, 0))
 	father.step_scale = 1.7
 	_goes(father, BEHIND_YOU, 1.55)
-	await _wait(2.8)
+	await _wait(2)
 	await _shot("80_the_door_opens")
 	await _until(func(): return father.nav_path.is_empty(), 12.0)
 	_face(father, Vector3(-2.0, 0, 3.2))
 	father.step_scale = 1.0
 	await _wait(0.9)
 	_one_breath()
-	await _wait(1.6)
+	await _wait(1.2)
 	# a hand comes down on the door, higher than you can reach. He is not even angry
 	main.sound_sight.hush = 0.75
 	var door: Node3D = main.front_door
@@ -71,7 +71,7 @@ func _the_knife() -> void:
 	_one_breath()
 	await _wait(0.34)
 	await _shot("81_his_hand")
-	await _wait(1.2)
+	await _wait(0.95)
 	_loud(voice._mouths["father"], 10.0)
 	await voice.say("f_leave2")
 	_seen.clear()
@@ -88,7 +88,7 @@ func _the_knife() -> void:
 	_front(false)
 	get_tree().create_timer(main.house.DOOR_TIME * 0.5, false).timeout.connect(func(): father.hold_at = {})
 	_hush(0.92, 1.0)
-	await _wait(1.5)
+	await _wait(1.15)
 	father.watch = main.player.camera
 	_look(_head(father), 0.7)
 	_one_breath()
@@ -98,14 +98,14 @@ func _the_knife() -> void:
 	ruth.step_scale = 1.9
 	_walk(ruth, [Vector3(4.35, 0, 0.1)], 2.4)
 	await voice.say("f_good")
-	await _wait(1.0)
+	await _wait(0.85)
 	# the same word, for the second time tonight
 	_loud(voice._mouths["ruth"], 12.0)
 	await voice.say("r_no")
 	_look(Vector3(3.9, 1.2, 0.1), 0.6)
 	father.watch = ruth.head
 	_face(father, Vector3(4.0, 0, 0.1))
-	await _wait(1.4)
+	await _wait(1.1)
 	await _shot("81b_no")
 	_walk(father, [Vector3(-1.72, 0, 1.12), Vector3(-1.3, 0, 0.95)], 0.6)
 	await voice.say("f_bed")
@@ -196,9 +196,9 @@ func _on_the_floor(seconds: float) -> void:
 func _the_struggle() -> void:
 	_fight.play()
 	if father.act == "fight": # they are on their feet, for as long as she can hold him. Then he throws her down
-		await _wait(1.5)
+		await _wait(1.15)
 		await _shot("82_struggle")
-		await _wait(1.05)
+		await _wait(0.85)
 		_on_the_floor(0.42)
 		_look(FIGHT_HEAD + Vector3(0.15, 0.45, 0), 0.6)
 		await _wait(0.38)
@@ -254,12 +254,12 @@ func _the_struggle() -> void:
 	await _wait(0.34)
 	await _shot("84_blood")
 	main.fear.forced = 0.75
-	await _wait(2.2)
+	await _wait(1.6)
 	cinema.bars(true, 1.0)
 	_loud(voice._mouths["father"], 13.0)
 	_one_breath()
 	_look(_head(father), 0.9)
-	await _wait(1.3)
+	await _wait(1)
 	await voice.say("f_shake")
 	await _wait(0.7)
 	await voice.say("n_proud")
@@ -292,11 +292,11 @@ func _the_struggle() -> void:
 	await _wait(0.45)
 	main.scanner.feel(ruth, ruth.hand_r.global_position, 7.0, false, 0.45)
 	_sfx("cloth", main.player.global_position + Vector3(0, 1, 0), [], 4.0)
-	await _wait(1.0)
+	await _wait(0.85)
 	await _shot("87_her_hand")
 	await voice.say("r_smell")
 	_look(main.house.HEARTH + Vector3(0.9, 0.7, 0.8), 0.9)
-	await _wait(1.9)
+	await _wait(1.4)
 	await _shot("88_the_rug")
 	_look(_head(ruth), 0.5)
 	await voice.say("r_upstairs")
@@ -305,7 +305,7 @@ func _the_struggle() -> void:
 	ruth.watch = null
 	ruth.step_scale = 1.8
 	_walk(ruth, [Vector3(1.0, 0, 1.4), Vector3(3.9, 0, 0.1), Vector3(9.0, 0, 0)], 3.0)
-	await _wait(1.8)
+	await _wait(1.35)
 	main.fear.forced = 0.0
 	await cinema.black(1.0, 1.4)
 	ruth.step_scale = 1.0
@@ -381,7 +381,7 @@ func _whisky() -> void:
 	_sfx("flick", bottle.global_position, [], 6.0)
 	_look(bottle.global_position, 0.6)
 	father.hold_at = {false: father.with(bottle, false, HIS_CHAIR + Vector3(-0.62, 0.66, 0.02))}
-	await _wait(1.5)
+	await _wait(1.15)
 	father.hold_at = {}
 	father.let_go(bottle) # and there his hand forgets it
 	var to: Vector3 = main.house.HEARTH - bottle.global_position
@@ -393,7 +393,7 @@ func _whisky() -> void:
 	_sfx("pour", neck, [], 6.0)
 	Puff.let_out(main, [[neck, 0.0], [neck.lerp(main.house.HEARTH + Vector3(0.3, 0.05, 0.5), 0.4) + Vector3(0, 0.04, 0), 1.0], [main.house.HEARTH + Vector3(0.3, 0.05, 0.5), 2.0], [main.house.HEARTH, 2.6]], Color(1.0, 0.62, 0.15), 0.6, 0.16, 0.3)
 	_look(neck, 0.5)
-	await _wait(1.9)
+	await _wait(1.4)
 	main.fire.throw_in(1.8)
 	main._shock = 0.6
 	create_tween().tween_property(main.fire, "burn", 1.25, 7.0)
@@ -409,7 +409,7 @@ func _bot_knife() -> void:
 		await _bot_go(Vector3(12.9, 0, 0.05))
 		await _look(Vector3(13.4, 0.92, 0.05), 0.4)
 		_press(KEY_E)
-		await _wait(1.5)
+		await _wait(1.15)
 	else:
 		main.take(main.house.find_child("Knife", true, false))
 		_seen["knife"] = 1

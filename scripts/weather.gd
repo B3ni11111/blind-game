@@ -116,7 +116,7 @@ func _pane(glass: StaticBody3D) -> void:
 	add_child(p)
 	p.global_position = glass.global_position
 	p.play(randf() * 5.0)
-	_panes.append([mat, sound_sight.add_light(p, 4.2, 1.5), p.global_position, 0.0])
+	_panes.append([mat, sound_sight.add_light(p, 2.2, 1.5), p.global_position, 0.0]) # (the window, and what is right under it)
 
 
 ## Water falls from `node` (at `offset`, in its own space) every `every` seconds or so.
@@ -170,9 +170,10 @@ func _process(delta: float) -> void:
 		var p3: Vector3 = f.global_position
 		var wet: bool = p3.z > 5.4 and p3.z < 15.0 and p3.x < 4.6 and p3.y > -1.0
 		f.set_rain(loud * outside * clampf(reach - p3.distance_to(at), 0.0, 1.0) if wet else 0.0)
-	# rain on the roof: everywhere, so everywhere is a little less than black
-	# (and while it thunders, a good deal less: it comes through every wall there is)
-	sound_sight.extra = [0.24 * loud * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0011)) + 0.6 * rolling, player.global_position + Vector3(0, 1.1, 0), 5.5]
+	# rain on the roof: a breath of light round you, no more (a room is not seen until you click)
+	# (but while it thunders, a good deal more: it comes through every wall there is)
+	var flash := clampf(rolling * 2.0, 0.0, 1.0)
+	sound_sight.extra = [0.07 * loud * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.0011)) + 0.6 * rolling, player.global_position + Vector3(0, 1.1, 0), lerpf(1.7, 5.5, flash)]
 	for p in _panes:
 		var s = p[1]
 		s.gain = 1.5 * rain

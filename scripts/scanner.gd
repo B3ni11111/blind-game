@@ -37,6 +37,7 @@ const BUDGET_USEC := 6000       # raycasting time per physics tick (all rays don
 const WAVE_SPEED := 12.0        # metres per second: fast like sound (the 4 m edge in about 0.35 s)
 const WAVE_DELAY := 0.05        # the click leaves you; the first rays are ahead of the ring by then
 const COOLDOWN := 0.45
+const MEMORY := 0.08            # what you remember of a click once its picture is gone (the walls, not the people)
 const MAX_RANGE := 4.0          # how far your echo reaches (3.5 m + 15%)
 const FADE_TIME := 0.6          # seconds from the first movement key press until a scan is gone
 const NEVER := 1.0e9
@@ -691,13 +692,13 @@ func _process(delta: float) -> void:
 		_touches[i].w = maxf(0.0, _touches[i].w - delta * _touch_fall[i])
 	_fixed_mat.set_shader_parameter("touches", _touches)
 	_fixed_mat.set_shader_parameter("touch_r", _touch_r)
+	var kept := PackedFloat32Array()
 	for k in SLOTS:
 		var f := 0.0
 		if _slot_used[k]:
 			f = 1.0 - smoothstep(_slot_fade[k], _slot_fade[k] + FADE_TIME, clock)
-			if f <= 0.0:
-				_slot_used[k] = false
 			f *= _slot_loud[k]
+		kept.append(maxf(f, MEMORY * _slot_loud[k]) if _slot_used[k] else 0.0)
 		_fades[k] = f
 		_d_mats[k].set_shader_parameter("fade", f)
 		_s_mats[k].set_shader_parameter("fade", f)
@@ -705,7 +706,7 @@ func _process(delta: float) -> void:
 		_s_mats[k].set_shader_parameter("now", clock)
 	for fig in get_tree().get_nodes_in_group("figures"):
 		fig.tick(clock, _fades[_cur], _tremble)
-	_fixed_mat.set_shader_parameter("fade", _fades)
+	_fixed_mat.set_shader_parameter("fade", kept)
 	_fixed_mat.set_shader_parameter("now", clock)
 
 

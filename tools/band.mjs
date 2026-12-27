@@ -10,19 +10,17 @@
 //                            node tools/gen_song.mjs for everything the game makes of it.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { R, between, closely, loudest, level, read, rms, room, round, scale, sum, write } from './sound.mjs';
+import { HERS, OFF, VOICE, sing } from './motif.mjs';
+import { R, between, loudest, level, read, rms, room, round, scale, sum, write } from './sound.mjs';
 
 const audio = join(dirname(dirname(fileURLToPath(import.meta.url))), 'audio');
 const V = 15.93;                        // s: one verse...
 export const START = 2.35;              // ...the first of them begins here...
 export const BEAT = V / 30;             // ...and has ten bars of three
-const OFF = 0.143;                      // she is tuned 14 cents above everybody else, and so are they
 const hz = (n) => 440 * 2 ** ((n + OFF - 69) / 12);
 
-// What she means to sing: [from, to (s, in the verse), note]. (By herself she sinks: by the end of a verse a whole semitone.)
-const HERS = [[0, 0.71, 56], [0.76, 1.46, 56], [1.78, 2.1, 58], [2.28, 3.68, 54], [5.18, 6.34, 58], [6.55, 7.24, 63], [7.38, 8.26, 61],
-	[8.7, 9.26, 58], [9.6, 10.34, 56], [11.32, 11.9, 61], [12.1, 12.82, 58], [13.04, 13.66, 54], [13.98, 14.42, 54]];
-const BREATHS = [-0.12, 4.4, 8.47, 10.9, V - 0.12]; // (her four lines lie between these)
+// What she sings: motif.mjs. (Her four lines lie between these.)
+const BREATHS = [-0.12, 4.4, 8.47, 10.9, V - 0.12];
 // She does not sing like a clock, so the box does not go like one: it waits for her a little, and
 // makes up for it while she breathes. WHEN[b]: when beat b of a verse falls (s).
 const WHEN = (() => {
@@ -47,31 +45,10 @@ export function knows(rows) {
 	return right.length >= HERS.length - 1;
 }
 
-/** Her voice, as she meant it: a hand on the reel, that turns it a little faster wherever she sinks. */
-export function tuned(x) {
-	const rows = closely(x), at = (s) => rows[Math.round((START + s) * 100)] ?? [null, 0], drawn = [];
-	for (const [a, b, n] of HERS) {
-		const off = []; for (let s = a; s < b; s += 0.01) { const p = at(s)[0]; off.push(p === null || Math.abs(p - n) > 1.8 ? null : n + OFF - p); }
-		const mid = off.filter((v) => v !== null).reduce((q, v) => q + v, 0) / (off.filter((v) => v !== null).length || 1);
-		off.forEach((_, i) => { let q = 0, w = 0; for (let k = -14; k <= 14; k++) { const v = off[i + k]; if (v == null) continue; const g = 1 + Math.cos(k / 15 * Math.PI); q += v * g; w += g; } drawn.push([a + i * 0.01, w ? q / w : mid]); });
-	}
-	const by = (s) => { // how many semitones up, there
-		if (s <= drawn[0][0]) return drawn[0][1];
-		for (let i = 1; i < drawn.length; i++) if (s < drawn[i][0]) { const [a, p] = drawn[i - 1], [b, q] = drawn[i]; return p + (q - p) * (s - a) / (b - a); }
-		return drawn.at(-1)[1];
-	};
-	const verse = new Float32Array(Math.round(V * R)), soft = 0.03 * R;
-	for (let l = 0; l < 4; l++) {
-		const a = BREATHS[l], b = BREATHS[l + 1], n = (b - a) * R;
-		for (let o = 0, p = 0; p < n; o++) {
-			const g = Math.min(1, p / soft, (n - p) / soft);
-			verse[(Math.round(a * R) + o + verse.length) % verse.length] += between(x, (START + a) * R + p) * g;
-			p += 2 ** (by(a + p / R) / 12);
-		}
-	}
-	const y = new Float32Array(x.length), from = Math.round(START * R), first = Math.round(0.12 * R);
-	for (let i = from - first; i < Math.min(y.length, from + 3 * verse.length - first); i++) y[i] = verse[(i - from + verse.length) % verse.length];
-	return y;
+/** Her voice: the three verses, each the same, out of the notes she really hummed. */
+export function verses(x) {
+	const all = [0, 1, 2].flatMap((v) => HERS.map(([a, b, n, much]) => [START + v * V + a, START + v * V + b, n, much]));
+	return sing(x, VOICE, all, x.length / R, -17);
 }
 
 // --- The tune underneath -----------------------------------------------------------------
@@ -103,7 +80,7 @@ export function chord(s) {
 	const bar = VERSES[v][Math.floor(b / 3)];
 	return Array.isArray(bar) ? bar[b % 3 === 2 ? 1 : 0] : bar;
 }
-const PICK_UP = [[-2, 78], [-1, 80]]; // two notes, and she comes in
+const PICK_UP = [[-4, 80], [-3, 87], [-2, 85], [-1, 82]]; // the box says it first, very high, and she comes in
 /** What the box sings, and when: [s, note], for whoever wants to see it. */
 export const bells = () => PICK_UP.map(([b, m]) => [START + b * BEAT, m]).concat(VERSES.flatMap((_, v) => (v === 2 ? ANSWER2 : ANSWER).filter(([b]) => v > 0 || b >= 6).map(([b, m]) => [START + v * V + when(b), m])));
 /** Which note she means at that second (or the last one she sang). */
@@ -189,7 +166,7 @@ const HORN = 'highpass=f=230:p=2,highpass=f=230:p=1,lowpass=f=3700:p=2,equalizer
 function press() {
 	const groove = read(join(audio, 'band', 'groove.ogg')), n = groove.length;
 	const she = new Float32Array(n), raw = read(join(audio, 'band', 'voice.ogg'));
-	she.set(tuned(raw).subarray(0, n));
+	she.set(verses(raw).subarray(0, n));
 	const [voice] = level([she], -17), [box] = level([behind(n)], -17 - 8);
 	console.log('she peaks at', loudest([voice]).toFixed(2), 'and the box at', loudest([box]).toFixed(2));
 	const played = read(voice.map((v, i) => v + box[i]), { af: HORN });

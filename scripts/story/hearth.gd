@@ -82,9 +82,9 @@ func _a_match() -> void:
 	_burns_on(flame, stick)
 	main.fire.candle = flame
 	strikes.call(Vector3(0.05, 0.06, 0.02), 0.1, 0.6)
-	await _wait(1.6)
+	await _wait(1.2)
 	await _shot("28aa_a_match")
-	await _wait(1.0)
+	await _wait(0.85)
 	# into the wood
 	var low: Vector3 = main.house.HEARTH + Vector3(0.0, 0.08, 0.1)
 	var way := Vector3(0.1, -0.3, -0.95).normalized()
@@ -111,14 +111,14 @@ func _a_match() -> void:
 	await _wait(0.8)
 	hum.play()
 	_walk(ruth, [Vector3(-3.0, 0, -1.25), Vector3(-3.45, 0, -1.5)], 0.8)
-	await _wait(1.6)
+	await _wait(1.2)
 	_face(ruth, main.house.HEARTH)
 	voice.say("n_fire")
 	await _wait(2.2)
 	await _shot("28_a_fire")
-	await _wait(2.6)
+	await _wait(1.85)
 	_look(_head(danny), 1.6)
-	await _wait(2.0)
+	await _wait(1.5)
 	await _shot("28b_warm_hands")
 
 
@@ -164,7 +164,7 @@ func _put_one_on() -> void:
 			voice.say("f_tree")
 			await _wait(2.2)
 			await _shot("28c_the_old_apple_tree")
-			await _wait(1.5)
+			await _wait(1.15)
 			_look(_head(danny), 0.8)
 			danny.watch = main.player.camera
 			await voice.say("d_more")
@@ -175,14 +175,14 @@ func _put_one_on() -> void:
 	await voice.say("d_lamp")
 	await _wait(0.7)
 	await voice.say("m_light")
-	await _wait(1.3)
+	await _wait(1)
 	danny.watch = ruth.head
 	_look(_head(father), 0.8)
 	father.life.act_out([{"t": 0.35, "lean": -0.35, "mouth": 0.7, "look": Vector3(0.25, 0, 0)}, {"t": 0.3, "lean": -0.1, "mouth": 0.4}, {"t": 0.3, "lean": -0.3, "mouth": 0.6, "hit": ["creak", 6.0, "floor"]}, {"t": 2.0, "lean": 0.0, "mouth": 0.0, "look": Vector3.ZERO}])
 	await voice.say("f_ha")
 	_look(Vector3(-3.3, 1.1, -1.6), 1.0)
 	ruth.life.act_out([{"t": 0.4, "r": "mouth", "look": Vector3(-0.2, 0, 0)}, {"t": 2.2}, {"t": 0.5, "r": "free", "look": Vector3.ZERO}])
-	await _wait(1.0)
+	await _wait(0.85)
 	await _shot("28e_everybody_laughed")
 	danny.watch = null
 	await voice.say("n_laughed")
@@ -249,10 +249,10 @@ func _like_being_warm() -> void:
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(w, "heat", 0.1, 3.5)
 	tw.tween_property(w, "place", Vector3(-0.2, -0.02, 0.92), 9.0)
-	await _wait(2.0)
+	await _wait(1.5)
 	await voice.say("n_face")
 	await _shot("28ea_where_my_face_is")
-	await _wait(0.8)
+	await _wait(0.7)
 	var on_it := [Vector2(0, -8.5), Vector2(0, -2.0), Vector2(0, 2.8), Vector2(0, -4.6)] # your chin, your cheeks, your brow, your mouth
 	for i in 4:
 		var how := {"at": Vector2(0.47, 0.05), "big": 0.4, "colours": WARM, "wide": Vector2(0.34, 0.1), "dim": 0.35, "beats": 58.0, "goal": func(): return w.spot(on_it[i])}
@@ -263,14 +263,14 @@ func _like_being_warm() -> void:
 		more.tween_property(main.fire, "burn", 0.98 + 0.05 * i, 1.0)
 		if i == 3:
 			more.tween_property(w, "smile", 1.0 if pressed else 0.4, 2.2).set_delay(0.5)
-		await _wait(1.5)
+		await _wait(1.15)
 		await _shot("28e%s" % ["b_your_chin", "c_your_cheeks", "d_your_brow", "e_all_of_it"][i])
 		await _wait(0.6)
 	var near := create_tween().set_trans(Tween.TRANS_SINE)
 	near.tween_property(w, "place", Vector3(0.0, -0.03, 1.16), 5.0)
-	await _wait(3.2)
+	await _wait(2.25)
 	await _shot("28ef_warm")
-	await _wait(1.0)
+	await _wait(0.85)
 	# he has been humming in his chair. And then he has not
 	hum.stop()
 	await _wait(1.1)
@@ -282,7 +282,7 @@ func _like_being_warm() -> void:
 	voice.say("n_cold")
 	await _until(func(): return father.nav_path.is_empty(), 6.0)
 	_face(father, fire)
-	await _wait(1.6)
+	await _wait(1.2)
 	await _shot("28eh_in_front_of_it")
 	await cinema.black(1.0, 0.7)
 	w.face(false)
@@ -302,9 +302,9 @@ func _the_coin() -> void:
 	voice.say("f_same")
 	if father.act == "sit":
 		_look(_head(father), 1.0)
-		await _wait(2.2)
+		await _wait(1.6)
 	else: # he says it into the fire, and goes back to his chair
-		await _wait(2.4)
+		await _wait(1.75)
 		var sits := [false]
 		_after(father, func(): return sits[0], 12.0)
 		var ahead: Vector3 = ((main.house.HEARTH - HIS_CHAIR) * Vector3(1, 0, 1)).normalized()
@@ -319,7 +319,7 @@ func _the_coin() -> void:
 		father.hold_at = {true: [hand + Vector3(0, up, 0), {"grip": "cup", "tip": father.arms.palm(true) * 1.2, "palm": Vector3.UP, "t": t}]}
 	toss.call(0.0, 0.7)
 	_look(hand + Vector3(0, 0.12, 0), 0.7)
-	await _wait(1.6)
+	await _wait(1.2)
 	hum.stop()
 	_hush(1.0, 0.4)
 	toss.call(-0.05, 0.2)
@@ -341,7 +341,7 @@ func _the_coin() -> void:
 	_sfx("slap", coin.global_position, [], -16.0)
 	father.hold(coin, true)
 	toss.call(-0.03, 0.1)
-	await _wait(0.9)
+	await _wait(0.75)
 	await voice.say("f_heads")
 	await _wait(0.4)
 	_look(_head(danny), 0.8)
@@ -361,7 +361,7 @@ func _the_coin() -> void:
 	await _wait(0.12)
 	father.hold_at = {}
 	_look(Vector3(1.6, 0.4, 0.8), 0.7)
-	await _wait(2.6)
+	await _wait(1.85)
 	_seen.clear()
 	create_tween().tween_property(main.player, "eye_height", main.player.EYE_HEIGHT, 0.6).set_trans(Tween.TRANS_SINE)
 	main.release_player()
@@ -372,7 +372,7 @@ func _the_coin() -> void:
 		await _wait(0.5)
 		await _bot_go(Vector3(0.9, 0, 0.3))
 		_press(KEY_SPACE)
-		await _wait(0.8)
+		await _wait(0.7)
 		await _shot("28g_where_is_it")
 		await _bot_go(Vector3(coin.global_position.x - 0.5, 0, coin.global_position.z + 0.3))
 		_look(coin.global_position, 0.2)
@@ -409,10 +409,10 @@ func _the_coin() -> void:
 	cinema.prompt("")
 	await _until(func(): return main.you.has_thing(coin), 2.5)
 	_sfx("coin", coin.global_position, [coin], -8.0)
-	await _wait(1.3)
+	await _wait(1)
 	_look(_head(father), 0.9)
 	await voice.say("f_steps")
-	await _wait(1.0)
+	await _wait(0.85)
 	await _shot("28h_am_i_right")
 	await voice.say("f_keep")
 	voice.say("n_same")
@@ -433,7 +433,7 @@ func _the_coin() -> void:
 	create_tween().tween_property(main.player, "global_position", BY_THE_FIRE, 0.6).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_property(main.player, "eye_height", 0.98, 0.8).set_trans(Tween.TRANS_SINE)
 	await _look(main.house.HEARTH + Vector3(0, 0.25, 0), 1.0)
-	await _wait(1.6)
+	await _wait(1.2)
 
 
 ## And now that everybody is warm.
@@ -443,12 +443,12 @@ func _the_bag(bag: Node3D) -> void:
 		danny.become("", 0.4)
 	hum.play()
 	_look(_head(father), 1.3)
-	await _wait(1.8)
+	await _wait(1.35)
 	hum.stop()
 	await voice.say("f_fetch")
 	hum.play()
 	_look(_head(danny), 0.8)
-	await _wait(1.2) # it takes him a moment
+	await _wait(0.95) # it takes him a moment
 	ruth.watch = father.head
 	await _walk(danny, [Vector3(-2.75, 0, -1.2), Vector3(-2.62, 0, 1.1), Vector3(-3.1, 0, 1.75)], 1.35)
 	_look(_head(ruth), 1.0)
@@ -456,7 +456,7 @@ func _the_bag(bag: Node3D) -> void:
 	await _takes(danny, bag, true, 0.55)
 	_sfx("cloth", bag.global_position + Vector3(0, 0.3, 0), [], 3.0)
 	_walk(danny, [Vector3(-2.62, 0, 1.1), Vector3(-2.7, 0, -1.0), Vector3(-2.05, 0, -1.75)], 1.1)
-	await _wait(1.6)
+	await _wait(1.2)
 	_look(_head(danny), 0.8)
 	await _until(func(): return danny.nav_path.is_empty(), 7.0)
 	_face(danny, father.global_position)
@@ -465,7 +465,7 @@ func _the_bag(bag: Node3D) -> void:
 	voice.say("f_give")
 	await _wait(1.3)
 	_look(_head(father), 0.7)
-	await _wait(1.6)
+	await _wait(1.2)
 	_look(_head(danny), 0.7)
 	await _walk(danny, [Vector3(-2.18, 0, -1.6)], 0.8)
 	_face(danny, main.player.global_position)
@@ -546,7 +546,7 @@ func _in_it_goes() -> bool:
 func _it_burns(bag: Node3D, burnt: bool) -> void:
 	var in_the_fire: Vector3 = main.house.HEARTH + Vector3(0, 0.03, 0.04)
 	if not burnt:
-		await _wait(0.8)
+		await _wait(0.7)
 		await voice.say("f_no")
 		_look(_head(father), 0.8)
 		await _wait(0.5)
@@ -555,7 +555,7 @@ func _it_burns(bag: Node3D, burnt: bool) -> void:
 		_face(father, main.player.global_position)
 		father.watch = main.player.camera
 		_look(_head(father), 0.5)
-		await _wait(0.8)
+		await _wait(0.7)
 		_one_breath()
 		await _takes(father, bag, true, 0.8)
 		_sfx("cloth", bag.global_position + Vector3(0, 0.4, 0), [], 6.0)
@@ -587,7 +587,7 @@ func _it_burns(bag: Node3D, burnt: bool) -> void:
 	await _wait(0.6)
 	await _shot("30_it_gives_more_light")
 	_look(_head(danny), 0.7)
-	await _wait(1.3)
+	await _wait(1)
 	if burnt:
 		_look(_head(father), 0.8)
 		await voice.say("f_good")
@@ -660,7 +660,7 @@ func _what_you_made_me_do(burnt: bool) -> void:
 	_face(ruth, father.global_position)
 	_face(father, ruth.global_position)
 	_look(Vector3(-3.55, 1.3, -1.72), 0.9)
-	await _wait(1.6) # she is in his shadow, all of her
+	await _wait(1.2) # she is in his shadow, all of her
 	await _shot("32b_in_his_shadow")
 	main.fire.arm = father
 	var up: Vector3 = father.global_position + father.global_basis * Vector3(-0.62, 1.62, 0.02)
@@ -689,7 +689,7 @@ func _what_you_made_me_do(burnt: bool) -> void:
 	main.fire.arm = null
 	_zoom(30.0, 1.7)
 	await _look(ruth.head.global_position + Vector3(0, 0.03, 0), 0.7)
-	await _wait(1.9) # the fire goes on by itself
+	await _wait(1.4) # the fire goes on by itself
 	await _shot("34_his_hand_on_it")
 	voice.say("n_hand")
 	await _wait(3.6)
@@ -699,7 +699,7 @@ func _what_you_made_me_do(burnt: bool) -> void:
 		+ range(3).map(func(i): return {"t": 0.35, "l": father.global_position + father.global_basis * Vector3(-0.05, 1.05, -0.42), "r": father.global_position + father.global_basis * Vector3(0.02 + 0.06 * (i % 2), 1.06, -0.42), "begin": ["cloth", 3.0, "r"]})
 		+ [{"t": 0.6, "l": "free", "r": "free"}])
 	_look(_head(father), 1.0)
-	await _wait(1.5)
+	await _wait(1.15)
 	if not burnt: # he says it to you
 		father.watch = main.player.camera
 		_one_breath()
@@ -715,22 +715,22 @@ func _what_you_made_me_do(burnt: bool) -> void:
 	_face(father, danny.global_position)
 	danny.watch = father.head
 	father.watch = danny.head
-	await _wait(1.3)
+	await _wait(1)
 	await _shot("35_two_of_you")
 	_sfx("sniff", father.figure.mouth, [], 6.0)
 	await _wait(0.6)
 	await voice.say("f_two")
-	await _wait(1.4)
+	await _wait(1.1)
 	await voice.say("f_cold")
 	father.watch = null
 	_walk(father, [Vector3(-2.3, 0, -1.72), Vector3(-1.4, 0, -1.7), HIS_CHAIR + Vector3(-0.4, 0, 0.1)], 0.6)
-	await _wait(2.6) # as he goes, the light comes back to them
+	await _wait(1.85) # as he goes, the light comes back to them
 	await _shot("36_the_light_comes_back")
 	await _until(func(): return father.nav_path.is_empty(), 7.0)
 	await _sits_down(father, HIS_CHAIR, main.house.HEARTH, 1.4)
 	await _wait(0.4)
 	hum.play()
 	_look(main.house.HEARTH + Vector3(0, 0.2, 0), 1.6)
-	await _wait(2.2)
+	await _wait(1.6)
 	await voice.say("n_nicely" if burnt else "n_paid")
-	await _wait(1.0)
+	await _wait(0.85)

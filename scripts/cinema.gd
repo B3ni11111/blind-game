@@ -182,9 +182,9 @@ func card(small: String, title: String, seconds := 3.4, size := 58) -> void:
 	_title.text = title
 	_title.add_theme_font_size_override("font_size", size)
 	var tw := create_tween()
-	tw.tween_property(_small, "modulate:a", 0.6, 0.9)
-	tw.parallel().tween_property(_title, "modulate:a", 1.0, 1.6)
-	tw.tween_interval(seconds)
-	tw.tween_property(_small, "modulate:a", 0.0, 0.9)
-	tw.parallel().tween_property(_title, "modulate:a", 0.0, 0.9)
+	tw.tween_property(_small, "modulate:a", 0.6, 0.7)
+	tw.parallel().tween_property(_title, "modulate:a", 1.0, 1.2)
+	tw.tween_interval(seconds * (0.8 if seconds < 5.0 else 1.0)) # (the last card is for reading)
+	tw.tween_property(_small, "modulate:a", 0.0, 0.7)
+	tw.parallel().tween_property(_title, "modulate:a", 0.0, 0.7)
 	await tw.finished

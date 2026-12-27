@@ -62,7 +62,7 @@ func _at_night() -> void:
 		await cinema.black(0.0, 1.2)
 	if not main.had_keys:
 		if not main.again:
-			await _wait(1.0)
+			await _wait(0.85)
 			voice.say("n_hums")
 			await _wait(6.0)
 			voice.say("n_jingle")
@@ -162,7 +162,7 @@ func _lights_out() -> void:
 	main.fear.npc = null
 	_face(father, Vector3(12, 0, 0))
 	father.act = "still" # with his head on one side. Only a click will show him
-	await _wait(2.0)
+	await _wait(1.5)
 	await voice.say("n_off")
 	await _shot("32_dark")
 	if _night == "dark":
@@ -285,7 +285,7 @@ func _the_count() -> void:
 	_sfx("chair_creak", there + Vector3(0, 0.5, 0), [chair, door], 5.0) # you put it there yourself, as Ruth told you
 	await _wait(0.3)
 	await _shot("70_the_chair")
-	await _wait(0.9)
+	await _wait(0.75)
 	_look(door.global_position + Vector3(0.2, 0.1, 0), 1.2)
 	father.step_scale = 1.6
 	_hush(0.6, 5.0)
@@ -312,7 +312,7 @@ func _the_count() -> void:
 	may_use = true
 	_seen.clear()
 	if bot:
-		await _wait(1.0)
+		await _wait(0.85)
 	await _wait_event("use", "E     KNOCK BACK", 6.5, func(): voice.say("f_three2"), 26.0)
 	may_use = false
 	cinema.prompt("")
@@ -328,7 +328,7 @@ func _the_count() -> void:
 	await main.you.knocks(knuckles, Vector3.FORWARD, func(): _knock_at(YOURS, -0.08, Color.WHITE, -2.0))
 	await _wait(0.6)
 	await voice.say("f_all")
-	await _wait(1.8)
+	await _wait(1.35)
 	# and then the handle. The door gives a finger's width, and meets the chair
 	_look(door.global_position + Vector3(0.24, 0.0, 0), 0.5)
 	_push_door(hinge, chair, 1.6, 0.0)
@@ -340,14 +340,14 @@ func _the_count() -> void:
 	_breathe(Vector2(3.4, 4.6), 0.0)
 	await _wait(0.25)
 	await _shot("71_the_handle")
-	await _wait(2.6)
+	await _wait(1.85)
 	await voice.say("f_smart")
 	_breathe()
 	_dread(-60.0, 4.0)
 	await _wait(0.6)
 	_loud(breath, BREATH_DB)
 	_walk(father, [Vector3(9.0, F, 0), Vector3(15.8, F, 0.0)], 1.0)
-	await _wait(2.2)
+	await _wait(1.6)
 	hum.play()
 	await _wait(1.6)
 	await voice.say("n_counted")
@@ -530,7 +530,7 @@ func _the_hollow_board() -> void:
 		await _wait(0.4)
 		main.live.touch(parts[n], 16.0, BLUE if n == "SmallShoesA" else YELLOW)
 		_sfx("cloth", parts[n].global_position, [parts[n]], 2.0)
-		await _wait(1.3)
+		await _wait(1)
 	await voice.say("n_shoes")
 	await _shot("72c_two_pairs")
 	# one of them is hers. She takes it out, and has it in her lap
@@ -541,9 +541,9 @@ func _the_hollow_board() -> void:
 	_sfx("cloth", hers.global_position, [], 2.0)
 	ruth.hold_at = {true: ruth.with(hers, true, ruth.global_transform * Vector3(0.03, 0.52, -0.3))}
 	ruth.glance(hers, 9.0)
-	await _wait(1.8)
+	await _wait(1.35)
 	await voice.say("r_alone")
-	await _wait(1.6)
+	await _wait(1.2)
 	await voice.say("r_us")
 	await _wait(0.6)
 	# (she keeps them: under that big sweater there is room for four shoes. They are on a shelf, years later)
@@ -570,7 +570,7 @@ func _the_hollow_board() -> void:
 	_sfx("flick", BOARD, [board], 4.0)
 	ruth.hold_at = {}
 	ruth.become("", 0.8)
-	await _wait(0.8)
+	await _wait(0.7)
 	_look(_head(ruth), 0.6)
 	await voice.say("r_go")
 	_ruth_fetches_danny()
@@ -665,7 +665,7 @@ func _three_o_clock() -> void:
 	main.scanner.start_fade()
 	_hush(0.85, 1.0)
 	_look(Vector3(-1.6, 1.1, 3.0), 0.8)
-	await _wait(1.0)
+	await _wait(0.85)
 	voice.say("n_three")
 	var lock := Vector3(-1.64, 0.97, 2.99)
 	_you_go(Vector3(-1.52, 0.05, 2.42), lock)
@@ -679,7 +679,7 @@ func _three_o_clock() -> void:
 		for a in [far, 0.0]:
 			into["thumb"] = Vector3(sin(a), cos(a), 0)
 			await _wait(0.2)
-	await _wait(1.7)
+	await _wait(1.3)
 	await _shot("75b_the_first_key")
 	_he_counts()
 	_far_away()
@@ -724,7 +724,7 @@ func _three_o_clock() -> void:
 	_sfx("needle_off", main.house.DISC_AT, [], 8.0)
 	main.sound_sight.pulse(main.house.DISC_AT, 1.4, 4.0, 0.5)
 	_hush(1.0, 0.1)
-	await _wait(2.4)
+	await _wait(1.75)
 	_whole(false)
 	main.sound_sight.hush = 1.0
 	await _wait(0.6)
@@ -826,12 +826,12 @@ func _he_counts() -> void:
 	await _wait(2.4)
 	_cover = 1.2
 	await voice.say("f_threeq") # nobody
-	await _wait(1.4)
+	await _wait(1.1)
 	var door: Node3D = main.house._doors["GuestDoor"]
 	_cover = 1.2
 	_sfx("door_creak", door.global_position, [door], 10.0)
 	main.sound_sight.pulse(YOURS + Vector3(0, 1.0, -1.0), 1.2, 3.4, 1.6)
-	await _wait(2.6)
+	await _wait(1.85)
 	# and then, from Ruth's room, with a pin, and some paper
 	main.song.hue = 0.58
 	main.song.many = 0.9
@@ -839,7 +839,7 @@ func _he_counts() -> void:
 	main.song.play(0.0, 6.0)
 	main.song.player.unit_size = 14.0
 	_cover = 1.0e6
-	await _wait(3.4)
+	await _wait(2.4)
 	_face(father, HERS)
 	voice.say("f_anna")
 	await _wait(1.6)
@@ -861,7 +861,7 @@ func _bot_dark() -> void:
 	await _bot_go(Vector3(8.8, 0, 2.7))
 	print("bot: hunted, state=%d, %.1f m away" % [main.stalker.state, father.global_position.distance_to(main.player.global_position)])
 	_click_t = 0.6
-	await _wait(3.2)
+	await _wait(2.25)
 	await _bot_go(Vector3(-2.0, 0, 2.3))
 	await _look(Vector3(-2.0, 1.1, 3.1), 0.3)
 	_press(KEY_E)
