@@ -66,7 +66,7 @@ func _at_night() -> void:
 			voice.say("n_hums")
 			await _wait(6.0)
 			voice.say("n_jingle")
-		_goal("HIS KEYS     FOLLOW THE JINGLING", func(): return _seen.has("keys"), 9.0)
+		_goal("HIS KEYS     DOWNSTAIRS, ON THE WASHING MACHINE", func(): return _seen.has("keys"), 9.0)
 		if bot:
 			_bot_night()
 		await _until(func(): return _seen.has("keys"), 1.0e9)
@@ -166,7 +166,7 @@ func _lights_out() -> void:
 	await voice.say("n_off")
 	await _shot("32_dark")
 	if _night == "dark":
-		_goal("THE FRONT DOOR" + ("     RIGHT CLICK: THROW HIS COIN" if main.coin else ""), func(): return _seen.has("exit"), 7.0)
+		_goal("THE FRONT DOOR, IN THE LIVING ROOM" + ("     RIGHT CLICK: THROW HIS COIN" if main.coin else ""), func(): return _seen.has("exit"), 7.0)
 
 
 ## You clicked in the dark. If he is where the echo reached, there he is.
@@ -185,8 +185,39 @@ func _ambush_seen() -> void:
 ## A noise, while he stands and listens. If he heard it, he goes there without a word: so
 ## throw something, if you want him somewhere else.
 func noise(pos: Vector3, radius: float) -> void:
+	if _night != "" and main.stalker.can_hear(pos, radius): # (for the line at the top: what it was)
+		_heard_what = main.noise_was if pos.distance_to(main.player.global_position) < 2.0 else "SOMETHING OVER THERE"
 	if _night == "dark" and _ambush_t > 1.0 and main.stalker.can_hear(pos, radius):
 		_ambush_over(1.2, "", pos)
+
+
+var _heard_what := "YOU"
+
+## What he is doing, and what that asks of you: nobody should have to guess the rules of it.
+func _how_he_is() -> void:
+	var text := ""
+	var warn := false
+	if main._ending == "" and not cinema.shut:
+		match _night:
+			"hum", "hunt":
+				warn = true
+				if main._hide:
+					text = "HIDDEN. WAIT UNTIL HE HAS GONE BY"
+				elif main.stalker.enabled and main.stalker.state != 0:
+					text = "HE HEARD %s. STAND STILL" % _heard_what
+				elif _night == "hunt":
+					text = "HE IS LOOKING FOR YOU. WHEN HE BREATHES IN, HIDE"
+				elif hum.playing:
+					warn = false
+					text = "HE IS HUMMING: HE HAS NOT HEARD YOU. WALK, DON'T RUN"
+				else:
+					text = "THE HUMMING STOPPED. STAND STILL"
+			"box":
+				warn = true
+				text = "THE HUMMING STOPPED. STAND STILL"
+			"dark":
+				text = "NO LIGHT. HE HAS ONLY HIS EARS, AND YOUR CLICKS REACH THEM"
+	cinema.status(text, warn)
 
 
 func _ambush_over(delay: float, line: String, heard: Vector3) -> void:
@@ -572,6 +603,9 @@ func _the_hollow_board() -> void:
 	ruth.become("", 0.8)
 	await _wait(0.7)
 	_look(_head(ruth), 0.6)
+	await voice.say("r_eyes")
+	await voice.say("r_walk")
+	await voice.say("r_clicks")
 	await voice.say("r_go")
 	_ruth_fetches_danny()
 

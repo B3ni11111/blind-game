@@ -23,6 +23,9 @@ var _bars: Array[ColorRect] = []
 var _black: ColorRect
 var _sub: Label
 var _prompt: Label
+var _status: Label
+var _status_text := ""
+var _status_tw: Tween
 var _title: Label
 var _small: Label
 var _sub_tw: Tween
@@ -91,6 +94,7 @@ func _ready() -> void:
 	_sub = _label(27, serif(1), Control.PRESET_BOTTOM_WIDE, -220, -92) # clear of the black bar
 	_sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_prompt = _label(17, serif(4), Control.PRESET_BOTTOM_WIDE, -52, -20)
+	_status = _label(15, serif(4), Control.PRESET_TOP_WIDE, 22, 54)
 	_small = _label(17, serif(9), Control.PRESET_HCENTER_WIDE, -84, -50)
 	_title = _label(58, serif(12), Control.PRESET_HCENTER_WIDE, -44, 60)
 
@@ -174,6 +178,24 @@ func prompt(text: String) -> void:
 	if text != "":
 		_prompt_tw.tween_callback(func(): _prompt.text = text)
 		_prompt_tw.tween_property(_prompt, "modulate:a", 0.9, 0.8) # (it has to be read over whatever is in your hands)
+
+
+## How things stand with him, at the top, while it matters (story/night.gd). Nothing: it goes.
+func status(text: String, warn := false) -> void:
+	if text == _status_text:
+		return
+	_status_text = text
+	if _status_tw:
+		_status_tw.kill()
+	_status_tw = create_tween()
+	_status_tw.tween_property(_status, "modulate:a", 0.0, 0.15)
+	if text == "":
+		return
+	_status_tw.tween_callback(func():
+		_status.text = text
+		_status.add_theme_font_size_override("font_size", roundi(15 * lerpf(1.0, Settings.now.text, 0.6)))
+		_status.add_theme_color_override("font_color", Color(1.0, 0.56, 0.44) if warn else Color(0.66, 0.72, 0.84)))
+	_status_tw.tween_property(_status, "modulate:a", 1.0 if warn else 0.75, 0.3)
 
 
 ## A card on black: a small line over a big one.

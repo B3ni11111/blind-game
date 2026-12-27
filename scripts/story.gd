@@ -74,6 +74,7 @@ func _process(delta: float) -> void:
 	_reeks(delta)
 	_crowd_moves()
 	_dances(delta)
+	_how_he_is()
 	if main._ending != "":
 		letters.drop()
 		for p in [dread, tension]:

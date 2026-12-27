@@ -736,6 +736,7 @@ func _on_own_step(pos: Vector3, running: bool) -> void:
 		law.happen("step_out", pos, {"db": -2.0 if running else -7.0})
 		live.add_ripple(pos, false, Color.WHITE, 0.6)
 		return
+	noise_was = "YOU RUNNING" if running else "YOUR STEPS"
 	law.happen("step_own", pos, {"db": 10.0 if running else 0.0, "noise": 9.0 if running else 2.5})
 	live.add_ripple(pos, false, Color.WHITE, 1.0 if running else 0.75)
 	if running and randf() < 0.25:
@@ -1020,11 +1021,13 @@ func _do_scan() -> void:
 	scanner.loud = yours.x
 	if scanner.scan():
 		_tell("scan")
+		noise_was = "YOUR CLICK"
 		_noise(player.global_position, 5.0 if _hide else 8.0) # muffled from inside a hiding place
 		_play_click(yours)
 
 
 var _catch: Node = null          # he has you (caught.gd)
+var noise_was := "YOU"           # the last noise of your own, for the line at the top (story/night.gd)
 
 func _play_click(yours := Vector2(1.0, 0.0)) -> void:
 	click_player.bus = &"Smear" if yours.y > 0.0 else &"World"
@@ -1292,6 +1295,7 @@ func _use_door(panel: Node3D) -> void:
 		law.happen(panel.get_meta("locked"), at, {"parts": [panel], "noise": 7.0})
 		_tell("locked")
 		return
+	noise_was = "THE DOOR"
 	_noise(panel.global_position, 7.0)
 	house.toggle_door(panel)
 	live.touch(panel, House.DOOR_TIME + 0.5) # you touch it: you see it swing, then it is gone
