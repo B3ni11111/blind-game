@@ -267,6 +267,7 @@ func _reset() -> void:
 	may_leave_hide = true
 	main.stalker.enabled = false
 	main.fear.npc = null
+	main.fear.calm()
 	voice.quiet()
 	letters.drop()
 	main.taste.stop()
@@ -524,7 +525,12 @@ func _dread(db: float, seconds := 2.0) -> void:
 	create_tween().tween_property(dread, "volume_db", db, seconds)
 
 
+## What scares you does not only sound: every dot you see takes it (fear.gd).
+const STARTLES := {"sting_hit": 1.0, "stab": 1.0, "sting_soft": 0.72, "riser": 0.5}
+
 func _sting(file: String, db := 0.0) -> void:
+	if STARTLES.has(file):
+		main.fear.startle(STARTLES[file])
 	once.stream = load("res://audio/%s.wav" % file)
 	once.volume_db = db
 	once.play()

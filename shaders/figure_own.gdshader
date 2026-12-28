@@ -80,7 +80,7 @@ void vertex() {
 	v_col = col;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float size = min(max(0.0017 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125), cam_d * 0.0038) * (1.0 + v_soft);
-	vc.xy += shake_of(cd.x) * 0.35 + VERTEX.xy * size;
+	vc.xy += shake_of(cd.x) * 0.35 + mind_sway(p, TIME) * 0.35 + VERTEX.xy * size; // (your own hands: less)
 	vc.z += 0.003;
 	POSITION = on ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }

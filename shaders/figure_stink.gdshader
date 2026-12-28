@@ -31,7 +31,7 @@ void vertex() {
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float depth = -vc.z;
 	v_col *= smoothstep(0.12, 0.35, depth);
-	vc.xy += VERTEX.xy * (haze ? 0.04 + 0.1 * ph : max(0.0014, depth * 0.001));
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * (haze ? 0.04 + 0.1 * ph : max(0.0014, depth * 0.001));
 	POSITION = max(v_col.r, v_col.g) > 0.002 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 

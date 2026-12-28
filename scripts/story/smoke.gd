@@ -204,6 +204,7 @@ func _click_her_home() -> void:
 	_look(Vector3(4.0, 1.4, 0.0), 0.8)
 	await voice.say("r_cantsee")
 	_thicken()
+	main.fear.wander(0.45, 120.0, 0.15) # the smoke gets into your head
 	await voice.say("m_listen")
 	await voice.say("m_click")
 	may_use = true
@@ -242,6 +243,7 @@ func _click_her_home() -> void:
 	ruth.hold_at = {true: [arm, {"grip": "cup", "tip": ruth.arms.palm(true), "palm": you - arm, "t": 0.5}], false: [[danny.chest, Vector3(0, 0.02, 0.13)], {"grip": "flat", "tip": ruth.arms.palm(false), "t": 0.6}]}
 	await _wait(0.5)
 	main.scanner.feel(ruth, arm, 9.0, false, 0.45)
+	main.fear.wander(0.0, 0.0, 0.5) # she has you: it clears
 	await voice.say("r_got")
 	await _wait(0.5)
 	# one knock, one hand; and now it is you who counts

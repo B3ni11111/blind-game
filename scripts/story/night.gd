@@ -381,6 +381,7 @@ func _the_count() -> void:
 	await _wait(1.6)
 	hum.play()
 	await _wait(1.6)
+	main.fear.wander(0.7, 7.0)
 	await voice.say("n_counted")
 	_loud(voice._mouths["father"], 5.0)
 	await cinema.black(1.0, 1.6)
@@ -562,6 +563,7 @@ func _the_hollow_board() -> void:
 		main.live.touch(parts[n], 16.0, BLUE if n == "SmallShoesA" else YELLOW)
 		_sfx("cloth", parts[n].global_position, [parts[n]], 2.0)
 		await _wait(1)
+	main.fear.wander(0.6, 7.0) # (whose they are takes a moment to think)
 	await voice.say("n_shoes")
 	await _shot("72c_two_pairs")
 	# one of them is hers. She takes it out, and has it in her lap

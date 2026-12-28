@@ -3,6 +3,7 @@ shader_type spatial;
 // and the warm air that rolls out over the hearth. INSTANCE_CUSTOM: x seed, y what it is
 // (0 a dot of flame, 1 glow, 2 a spark, 3 warm air), z where along the hearth (-1..1), w how deep in it.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/mind.gdshaderinc"
 #include "res://shaders/smoke.gdshaderinc"
 uniform float burn = 0.0;       // how strongly it burns (0 out .. 1 a good fire .. 2 a blaze)
 uniform float flare = 0.0;      // something has just been thrown on it
@@ -72,7 +73,7 @@ void vertex() {
 		a *= near;
 	}
 	if (cd.y < 0.5 || cd.y > 1.5 && cd.y < 2.5) r = max(r, -vc.z * 0.0013);
-	vc.xy += VERTEX.xy * r;
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * r;
 	vc.z += 0.02;
 	POSITION = a > 0.003 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }

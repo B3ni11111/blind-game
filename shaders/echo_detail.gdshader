@@ -14,6 +14,7 @@ uniform float strength = 1.0;  // < 1: dim, e.g. the faint dots that fill the sh
 uniform float size_mul = 1.0;
 uniform bool depth_test = false;
 uniform float tremble = 0.0;   // fear: the dots shake (0..1)
+#include "res://shaders/mind.gdshaderinc"
 #include "res://shaders/reached.gdshaderinc"
 
 varying float v_light;
@@ -35,7 +36,7 @@ void vertex() {
 	float cam_d = max(-vc.z, 0.05);
 	float size = max(dot_size, cam_d * 0.0016) * size_mul; // fine and crisp, like the dots of a body
 	float tk = floor(TIME * 22.0);
-	vec2 shake = (fract(sin(vec2(dot(wpos.xy, vec2(12.9898, 78.233)) + tk, dot(wpos.zy, vec2(39.346, 11.135)) - tk)) * 43758.5453) - 0.5) * tremble * 0.035;
+	vec2 shake = (fract(sin(vec2(dot(wpos.xy, vec2(12.9898, 78.233)) + tk, dot(wpos.zy, vec2(39.346, 11.135)) - tk)) * 43758.5453) - 0.5) * tremble * 0.035 + mind_sway(wpos, TIME);
 	vc.xy += shake + VERTEX.xy * size;
 	vc.z += 0.01; // just in front of the surface it is on (the occluders sit behind, main.gd)
 	POSITION = PROJECTION_MATRIX * vc;

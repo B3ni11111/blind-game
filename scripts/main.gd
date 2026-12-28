@@ -1425,7 +1425,11 @@ func _process(delta: float) -> void:
 	_update_reach(delta)
 	# fear shows: the dots shake and the edges of the view close in, pulsing with your heart
 	_shock = maxf(0.0, _shock - delta * 3.5)
-	scanner.set_tremble(maxf(smoothstep(0.35, 1.0, fear.level), _shock * 0.9))
+	var afraid := maxf(smoothstep(0.35, 1.0, fear.level), _shock * 0.9)
+	scanner.set_tremble(afraid)
+	RenderingServer.global_shader_parameter_set(&"mind_fear", afraid) # (every dot there is: mind.gdshaderinc)
+	RenderingServer.global_shader_parameter_set(&"mind_drift", fear.drift)
+	live.shaken(afraid)
 	player.camera.v_offset = -_shock * 0.012 * float(Settings.now.shake) if _ending == "" else player.camera.v_offset
 	_vignette.set_shader_parameter("fear", smoothstep(0.3, 1.0, fear.level))
 	_vignette.set_shader_parameter("beat", fear.beat)

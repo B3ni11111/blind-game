@@ -6,6 +6,7 @@ shader_type spatial;
 // along its thread, z which thread, w what it is (0 a grain on the food, 1 dust, 2 haze).
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://shaders/smoke.gdshaderinc"
+#include "res://shaders/mind.gdshaderinc"
 uniform float now = 0.0;
 uniform float level = 0.0;       // how well you smell it from here (0..1)
 uniform vec3 tint = vec3(1.0, 0.6, 0.2);
@@ -40,7 +41,7 @@ void vertex() {
 	}
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	v_col *= smoothstep(0.1, 0.3 + 0.7 * v_smoke, -vc.z);
-	vc.xy += VERTEX.xy * size;
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * size;
 	vc.z += 0.004;
 	POSITION = max(v_col.r, max(v_col.g, v_col.b)) > 0.002 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }

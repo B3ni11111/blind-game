@@ -3,6 +3,7 @@ shader_type spatial;
 // gone (scripts/puff.gd). Every speck has its own delay, so the cloud is drawn out long wherever it
 // is in a hurry. INSTANCE_CUSTOM: x random, y how late it is (0..1), z random, w 1 = haze, 0 = dust.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/mind.gdshaderinc"
 #include "res://shaders/smoke.gdshaderinc"
 uniform float now = 0.0;         // seconds since it came out
 uniform vec4 way[8];             // where the middle of it is, and when (w, seconds)
@@ -48,7 +49,7 @@ void vertex() {
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	float depth = -vc.z;
 	v_col *= smoothstep(0.15, haze ? 0.8 : 0.4, depth);
-	vc.xy += VERTEX.xy * (haze ? 0.04 + 0.36 * wide * (0.6 + 0.8 * cd.z) : max(0.0016, depth * 0.0011));
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * (haze ? 0.04 + 0.36 * wide * (0.6 + 0.8 * cd.z) : max(0.0016, depth * 0.0011));
 	POSITION = max(v_col.r, max(v_col.g, v_col.b)) > 0.0015 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 

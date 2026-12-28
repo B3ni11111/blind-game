@@ -9,17 +9,21 @@
 - **Rooms graph:** `transmission(a, b)` is the best product of factors along any route. The ears, the picture and *his* ears use the same number.
 - **Fire** has one light (a depth cube map measured once from `_light`; people's shadows are worked out per frame as cylinders and spheres). More flames are only flames (`fire.small`): move the light with `fire.spread(at)`.
 - **Song.** The record is their mother's voice, made from the humming we had (`gen_song.mjs`); `song_voice_1..5` are five takes that go round the head (two ears: level, delay, shadow of the head; +-4.5 dB extra). The colours are a texture of the last seconds of the tune: the further from the record, the older the note. `PLACES` says through which openings it flows.
+- **The road** (ch. 11, `house_street.gd`): two invisible walls that stand only when a scene says so (`stage.gd::_gate`, `_kerb`). The road is shut in every other chapter.
 - **The trip** (Ruth's room): `comes_apart()` draws only that room's blocks, `let_go()` opens it, 52,000 dots of its own change shape, `trails.gd` (a CompositorEffect) keeps traces and folds the picture. A free camera (`lens`) sees layers 11 and 12 only.
 
 ## Decisions
 
 - **2026-11-08 No minimap.** Orientation comes from scans, sounds and memory.
 - **2026-12-24 The story** is violence at home, not a monster: he is charming, and somebody else always pays. Nothing sexual, not even hinted.
-- **2026-12-25 It has to get worse slowly.** Order of the evening: arrival, hide and seek, supper, the wood, the fire (first "no"), Ruth's room, the telephone, "Tonight." The knife is not the end, and he does not fall down dead: he goes to his chair, the bottle goes over, and he hears Danny call from the burning room and leaves. Their mother never left: she is the place by the swing where the rain makes no sound.
+- **2026-12-25 It has to get worse slowly.** Order of the evening: arrival, hide and seek, supper, the wood, the fire (first "no"), Ruth's room, the telephone, "Tonight." Their mother never left: she is the place by the swing where the rain makes no sound.
 - **2026-12-25 Danny is where nobody ever finds him** (the wardrobe from hide and seek), not upstairs: one room we know well, on fire, is stronger than a search.
 - **2026-12-25 Tasks.** Every scene asks for something small that belongs to it, also from him (his glass, his wood, a click, good night).
 - **2026-12-25 His smell** follows his temper instead of always being there.
 - **2026-12-25 The saved chapter** is `story_3.cfg`: the chapters were renumbered twice, older saves are ignored.
+- **2026-12-27 His own axe, and the fire takes him** (instead of a kitchen knife and a walk out): he wants his chair, falls by the hearth and burns, humming her tune. So the night ends on the road to a neighbour, not with him in the garden.
+- **2026-12-27 Where nobody can hear a knock** (cars, rain) the children talk with tongue clicks: two quick ones, all clear.
+- **2026-12-27 Your mind is in the picture** (`rules.md`, "Your body"): `shaders/mind.gdshaderinc` moves every dot by two global shader parameters that `main.gd` sets from `fear.gd`. A scene calls `main.fear.startle` (the stings do it themselves) or `main.fear.wander`.
 
 ## Gotchas
 
@@ -43,4 +47,7 @@
 - In `held.gd`, `away` is the side that looks out of the palm, `out` is how far the elbow points out.
 - The law check (`--law`) reports faults that are not there when the computer is busy: two or three chapters at a time, at speed 2.
 - Files of our own: `.body` (u32 header length, JSON header, dots of 16 floats, verts of 14, tris of 3 int32), `.face` (int32 W and H, deflated half floats RGBA, calm and smiling), `.tree` (int32 count, deflated floats, 16 a dot).
+- `sound_sight` sets every source's `volume_db` each frame (walls, floors, `hush`). A script that sets `volume_db` itself and runs later undoes that: set the source's `base_db` (the fire crackled through floors and in the middle of the song).
+- An invisible wall on layer 3 (0b100) that stands when the nav mesh is baked blocks *his* way through the house: give it the layer afterwards (`main.gd`, the gate).
+- A headless run does compile shaders (`tools/check_shaders.gd`); it just draws nothing.
 - **What is on disk is what the user plays**: `play.bat` brings `.play` up to date at every start (`tools/play.mjs`) if every script loads, and the menu shows the version. So never leave half-built work in the game's code when stopping.

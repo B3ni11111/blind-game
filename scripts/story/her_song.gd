@@ -277,6 +277,7 @@ func your_click() -> Vector2:
 
 
 func _begin_the_trip() -> void:
+	_hush(1.0, 4.0) # the house is not there any more: no fire, no clock, no rain. Her, and them
 	if trip == null:
 		trip = Trip.new()
 		main.add_child(trip)

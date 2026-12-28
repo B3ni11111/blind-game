@@ -37,6 +37,7 @@ uniform float amb_r[14];
 uniform vec3 amb_lo[14];
 uniform vec3 amb_hi[14];
 uniform float tremble = 0.0;         // fear: the dots shake (0..1)
+#include "res://shaders/mind.gdshaderinc"
 // Rain on the garden: every drop that hits something is a tiny sound, just there. So the rain
 // draws whatever faces the sky, as far out as `rain_reach` from you.
 uniform float rain_out = 0.0;
@@ -258,7 +259,7 @@ void vertex() {
 	v_grain = edge ? 0.0 : 1.0 - smoothstep(1.1, 2.2, cam_d);
 	v_seed = h;
 	float tk = floor(TIME * 22.0);
-	vec2 shake = (vec2(hash(wpos.xy + tk), hash(wpos.zy - tk)) - 0.5) * tremble * 0.05;
+	vec2 shake = (vec2(hash(wpos.xy + tk), hash(wpos.zy - tk)) - 0.5) * tremble * 0.05 + mind_sway(wpos, TIME);
 	if (v_grain > 0.01) { // the grains lie on the surface itself, seen at its own slant
 		vec3 tu = normalize(cross(nrm, abs(nrm.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
 		vec3 tv = cross(nrm, tu);

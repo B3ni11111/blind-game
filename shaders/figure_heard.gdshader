@@ -32,7 +32,7 @@ void vertex() {
 	float t = now * 0.8 + r * 40.0;
 	p += vec3(sin(t * 1.3 + r * 7.0), sin(t * 1.7 + r * 13.0), sin(t * 1.1 + r * 3.0)) * 0.025;
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
-	vc.xy += VERTEX.xy * max(0.034, -vc.z * 0.0095);
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * max(0.034, -vc.z * 0.0095);
 	POSITION = max(v_col.r, max(v_col.g, v_col.b)) > 0.003 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 

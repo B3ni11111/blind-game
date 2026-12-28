@@ -6,6 +6,8 @@ The screen is black. In this world, sound is what you see. When you click your t
 
 But a click is not all there is. Whatever makes a noise shows faintly by itself: a television, a tap, somebody's steps. Rain draws a whole garden. What smells has a colour. A fire lights the room without being asked. What you touch, you see for as long as you touch it. And one song has every colour there is.
 
+How well you see is how you are. When you are afraid, every dot trembles; when something is too much to think about, it all swims.
+
 You are Mara, eleven. Your friend Danny has seen you find your way through a dark storeroom, and asks you to stay the night. His father is good company. He has a wooden leg, he hears everything, and in his house a mistake is always paid for by somebody else.
 
 **This story is about violence at home, and children who are afraid of their father.**

@@ -169,7 +169,8 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **Your own footsteps are heard and seen**: a soft bump and a faint ripple at your feet when you walk, louder and stronger when you run.
 - **Fear follows how close the bad person is.** Nothing beyond about 9 m; most of it comes in the last few metres; full when he is a step away. A wall, a closed door or a floor between you takes some of it off. It is worse while he is coming for a sound. It rises quickly and settles slowly.
 - **Your heartbeat** starts when he is near and speeds up as he closes in (about 62 to 150 beats a minute).
-- **Fear shows:** the dots tremble and the edges of the view close in, pulsing with each heartbeat. This is the only warning you get that does not need a click.
+- **Fear shows:** the dots tremble and the edges of the view close in, pulsing with each heartbeat. This is the only warning you get that does not need a click. Anything that comes out of nowhere does the same all at once, and it takes a few seconds to pass (`fear.startle`; the stings do it by themselves).
+- **Your state of mind is how well you see.** It is in every dot: the room's, the people's, the outlines, smells, smoke, flames. Afraid, each one shakes by itself, fast and small. When you cannot think straight (coming round from the music, a thought too big to hold, too much to take in, smoke, a blow) they all sway slowly together instead, like weed in water, and clear as your head does (`fear.wander`). Outlines and what you hold only shake, never sway: what is under your hands stays where it is. Nothing says it in words.
 
 ## 9. The story
 

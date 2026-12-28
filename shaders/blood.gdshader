@@ -2,6 +2,7 @@ shader_type spatial;
 // Blood: smelled and felt, so it has colour. Each drop flies from the wound, lands, and stays.
 // COLOR: velocity (xyz, stored * 0.1 + 0.5). INSTANCE_CUSTOM: x spawn time, y floor height, z size, w random.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/mind.gdshaderinc"
 uniform float now = 0.0;
 varying float v_light;
 void vertex() {
@@ -18,10 +19,10 @@ void vertex() {
 	float size = (0.0028 + 0.011 * cd.z) * (down ? 1.4 : 1.0);
 	if (down) { // a flat stain
 		vec3 w = p + vec3(VERTEX.x * size * 1.3, 0.006, VERTEX.y * size * 1.3);
-		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+		POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(w, 1.0) + vec4(mind_move(p, TIME), 0.0, 0.0));
 	} else {
 		vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
-		vc.xy += VERTEX.xy * size;
+		vc.xy += mind_move(p, TIME) + VERTEX.xy * size;
 		POSITION = PROJECTION_MATRIX * vc;
 	}
 	if (v_light < 0.004) POSITION = vec4(2.0, 2.0, 2.0, 1.0);

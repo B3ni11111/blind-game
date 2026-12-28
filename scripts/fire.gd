@@ -22,6 +22,7 @@ var now := 0.0                   # how strong it is this very moment (warmth.gd)
 var candle: Node3D = null        # a small flame, when that is all the light there is
 var arm: Node = null             # whose raised left arm is to be seen on the walls (an npc)
 var player: AudioStreamPlayer3D
+var _heard: RefCounted             # its crackle, as sound_sight has it: what is in the way, and `hush`
 var _mat: ShaderMaterial
 var _light := Vector3.ZERO       # where its light comes from
 var _seen := {}                  # figure -> how much of it gets to them (0..1)
@@ -40,7 +41,8 @@ func setup(m: Node, at: Vector3, out: Vector3) -> void:
 	add_child(flames(_mat, 1.0))
 	player = main._ambient("res://audio/fire_loop.wav", at + Vector3(0, 0.2, 0), 0.0, 1.5, true)
 	player.max_distance = 20.0
-	main.sound_sight.add_light(player, 2.4, 0.35)
+	_heard = main.sound_sight.add_light(player, 2.4, 0.35)
+	_heard.base_db = -80.0
 	_measure()
 
 
@@ -117,7 +119,7 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("burn", burn)
 	_mat.set_shader_parameter("flare", flare)
 	_mat.set_shader_parameter("air", smoothstep(0.1, 0.6, burn))
-	player.volume_db = lerpf(-34.0, -5.0, clampf(sqrt(burn), 0.0, 1.0)) + 5.0 * flare
+	_heard.base_db = lerpf(-34.0, -5.0, clampf(sqrt(burn), 0.0, 1.0)) + 5.0 * flare # (sound_sight sets the player: the law of one house)
 	player.stream_paused = burn <= 0.01
 	# it never holds still, and so nothing it shows does
 	var k := 0.84 + 0.1 * sin(_t * 9.1 + sin(_t * 3.7) * 2.0) + 0.06 * sin(_t * 23.0 + sin(_t * 5.3) * 3.0)

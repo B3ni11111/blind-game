@@ -6,6 +6,7 @@
 // Kinds: 0 skin, 1 cloth, 2 hair, 3 eye, 4 the wooden leg, 5 trim, 6 shoe, 7 teeth.
 uniform vec4 bones[102];       // 34 bones at most, three rows each: from the sculpture to the world
 uniform float tremble = 0.0;   // fear: the dots shake (0..1)
+#include "res://shaders/mind.gdshaderinc"
 uniform float jaw = 0.0;       // how far the mouth is open (radians): teeth show only then
 uniform float veil = 0.0;      // smoke between you and them (story/smoke.gd): the further, the less of them
 

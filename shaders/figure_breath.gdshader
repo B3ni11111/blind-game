@@ -3,6 +3,7 @@ shader_type spatial;
 // every syllable pushes a puff out of the mouth, toward whoever is spoken to, where it slows
 // down, spreads and sinks. `puff` is how hard they breathed out lately, slot by slot.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/mind.gdshaderinc"
 #include "res://shaders/smoke.gdshaderinc"
 uniform float now = 0.0;
 uniform vec3 mouth = vec3(0.0);
@@ -38,7 +39,7 @@ void vertex() {
 	v_seed = fract(seed);
 	// thin at the lips (you see them move), thickest an arm's length out
 	v_col = tint * k * (haze ? 0.17 * (1.0 - 0.6 * go) * (0.3 + 0.7 * smoothstep(0.08, 0.34, distance(p, mouth))) : 0.75 * (0.35 + 0.65 * h.z));
-	vc.xy += VERTEX.xy * (haze ? 0.02 + 0.13 * go : max(0.0015, depth * 0.0011));
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * (haze ? 0.02 + 0.13 * go : max(0.0015, depth * 0.0011));
 	POSITION = k > 0.004 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 

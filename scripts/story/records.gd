@@ -632,6 +632,7 @@ func _something_to_hear() -> void:
 ## time somebody has been standing behind you.
 func _the_needle() -> void:
 	var arm: Node3D = _prop("ToneArm")
+	_hush(1.0, 1.0) # (you are not back: nothing of the house gets to you yet)
 	# somewhere in this the water has stopped. Two of the stairs are hollow. Nobody notices
 	_run_the_bath(false)
 	hum.stop()
@@ -658,6 +659,7 @@ func _the_needle() -> void:
 	_look(main.house.DISC_AT + Vector3(0, 0.1, 0), 0.8)
 	await _wait(0.6)
 	await voice.say("f_needle")
+	main.fear.forced = -1.0
 	var head := Vector3(0.0, 0.014, 0.214)
 	ruth.hold_at = {true: [[arm, head], {"grip": "pinch", "tip": ruth.arms.pinch(true), "aim": Vector3.DOWN, "t": 0.9}]}
 	await _wait(1.1)
@@ -773,6 +775,7 @@ func _shakes_you() -> void:
 	for p in [danny, ruth]:
 		p.partner = null
 		p.become("", 0.6)
+	main.fear.wander(1.0, 60.0, 2.0) # you are not all back yet
 	var said := _saying("d_shake")
 	_walk(danny, [me + ahead * 0.56 - right * 0.24], 1.0)
 	await _wait(0.5)
@@ -801,6 +804,7 @@ func _shakes_you() -> void:
 	await _wait_event("scan", "SPACE     CLICK", 6.0, func(): voice.say("r_click"), 13.0)
 	danny.hold_at = {}
 	ruth.hold_at = {}
+	main.fear.wander(0.0, 0.0, 0.45) # your own click: there the room is again
 	await _wait(0.9)
 	await _shot("48a_your_own_click")
 	_look(_head(ruth), 0.6)
@@ -822,6 +826,7 @@ func _what_is_a_mom() -> void:
 	_laughs(danny)
 	await _wait(1.4)
 	# (each of them in their own colour, where they stand)
+	main.fear.wander(0.8, 40.0, 0.25)
 	for who in [[danny, "m_dannys"], [ruth, "m_ruths"]]:
 		var p: Node3D = who[0]
 		_look(_head(p) - Vector3(0, 0.25, 0), 0.7)
@@ -832,6 +837,7 @@ func _what_is_a_mom() -> void:
 		p.watch = main.player.camera
 		p.life.hold = true
 	await _wait(0.9)
+	main.fear.wander(1.0, 40.0, 0.3)
 	await voice.say("m_mom")
 	await _shot("48b_what_colour")
 	await _wait(2.8) # nobody has an answer
@@ -855,6 +861,8 @@ func _behind_you(arm: Node3D) -> void:
 	_face(danny, father.global_position)
 	_look(_head(danny), 0.6)
 	await _wait(1.1)
+	main.fear.wander(0.0, 0.0, 3.0)
+	main.fear.startle(0.55) # (the colour is going, behind you)
 	ruth.watch = father.head
 	_face(ruth, father.global_position)
 	danny.backwards = true
@@ -873,6 +881,7 @@ func _behind_you(arm: Node3D) -> void:
 	main.scanner.clear()
 	_sfx("needle_off", main.song.global_position, [arm.get_child(1)], 12.0)
 	_sting("sting_hit", -6.0)
+	main.fear.forced = 0.75 # he is at your back, and stays there
 	main.song.tear_off()
 	create_tween().tween_property(arm, "rotation:y", 0.0, 0.12)
 	_away(main.mother)

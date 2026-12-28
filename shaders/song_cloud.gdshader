@@ -4,6 +4,7 @@ shader_type spatial;
 // colour as it drifts out into the room. INSTANCE_CUSTOM: x when in the round it is born, y its
 // own number, z 0 = a grain of dust, 1 = a wisp.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/mind.gdshaderinc"
 #include "res://shaders/smoke.gdshaderinc"
 #include "res://shaders/song.gdshaderinc"
 const float LIFE = 15.0;
@@ -35,7 +36,7 @@ void vertex() {
 	float d = distance(p, song_src.xyz);
 	float k = born.a * smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(LIFE * 0.55, LIFE, age)) * smoothstep(song_far, song_far - 0.8, d) * min(song_k * 1.4, 1.0);
 	k *= song_left(p) * (wisp_ ? 0.5 * smoothstep(0.25, 1.1, -vc.z) / (0.5 + 1.3 * open) : 1.0);
-	vc.xy += VERTEX.xy * size;
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * size;
 	v_at = (INV_VIEW_MATRIX * vc).xyz;
 	v_c = vec4(not_green(hue_turn(born.rgb, (fract(one * 5.3) - 0.5) * 6.0 * song_many)), k * (1.0 + 0.6 * song_many));
 	v_wisp = wisp_ ? 1.0 : 0.0;

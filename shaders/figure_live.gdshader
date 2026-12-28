@@ -199,7 +199,7 @@ void vertex() {
 		vec2 e = l > 0.01 ? along / l : vec2(1.0, 0.0);
 		own = e * VERTEX.x * max(0.0052 * big * l, size) + vec2(-e.y, e.x) * VERTEX.y * size;
 	}
-	vc.xy += shake_of(cd.x) + own;
+	vc.xy += shake_of(cd.x) + own + mind_sway(p, TIME);
 	vc.z += 0.004;
 	POSITION = on ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }

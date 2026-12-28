@@ -3,7 +3,7 @@
 ## Where it stands
 
 - Everything is on `main`. `play.bat` brings itself up to date at every start (`tools/play.mjs`): what is on disk is what gets played, as long as every script loads. The menu shows the version, bottom right.
-- Half built: **the taste scene at supper**. The cake, your fork and the picture of the taste exist (`props.gd`, `you.gd`, `held.gd`, `feast.gd`), but chapter 4 does not use them yet. That is the next thing to do.
+- Half built: **the taste scene at supper**. The cake, your fork and the picture of the taste exist (`props.gd`, `you.gd`, `held.gd`, `feast.gd`), but chapter 4 does not use them yet. That is the next thing to do. The designer likes the orange that bursts into its tree (docs/art), and it need not be tied to the bite.
 
 ## The plan
 
@@ -17,15 +17,10 @@
 | 6 | Pictures of the mother, the letters, the taste | done, some to take again |
 | 7 | Natural movement, things really held in the hand | done, leftovers below |
 | 8 | Your own body: heat at the fire, taste at supper | **heat done, taste half built** |
-| 9 | The map: house, garden, school | not started |
-| 10 | The script, and the night as a game of sneaking | not started |
-| 11 | Sound: a reason, a level and a direction for each | not started |
+| 9 | The map: house, garden, school | not started (the street beyond the gate is new) |
+| 10 | The script, and the night as a game of sneaking | partly: the night says its rules and what he is doing; his axe, the fire and the road are in; the longer night is not |
+| 11 | Sound: a reason, a level and a direction for each | partly: the fire obeys walls, and the house is silent inside the song |
 | 12 | Check, release, go over all the text together, only then record | not started |
-
-## Asked on 2026-12-27, not built yet
-
-- **Mara never knew her own mother.** In the record scene (7) she watches Danny and Ruth remember theirs, and has nothing to remember. Two lines speak of Mara's mom and no longer fit: `r_phone` ("Call your mom. Tell her you're sick.") and `r_whatsaid` ("What did your mom say?"). Neither is recorded yet. Who she calls instead is for the user to say.
-- **Out of the trance** Danny and Ruth shake her to help her out of it, and she says something like: "Sorry. I suppose I really got into it. My hearing is stronger, you know."
 
 ## Design decisions
 
@@ -48,7 +43,7 @@
 - **Map.** It feels cheap. Bigger house, a real wardrobe with doors, a better garden and school; the scenes keep their places.
 - **Script.** Why do we come to kill him? A few short words that tell who each of them is.
 - **Night.** Longer and adaptive: one clear task in a house that is strange to us, a few things to find to get out (his keys, your shoes, which he keeps "till morning"), places to hide, and he acts on what he heard. Like "Granny", but much simpler. Begin with a small version that works.
-- **Sound.** Nothing at random. First the fire that is heard in the middle of the trance: the fireplace has to be silent there. The song in surround.
+- **Sound.** Nothing at random. The song in surround.
 
 ## The taste scene (chapter 4)
 
@@ -136,6 +131,8 @@ Claude's view after building it; none of this has been asked for.
 
 ## Checks still to run
 
+Built on 2026-12-27 and **not yet seen in a picture**: the kerb and the neighbour's door (11), the line that says what he is doing (8), the axe, his fall and the burning (9), the darker first scene, Danny writing his note, the knocking hand, the end of the trance, and how the dots move with fear and with thought.
+
 Run on 2026-12-27 without a window: every chapter for 75 s at speed 4, no script errors (the run does not say how far each got). `--law` on 4 and 6 found two faults that had been seen before, so they are real: **FatherGlass** smells 0.1 to 0.2 m beside the glass (after `20bb_full` and `21ab`), and **Coin** jumps 0.4 m (after `28f_listen`).
 
 - **Law check** (`--law`, two or three at a time, speed 2) of every chapter with the new hands. Open findings: YourShoes jump in chapter 2 (after `16_twice`); SchoolBag jumps at the start of `knocks` in chapter 1 (place it before the black lifts). Probably only a slow computer, to run again: Fork, DannyMug (4), Axe (5). Fixed and not checked again: OrangeSlice (1), WetCloth, Receiver, Kid3 (7), Danny when felt (10).
@@ -146,6 +143,7 @@ Run on 2026-12-27 without a window: every chapter for 75 s at speed 4, no script
 
 ## Waiting for the user
 
+- Mara never knew her mother: the telephone lines now say "Call home" and "What did they say?". Who is at home is for the user to say.
 - The frozen scene in which the father talks to us and Ruth interrupts. He does not touch Mara and does not come close to her in any version of it. Offered instead: he sits across the table and talks calmly; when you don't look, his hand creeps towards the knife, and goes back as soon as you do, until Ruth comes in. Left out until the user decides.
 - The father's voice: the user will replace it.
 - More free recordings, if wanted (campfire, children laughing, an apple bite, real instruments): ask before downloading anything.

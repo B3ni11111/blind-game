@@ -21,6 +21,10 @@ var stalker: Node      # stalker.gd, may be null
 var forced := -1.0     # >= 0: fear is held at this (the moment you are caught)
 
 var level := 0.0       # 0 calm .. 1 terror
+var drift := 0.0       # 0..1: your mind is elsewhere, and what you see swims (shaders/mind.gdshaderinc)
+var _drift_to := 0.0
+var _drift_for := 0.0  # how long your thoughts keep you, before you come back by yourself
+var _drift_pace := 0.5
 var beat := 0.0        # 1 at each heartbeat, falling off quickly (for the pulse you see)
 
 var _next_beat := 0.0
@@ -53,7 +57,36 @@ func _target() -> float:
 	return f
 
 
+## Something comes at you out of nowhere: all of you at once, and it is slow to leave.
+func startle(how := 1.0) -> void:
+	level = maxf(level, how)
+
+
+## Your thoughts take you (`how`, 0..1) for `seconds`; 0 brings you back.
+func wander(how: float, seconds := 8.0, pace := 0.55) -> void:
+	_drift_to = how
+	_drift_for = seconds if how > 0.0 else 0.0
+	_drift_pace = pace
+
+
+func calm() -> void: # (a new scene: nothing of the last one is left in you)
+	level = 0.0
+	forced = -1.0
+	drift = 0.0
+	_drift_to = 0.0
+	_drift_for = 0.0
+
+
+func _exit_tree() -> void: # (the shaders' globals outlive the scene: leave the menu steady)
+	RenderingServer.global_shader_parameter_set(&"mind_fear", 0.0)
+	RenderingServer.global_shader_parameter_set(&"mind_drift", 0.0)
+
+
 func _process(delta: float) -> void:
+	_drift_for -= delta
+	if _drift_for <= 0.0:
+		_drift_to = 0.0
+	drift = move_toward(drift, _drift_to, delta * _drift_pace)
 	var t := _target()
 	level = move_toward(level, t, delta * (1.1 if t > level else 0.22))
 	beat = maxf(0.0, beat - delta * 5.0)

@@ -13,7 +13,7 @@ void vertex() {
 	dot_of(MODEL_MATRIX, p, n, sp);
 	v_b = 0.5 + 0.9 * cd.z * max(n.y * 0.5 + 0.5, 0.0);
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
-	vc.xy += VERTEX.xy * vec2(0.0016, 0.0035);
+	vc.xy += mind_move(p, TIME) + VERTEX.xy * vec2(0.0016, 0.0035);
 	POSITION = (cd.y > 1.5 && cd.y < 2.5) ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 

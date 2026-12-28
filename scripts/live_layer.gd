@@ -25,6 +25,13 @@ var _prints: Array = []  # each: {pos, yaw, t, life, tint, side}
 var _time := 0.0
 
 
+## Fear, on what you feel (as shaders/mind.gdshaderinc does it to the dots). Thought leaves this
+## alone: what is under your hands stays where it is.
+func shaken(fear: float) -> void:
+	var k := floorf(_time * 22.0)
+	position = Vector2(fposmod(sin(k * 12.9898) * 43758.5453, 1.0) - 0.5, fposmod(sin(k * 78.233) * 43758.5453, 1.0) - 0.5) * fear * 9.0
+
+
 ## peg = the wooden leg: a tighter, sharper ring with a hard bright point,
 ## instead of a shoe's wide, soft ring. `strength` < 1 when felt from a sealed room.
 func add_ripple(world_pos: Vector3, peg := false, tint := Color.WHITE, strength := 1.0) -> void:

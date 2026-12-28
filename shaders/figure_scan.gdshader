@@ -64,7 +64,7 @@ void vertex() {
 	}
 	vec4 vc = VIEW_MATRIX * vec4(at, 1.0);
 	float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125);
-	vc.xy += shake_of(cd.x) + VERTEX.xy * size;
+	vc.xy += shake_of(cd.x) + mind_sway(at, TIME) + VERTEX.xy * size;
 	vc.z += 0.004;
 	POSITION = (on && max(v_col.r, v_col.g) > 0.004) ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }

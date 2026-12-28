@@ -6,6 +6,7 @@ shader_type spatial;
 // INSTANCE_CUSTOM: three random numbers, and what it is (0 inside, 1 its edge, 2 a raised dot under
 // your finger, 3 a flat one).
 render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/mind.gdshaderinc"
 uniform mat4 stands;           // where it stands, how it is turned and how big it is
 uniform float t = 0.0;         // seconds, whatever the time in the story does
 uniform float come = 0.0;      // 0: its dots are still everywhere .. 1: a letter
@@ -87,6 +88,9 @@ void vertex() {
 	}
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	vec4 vw = VIEW_MATRIX * vec4(was, 1.0);
+	vec2 mind = mind_move(p, TIME);
+	vc.xy += mind;
+	vw.xy += mind;
 	float d = max(-vc.z, 0.05);
 	float size = max(0.0017, d * 0.00165) * (edge ? 1.65 : 1.05 + 1.0 * r.y * r.y);
 	if (cell) size = d * 0.0014;

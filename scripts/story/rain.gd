@@ -81,6 +81,7 @@ func _the_garden() -> void:
 	await _until(func(): return main.player.global_position.z > 7.0, 1.0e9)
 	# the one place where it makes no sound
 	_look(GRAVE + Vector3(0, 0.2, 0), 1.2)
+	main.fear.wander(0.9, 9.0, 0.35) # her mother is under there: it does not go in at once
 	await voice.say("n_neverleft")
 	await voice.say("r_didntleave")
 	if bot:
@@ -328,6 +329,7 @@ func _struck() -> void:
 	main._shock = 1.0
 	main.player.seated = true
 	await cinema.black(1.0, 0.12)
+	main.fear.wander(1.0, 6.0, 0.8) # (and your head is still ringing)
 	for c in _cars.duplicate():
 		_gone(c)
 	await _wait(1.0)
