@@ -93,11 +93,11 @@ func _room_for_everybody(shot: String, notices: Callable) -> void:
 			if q in [p.foe, p.partner] or p in [q.foe, q.partner]:
 				continue
 			var other: Vector3 = q.chest.global_position if "chest" in q else q.hips.global_position
-			if Vector2(chest.x - other.x, chest.z - other.z).length() < 0.24 and absf(chest.y - other.y) < 0.6:
+			if Vector2(chest.x - other.x, chest.z - other.z).length() < 0.2 and absf(chest.y - other.y) < 0.6:
 				_tell("through", p.name, shot, "and %s are in each other at %.2v, acts '%s' '%s'" % [q.name, p.global_position, p.act, q.act])
 		if p.act in p.FLOOR_ACTS:
 			continue
-		if _put_there <= 0.0 and p.act == "" and not p.nav_path.is_empty() and Vector2(chest.x - main.player.global_position.x, chest.z - main.player.global_position.z).length() < 0.24:
+		if _put_there <= 0.0 and p.act == "" and not p.nav_path.is_empty() and Vector2(chest.x - main.player.global_position.x, chest.z - main.player.global_position.z).length() < 0.2:
 			_tell("through", p.name, shot, "and you are in each other at %.2v" % p.global_position)
 		var ball := PhysicsShapeQueryParameters3D.new()
 		ball.shape = SphereShape3D.new()

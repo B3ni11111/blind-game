@@ -4,6 +4,8 @@
 //   node tools/test.mjs 100 --story=C:/shots --chapter=2 --speed=2 --only
 // With --headless it draws nothing at all: no pictures, but it shows whether everything runs, and
 // it leaves the graphics card to whoever is playing.
+// With --fps=145 (and --headless) every second of the game is exactly so many frames, however busy the
+// computer is: a hand that trembles only on a fast screen, or jumps only on a slow one, shows like that.
 // Prints what the game says, without the engine's own chatter and repeats, then `exit N`
 // (124 = it ran out of time and was stopped).
 import { spawn } from 'node:child_process';
@@ -17,7 +19,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const godot = [process.env.GODOT, join(homedir(), 'Downloads/Godot_v4.5.1-stable_win64.exe/Godot_v4.5.1-stable_win64.exe')]
 	.find((p) => p && existsSync(p)) ?? 'godot';
 const [seconds, ...all] = process.argv.slice(2);
-const flags = all.filter((f) => f !== '--headless');
+const flags = all.filter((f) => f !== '--headless' && !f.startsWith('--fps='));
+const exactly = all.find((f) => f.startsWith('--fps='))?.slice(6);
 const blind = all.includes('--headless') ? ['--headless'] : [];
 // (nothing to draw: as many frames as it takes for each of them to be 1/60 s of the game, however fast it runs)
 const speed = Number(flags.find((f) => f.startsWith('--speed='))?.slice(8) ?? 1);
@@ -29,7 +32,7 @@ const place = (n) => new Promise((done) => {
 });
 const slot = blind.length ? 0 : await place(0);
 // (it opens off the screen, without the focus, and then takes its place: menu.gd, `_little_window`)
-const game = spawn(godot, [...blind, '--path', root, '--audio-driver', 'Dummy', '--max-fps', `${fps}`, '--resolution', '640x360', '--position', '8000,8000', '--', ...flags, `--slot=${slot}`],
+const game = spawn(godot, [...blind, '--path', root, '--audio-driver', 'Dummy', ...(exactly ? ['--fixed-fps', exactly] : ['--max-fps', `${fps}`]), '--resolution', '640x360', '--position', '8000,8000', '--', ...flags, `--slot=${slot}`],
 	{ stdio: ['ignore', 'pipe', 'pipe'] });
 const said = new Set();
 for (const pipe of [game.stdout, game.stderr]) {

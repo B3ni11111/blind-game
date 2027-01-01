@@ -604,34 +604,78 @@ func _strayed(chair: Node3D) -> bool:
 	return (off - back * along).length() > 0.06 or along < -0.06 or along > 0.5 or home.basis.x.normalized().dot(chair.global_basis.x.normalized()) < 0.985
 
 
-## They fetch it: a hand on its back, and it comes along to where it belongs, pulled out a little.
+## They fetch it: behind its back, both hands on it, and it goes ahead of them to where it belongs (pulled out a
+## little). If something is in between, first to behind its place, and then straight in.
 func _brings_back(p: Node3D, chair: Node3D) -> void:
 	var home: Transform3D = chair.get_meta("home")
-	var back := (home.basis * (chair.get_meta("back") as Vector3)).normalized()
-	var to := Transform3D(home.basis, home.origin + back * (0.32 if p == father else 0.27))
+	var rest: Vector3 = chair.get_meta("back")
+	var out := (home.basis * rest).normalized()
+	var off: float = 0.3 + _wide(p)
+	var back := (chair.global_basis * rest).normalized()
 	p.own = chair
-	var beside: Vector3 = chair.global_position + ((p.global_position - chair.global_position) * Vector3(1, 0, 1)).normalized() * 0.55
-	if p.global_position.distance_to(beside) > 0.15:
-		await _walk(p, [beside], 1.0)
+	await _walk(p, [chair.global_position + back * off], 1.0)
 	_face(p, chair.global_position)
-	await _wait(0.3)
-	var right: bool = (chair.global_position - p.global_position).dot(p.global_basis.x) > 0.0
-	var rail: Vector3 = (chair.get_meta("back") as Vector3) * 0.21 + Vector3(0, 0.86, 0)
-	p.hold_at[right] = [[chair, rail], {"grip": 0.018, "tip": p.arms.fist(right, 0.016), "palm": Vector3.DOWN, "t": 0.35}]
-	await _wait(0.35)
-	var way := to.origin - chair.global_position
-	var seconds := clampf(way.length() / 0.8, 0.45, 2.4)
-	create_tween().tween_property(chair, "global_transform", to, seconds).set_trans(Tween.TRANS_SINE)
-	if way.length() > 0.2:
-		p.pace = clampf(way.length() / seconds / p.speed, 0.4, 1.6)
-		p.follow(PackedVector3Array([p.global_position + way]))
-	var left := seconds
-	while left > 0.0:
-		_sfx("chair_scrape", chair.global_position + Vector3(0, 0.3, 0), [chair], -4.0)
-		await _wait(minf(left, 0.5))
-		left -= 0.5
-	p.hold_at.erase(right)
+	await _wait(0.25)
+	var rail := rest * 0.21 + Vector3(0, 0.86, 0)
+	var across := Vector3.UP.cross(rest) # (from behind it: to the right)
+	for right in [true, false]:
+		p.hold_at[right] = [[chair, rail + across * (0.13 if right else -0.13)], {"grip": 0.018, "tip": p.arms.fist(right, 0.016), "palm": Vector3.DOWN, "t": 0.35}]
+	await _wait(0.38)
+	var to := home.origin + out * (0.32 if p == father else 0.27)
+	var stops := [to]
+	var q := PhysicsRayQueryParameters3D.create(chair.global_position + Vector3(0, 0.6, 0), to + Vector3(0, 0.6, 0), 1, [(chair as CollisionObject3D).get_rid()])
+	if not main.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		stops = [home.origin + out * 0.75, to]
+	for stop: Vector3 in stops:
+		var at: Vector3 = p.global_position
+		var from := chair.global_basis.orthonormalized()
+		var was := (from * rest).normalized()
+		var far := maxf(at.distance_to(stop + out * off), chair.global_position.distance_to(stop))
+		var seconds := clampf(far / 0.75, 0.45, 2.4)
+		create_tween().tween_method(func(k: float):
+			var b := was.slerp(out, k) if was.dot(out) > -0.98 else out
+			p.global_position = at.lerp(Vector3(stop.x, at.y, stop.z) + out * off, k)
+			p.rotation.y = atan2(b.x, b.z)
+			chair.global_transform = Transform3D(from.slerp(home.basis.orthonormalized(), k), Vector3(p.global_position.x, stop.y, p.global_position.z) - b * off), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE)
+		var left := seconds
+		while left > 0.0:
+			_sfx("chair_scrape", chair.global_position + Vector3(0, 0.3, 0), [chair], -4.0)
+			await _wait(minf(left, 0.5))
+			left -= 0.5
+	p.hold_at = {}
 	p.own = null
+
+
+func _wide(p: Node3D) -> float:
+	return p.WIDE.get(p.look, 0.13) * p.scale.x
+
+
+## To the front of their chair: past its side, and not through it. (`ahead`: where you look when you sit on it.)
+func _past_its_side(p: Node3D, chair: Node3D, ahead: Vector3) -> Array:
+	var c: Vector3 = chair.global_position
+	var across := ahead.cross(Vector3.UP)
+	var here: Vector3 = p.global_position - c
+	var side := here.dot(across)
+	var wide := 0.25 + _wide(p)
+	if here.dot(ahead) > 0.16 or (here.dot(ahead) > 0.0 and absf(side) > wide):
+		return []
+	var out := []
+	var s := 1.0 if side >= 0.0 else -1.0
+	if absf(side) < 0.12 and not _room_at(p, c + across * s * wide, chair):
+		s = -s
+	if absf(side) < wide * 0.9:
+		out.append(c + across * s * wide + ahead * minf(here.dot(ahead), -0.1))
+	out.append(c + across * s * wide + ahead * p.lap() * 0.9)
+	return out
+
+
+## Nobody else, and nothing, is there.
+func _room_at(p: Node3D, at: Vector3, but: Node3D = null) -> bool:
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = 0.15
+	ball.transform.origin = at + Vector3(0, 0.6, 0)
+	return main.get_world_3d().direct_space_state.intersect_shape(ball, 6).all(func(hit): return hit.collider == but or p.is_ancestor_of(hit.collider))
 
 
 # --- From one place to another ----------------------------------------------------
@@ -645,6 +689,8 @@ func _gets_up(p: Node3D, seconds := 1.25, db := 0.0) -> void:
 	var far := 0.0
 	p.hold_at = {}
 	p.legs.rooted = 0.0
+	if p.life:
+		p.life.hands_off()
 	if chair:
 		back = (chair.global_basis * (chair.get_meta("back") as Vector3)).normalized() # (they may have turned on it)
 		far = 0.36 if p == father else 0.27
@@ -693,7 +739,7 @@ func _sits_down(p: Node3D, seat: Vector3, face: Vector3, seconds := 1.2) -> void
 	if chair:
 		stand.y = chair.global_position.y
 	if p.global_position.distance_to(stand) > 0.05:
-		await _walk(p, [stand], 0.7)
+		await _walk(p, (_past_its_side(p, chair, ahead) if chair else []) + [stand], 0.7)
 	_face(p, p.global_position + ahead)
 	await _wait(0.5)
 	p.sit_down(here, seconds)

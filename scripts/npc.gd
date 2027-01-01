@@ -433,7 +433,7 @@ func _process(delta: float) -> void:
 			var move := _go_v * delta
 			if move.length() > to.length() and move.dot(to) > 0.0:
 				move = to
-			var step: Vector3 = move + _makes_way(delta) + _room_for(delta, 1.0)
+			var step: Vector3 = _past_them(move) + _makes_way(delta) + _room_for(delta, 1.0)
 			position += step
 			_into_chairs(step, delta)
 			_along_things(step, delta)
@@ -1070,11 +1070,13 @@ var _aside := 0.0
 const WIDE := {"father": 0.3, "danny": 0.125, "ruth": 0.145, "mother": 0.14, "mara": 0.12}
 const ON_THEIR_FEET := ["", "still", "hand", "fight"]
 
-func _room_for(delta: float, share: float) -> Vector3:
+const NEARLY := 0.06             # (m) so much before they touch they begin to give way
+
+## Whoever they touch now, or nearly: [who, the way out, how deep they are in each other (less than 0: not yet)].
+func _touching() -> Array:
+	var found := []
 	if act not in ON_THEIR_FEET:
-		return Vector3.ZERO
-	var out := Vector3.ZERO
-	var here := chest.global_position
+		return found
 	for o: Node3D in get_tree().get_nodes_in_group("bodies"):
 		if o == self or o.global_position.distance_squared_to(global_position) > 0.8 or not o.is_visible_in_tree():
 			continue
@@ -1085,17 +1087,40 @@ func _room_for(delta: float, share: float) -> Vector3:
 				continue
 			there = o.chest.global_position
 			wide = WIDE.get(o.look, 0.13) * o.scale.x
-		var off := (here - there) * Vector3(1, 0, 1)
+		var off := (chest.global_position - there) * Vector3(1, 0, 1)
 		var need: float = WIDE.get(look, 0.13) * scale.x + wide - off.length()
-		if need > 0.0:
-			var way := off.normalized() if off.length() > 0.02 else global_basis.x.normalized()
-			out += way * need
-			if "velocity" in o and _bump_wait <= 0.0: # (you)
-				var hard: float = -(o.velocity as Vector3).dot(way)
-				if hard > 0.6:
-					_bump_wait = 1.5
-					pushed(way, clampf(hard * 0.4, 0.3, 1.0), o)
-					bumped.emit(here - way * WIDE.get(look, 0.13) * scale.x, hard)
+		if need > -NEARLY:
+			found.append([o, off.normalized() if off.length() > 0.02 else global_basis.x.normalized(), need])
+	return found
+
+
+## Nobody walks into anybody: what is left of their step goes past them, on the side where they are already.
+func _past_them(move: Vector3) -> Vector3:
+	for t in _touching():
+		var way: Vector3 = t[1]
+		var into := -move.dot(way)
+		if into > 0.0:
+			var past := Vector3.UP.cross(way)
+			if past.dot(move) < 0.0:
+				past = -past
+			move += (way + past * 0.7) * into * minf(1.0 + t[2] / NEARLY, 1.0)
+	return move
+
+
+func _room_for(delta: float, share: float) -> Vector3:
+	var out := Vector3.ZERO
+	for t in _touching():
+		var o: Node3D = t[0]
+		var way: Vector3 = t[1]
+		if t[2] <= 0.0:
+			continue
+		out += way * t[2]
+		if "velocity" in o and _bump_wait <= 0.0: # (you)
+			var hard: float = -(o.velocity as Vector3).dot(way)
+			if hard > 0.6:
+				_bump_wait = 1.5
+				pushed(way, clampf(hard * 0.4, 0.3, 1.0), o)
+				bumped.emit(chest.global_position - way * WIDE.get(look, 0.13) * scale.x, hard)
 	if out == Vector3.ZERO:
 		return out
 	_crowd = 0.25
@@ -1225,7 +1250,7 @@ func _makes_way(delta: float) -> Vector3:
 		if o == self or not o.is_visible_in_tree() or o.global_position.y < -5.0 or ("act" in o and (o in [foe, partner, hand_to] or self in [o.foe, o.partner, o.hand_to])):
 			continue
 		var to: Vector3 = o.global_position - global_position
-		if absf(to.y) > 1.0 or goal.distance_to(o.global_position) < 0.95: # (it is them they are going to)
+		if absf(to.y) > 1.0 or (goal.distance_to(o.global_position) < 0.95 and goal.distance_to(global_position) < to.length() + 0.25): # (it is them they are going to)
 			continue
 		var far := to.dot(ahead)
 		var off := to.dot(right)

@@ -114,9 +114,8 @@ const END := Vector3(0, 0.13, 0.003) # of a fork, and near enough of a knife
 
 func _put_down_cutlery() -> void:
 	for c in [[_fork, _fork_home], [_knife, _knife_home]]:
-		if c[0]:
-			p.let_go(c[0])
-			c[0].global_transform = c[1]
+		if c[0] and p.has_thing(c[0]):
+			p.let_go(c[0], c[1])
 
 
 ## They sit at their own plate.
@@ -215,9 +214,14 @@ func jaw() -> float:
 ## The story wants this of them now (movements, as in the plans below). Then they go on being
 ## themselves, or stay like that if everyone holds.
 func act_out(steps: Array) -> void:
-	if _cup and p.has_thing(_cup) and not steps.any(func(s): return s.get("keep", false)):
-		put_cup_back()
 	_plan = steps.duplicate()
+	if _cup and p.has_thing(_cup) and not steps.any(func(s): return s.get("keep", false)): # (first it goes back, if that hand has to do something, or afterwards)
+		var back: Dictionary = _set_down_the_cup(-4.0)[0].merged({"t": 0.42}, true)
+		back.erase("look")
+		if steps.any(func(s): return s.has("l")):
+			_plan.push_front(back)
+		else:
+			_plan.append(back)
 	_step = {}
 	_ended = true
 	_ordered = true
@@ -338,8 +342,29 @@ func _drop_it(delta: float) -> void:
 
 
 func put_cup_back() -> void:
-	p.let_go(_cup)
-	_cup.global_transform = Transform3D(Basis(), _cup_home)
+	p.let_go(_cup, Transform3D(Basis(), _cup_home))
+
+
+## They are about to get up: what they have in their hands goes back to where it was.
+func hands_off() -> void:
+	var s := {"t": 0.34}
+	if _cup and p.has_thing(_cup):
+		s.merge({"l": {"put": [_cup, Transform3D(Basis(), _cup_home)]}, "hit": ["cup", -4.0, "cup"]})
+	elif _knife and p.has_thing(_knife):
+		s["l"] = {"put": [_knife, _knife_home]}
+	if _fork and p.has_thing(_fork):
+		s["r"] = {"put": [_fork, _fork_home]}
+		s.merge({"hit": ["fork", -6.0, "r"]})
+	if s.size() == 1:
+		return
+	s["go"] = func():
+		if _cup and p.has_thing(_cup):
+			put_cup_back()
+		_put_down_cutlery()
+	_plan = [s]
+	_step = {}
+	_ended = true
+	_ordered = true
 
 
 # --- Hands --------------------------------------------------------------------

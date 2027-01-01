@@ -214,10 +214,27 @@ func _goes(delta: float) -> void:
 	var k := 1.0 - exp(-delta * (9.0 if input != Vector2.ZERO else 12.0))
 	velocity.x = lerpf(velocity.x, dir.x * speed, k)
 	velocity.z = lerpf(velocity.z, dir.z * speed, k)
+	_against_people()
 	move_and_slide()
 	if reach_to == null: # (you know what you are leaning on)
 		_walk_into(dir * speed)
 		_feel_bumps(delta, dir * speed)
+
+
+## A body you walk into gives way (npc.gd `_room_for`), but it does not let you through: you go as fast as it
+## goes, or past it.
+func _against_people() -> void:
+	for o: Node3D in get_tree().get_nodes_in_group("bodies"):
+		if not ("chest" in o and "act" in o) or not o.is_visible_in_tree() or o.act in o.FLOOR_ACTS or o.act == "dead" or absf(o.global_position.y - global_position.y) > 1.0:
+			continue
+		var off: Vector3 = (global_position - (o.chest as Node3D).global_position) * Vector3(1, 0, 1)
+		var deep: float = o.WIDE.get(o.look, 0.13) * o.scale.x + 0.13 - off.length()
+		if deep <= -o.NEARLY or off.length() < 0.02:
+			continue
+		var way := off.normalized()
+		var into := -(velocity * Vector3(1, 0, 1)).dot(way)
+		if into > 0.0:
+			velocity += way * into * minf(1.0 + deep / o.NEARLY, 1.0)
 
 
 ## Walking where you are taken: your own steps, your own head, not your own will.

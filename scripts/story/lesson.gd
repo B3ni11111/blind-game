@@ -506,7 +506,7 @@ func _the_window() -> void:
 	_look(_head(she), 1.0)
 	await voice.say("t_window")
 	_after(she, func(): return she.nav_path.is_empty(), 7.0)
-	await _walk(she, [Vector3(61.0, 0, 7.15), Vector3(64.9, 0, 7.2)], 1.25)
+	await _walk(she, [Vector3(62.15, 0, 5.1), Vector3(62.2, 0, 6.9), Vector3(64.9, 0, 7.2)], 1.35) # (round the front of her desk)
 	_face(she, School.VENT + Vector3(-0.3, 0, 0))
 	var vent := _prop("ClassVent")
 	she.hold_at = {true: [[vent, Vector3(-0.35, 0.03, -0.03)], {"grip": "cup", "tip": she.arms.tips(true)}]} # (it goes where the window goes)
