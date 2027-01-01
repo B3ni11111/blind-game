@@ -25,7 +25,12 @@
 - **2026-12-27 Where nobody can hear a knock** (cars, rain) the children talk with tongue clicks: two quick ones, all clear.
 - **2026-12-27 Your mind is in the picture** (`rules.md`, "Your body"): `shaders/mind.gdshaderinc` moves every dot by two global shader parameters that `main.gd` sets from `fear.gd`. A scene calls `main.fear.startle` (the stings do it themselves) or `main.fear.wander`.
 
+- **2027-01-01 Real before pretty.** "Make it feel real" became eight things that can be measured (they are in `rules.md`, "The house" and "Your body"): nothing goes through anything, things have laws of their own, eyes on a neck, people with weight. Left out on purpose: motion capture, single fingers, cloth.
+
 ## Gotchas
+
+- **A joint is a turn and nothing else.** Setting `global_basis` from products of other bases, or `quaternion` / `rotation` on a node that already has a little scale, keeps the error, and next frame it is bigger: after a minute a hand was 700 times too long, then not a number. Write `basis` from a quaternion, or orthonormalized (`clear.gd::_bend`, `arms.gd::_bend`).
+- What a body does to your eyes is worked out in physics ticks and shown in between; `physics_jitter_fix` is 0 for that reason.
 
 - Members typed as a base class lose script properties: type them with the preloaded script. `var x := untyped` is a parse error.
 - `SurfaceTool` triangles are clockwise seen from outside. MultiMesh buffer: 12 floats row-major transform + 4 custom.

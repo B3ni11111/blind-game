@@ -31,6 +31,7 @@ class Leg:
 	var from := Vector3.ZERO
 	var from_yaw := 0.0
 	var k := 1.0                   # how much of its step is done (1: it stands)
+	var begin := 0.0               # the first step from where they stood is a short one: it begins here
 	var secs := 0.3                # how long a step that is not a stride takes
 	var high := 0.0                # off the ground
 	var pitch := 0.0               # the heel up (< 0), the toes up (> 0)
@@ -94,7 +95,14 @@ func plant(here: Transform3D, seconds: float) -> void:
 func set_off() -> void:
 	var ahead := -who.global_basis.z
 	var first := r if (r.at - l.at).dot(ahead) < 0.0 else l
-	who._phase = PI * 0.5 + TAU * (LIFT - 0.02) - (PI if first.right else 0.0)
+	for g: Leg in [r, l]:
+		if g.k < 1.0: # (in the air already: it goes on from there, or is down in a moment, and the other one goes)
+			first = g if g.k < 0.6 else (l if g.right else r)
+			g.from = g.at
+			g.from_yaw = g.yaw
+			g.k = 0.0001 if g.k < 0.6 else 1.0
+	first.begin = 0.4
+	who._phase = PI * 0.5 + TAU * (LIFT + (first.begin - 0.02) * (1.0 - LIFT)) - (PI if first.right else 0.0)
 	who._last_strike = int(floor((who._phase - PI * 0.5) / PI))
 
 
@@ -135,24 +143,29 @@ func tread(delta: float, moving: bool, left := 100.0) -> void:
 	_was = now
 	if moving:
 		_stride(delta, me, yaw, left)
-	else:
-		_shuffle(delta, me, yaw, big)
+	else: # (they turn: a foot that is lifted now comes down where they will stand by then, and not where they will stand in the end)
+		var soon: float = clampf(who._turn_v * 0.15, -0.6, 0.6) if absf(who._turn_v) > 0.5 else who._lag - clampf(who._lag, -0.7, 0.7)
+		_shuffle(delta, Transform3D(Basis(Vector3.UP, soon) * me.basis, now), yaw + soon, big)
 
 
-func _stride(_delta: float, me: Transform3D, yaw: float, left: float) -> void:
+func _stride(delta: float, me: Transform3D, yaw: float, left: float) -> void:
 	var length: float = who.speed * who.step_interval
 	var cycle: float = 2.0 * who.step_interval / who.pace
 	var back: bool = who.backwards
-	var way := _vel.normalized() if _vel.length() > 0.05 else -me.basis.z.normalized() * (-1.0 if back else 1.0)
 	for g: Leg in [r, l]:
 		var at := fposmod((who._phase - PI * 0.5) / TAU + (0.5 if g.right else 0.0), 1.0)
 		var u := (at - LIFT) / (1.0 - LIFT)
 		if back:
 			u = 1.0 - u if u > 0.0 else -1.0
+		if u > 0.0 and g.begin > 0.0:
+			u = maxf((u - g.begin) / (1.0 - g.begin), 0.0)
+			if u == 0.0: # (any moment now)
+				continue
 		if u <= 0.0: # on the ground
 			if g.k < 1.0:
 				g.k = 1.0
-			g.high = 0.0
+			g.begin = 0.0
+			g.high = maxf(g.high - delta * 0.3, 0.0)
 			g.out = 0.0
 			var rolls := smoothstep(0.42, LIFT, at) if not back else 0.0
 			g.pitch = 0.0 if g.wood else lerpf(0.3 * (1.0 - smoothstep(0.0, 0.1, at)), -0.75, rolls)
@@ -161,15 +174,16 @@ func _stride(_delta: float, me: Transform3D, yaw: float, left: float) -> void:
 			g.from = g.at
 			g.from_yaw = g.yaw
 		g.k = clampf(u, 0.0, 0.999)
-		var ahead := minf(_vel.length() * (1.0 - u) * (1.0 - LIFT) * cycle + length * 0.54, left + 0.02)
-		var to := _on_the_ground(me * g.under + way * ahead, me.basis.get_scale().x)
+		var ahead := minf(_vel.length() * (1.0 - u) * (1.0 - g.begin) * (1.0 - LIFT) * cycle + length * (0.54 if g.begin == 0.0 else 0.4), left + 0.02)
+		var there: Transform3D = who.further(ahead) # (round the corner, if there is one)
+		var to := _on_the_ground(there * g.under, me.basis.get_scale().x)
 		var e := smoothstep(0.0, 1.0, u)
 		g.at = g.from.lerp(to, lerpf(u, e, 0.7))
 		g.at.y = _over_the_edge(g.from.y, to.y, u)
 		_past_the_other(g, me)
-		g.yaw = lerp_angle(g.from_yaw, yaw, e)
+		g.yaw = lerp_angle(g.from_yaw, there.basis.get_euler().y, e)
 		var arc := sin(PI * u)
-		g.high = (0.022 if g.wood else 0.05 * who._hip_y) * arc
+		g.high = maxf((0.022 if g.wood else 0.05 * who._hip_y) * arc, g.high - delta * 0.3)
 		g.out = (0.09 if g.wood else 0.0) * arc
 		g.pitch = 0.0 if g.wood else (lerpf(-0.75, 0.3, smoothstep(0.0, 0.75, u)) if not back else -0.3 * arc)
 
@@ -244,6 +258,13 @@ func _past_the_other(g: Leg, me: Transform3D) -> void:
 		g.at += me.basis.x * (g.s * need)
 
 
+## How much lower the hips are when a heel comes down, at a full step, than when they go over that leg.
+func dip() -> float:
+	var flat: float = who.speed * who.step_interval * 0.54 / who.scale.x
+	var long := (l.thigh + l.shin) * 0.996
+	return maxf(who._hip_y * 0.97 - (sqrt(maxf(long * long - flat * flat, long * long * 0.5)) + l.sole - l.hip.position.y), 0.0)
+
+
 ## How high the hips can be at most, so that the leg in front still reaches the ground.
 func room() -> float:
 	var inv := who.global_transform.affine_inverse()
@@ -253,7 +274,7 @@ func room() -> float:
 		if to.z > 0.0: # (behind them: there the heel comes up)
 			continue
 		var long := (g.thigh + g.shin) * 0.996
-		var flat := Vector2(to.x, to.z).length() * smoothstep(0.55, 1.0, g.k)
+		var flat := Vector2(to.x, to.z).length() * sin(PI * 0.5 * clampf((g.k - 0.45) / 0.55, 0.0, 1.0)) # (they come down onto it, and do not drop)
 		var up := sqrt(maxf(long * long - flat * flat, long * long * 0.5))
 		most = minf(most, up + (0.0 if g.wood else g.sole) + to.y + (g.high if air > 0.001 else 0.0) - g.hip.position.y)
 	return most
@@ -267,7 +288,7 @@ func solve() -> void:
 	for g: Leg in [r, l]:
 		var from := inv * g.hip.global_position
 		var ground := inv * g.at
-		var turn := Basis(Vector3.UP, clampf(angle_difference(who.global_rotation.y, g.yaw), -1.2, 1.2))
+		var turn := Basis(Vector3.UP, who._lag + clampf(angle_difference(who.global_rotation.y + who._lag, g.yaw), -1.2, 1.2))
 		var big := me.basis.get_scale().x
 		ground.y += g.high / big
 		ground.x += g.s * g.out

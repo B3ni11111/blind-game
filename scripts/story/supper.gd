@@ -414,8 +414,9 @@ func _spilled(at: Vector3, times: int) -> void:
 		if _full.is_empty():
 			return
 		var cloth := _prop("WetCloth")
-		cloth.global_position = danny.hand_r.global_position
-		danny.hold(cloth, true, {"at_once": true})
+		await _out_of_pocket(danny, cloth, true, 0.35) # (he always has one)
+		if _full.is_empty():
+			return
 		var way := Array(main.stalker.way(danny.global_position, floor_at))
 		way.resize(maxi(way.size() - 1, 0))
 		way.append(floor_at + (danny.global_position - floor_at).normalized() * 0.55)

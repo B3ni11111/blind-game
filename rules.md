@@ -150,6 +150,9 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 
 - Two floors: living room (with the hearth and his armchair), hallway, kitchen, laundry, back hall, bathroom, study, bedroom, workshop, and upstairs a corridor, landing, guest room (yours), bathroom, kids' room, storage, the father's room and Ruth's. In front of it the garden: porch, path, swing, their mother's car, the gate. Far away from it: the school corridor with its storeroom and a classroom, and the room all this is told from.
 - Objects make physical sense: everything rests on something, hangs from a wall, or is mounted on a ceiling. Nothing floats and there is no random clutter.
+- **Nothing goes through anything.** Not a hand through a table, not an elbow through a belly, not a person through a chair. What is in the way is gone round, or it gives, or it stops you.
+- **Things have laws of their own.** From the moment nobody holds it, a thing has only its weight: it falls, knocks, tips over, rolls, drops down the stairs, and stays the way it has come to lie. A mug ends on its side, a ball runs off, a coin rings and falls over, a plate breaks. Every knock on the way is as loud as it is hard, and *he* hears it. What hangs from a hand swings.
+- **You move the furniture that can be moved.** Walk into a chair and it gives way, scrapes, and is heard. A door stops at whoever stands in it, and pushes what stands behind it along.
 - The house is not silent: TV, fan, fridge, clock, dripping tap, washing machine. They all show (rule 1) and help you orient.
 - Two of the stairs creak: the fourth and the ninth.
 
@@ -165,7 +168,9 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 
 - **You are a child: your eyes are 1.2 m above the floor**, as high as Danny's. Everybody else looks down at you.
 - **You walk slowly and carefully** (about 1.5 m/s). **Shift runs** (3.3 m/s): fast, but loud.
-- The view is a head on a body: it **dips and sways with each step**, leans a little when you turn, and takes a moment to get going and to stop.
+- The view is a head on a neck, on a body that has weight: it **dips and sways with each step** while your eyes stay on what is ahead, it leans into a turn, takes a moment to get going and swings on when you stop. Every stair lifts you, and after running you breathe hard. Backwards and sideways you are slower. ("Shaking" in the settings takes all of it away.)
+- **Everybody has weight.** They lean into setting off, swing on after stopping, go round corners in a curve, look where they are about to turn, and turn on the spot in small steps. Their feet stand on what is under them, and do not slide.
+- **People make room.** You are not solid to them and they are not solid to you, but nobody stands in anybody: they step aside, and whoever you run into sways, and looks at you.
 - **Your own footsteps are heard and seen**: a soft bump and a faint ripple at your feet when you walk, louder and stronger when you run.
 - **Fear follows how close the bad person is.** Nothing beyond about 9 m; most of it comes in the last few metres; full when he is a step away. A wall, a closed door or a floor between you takes some of it off. It is worse while he is coming for a sound. It rises quickly and settles slowly.
 - **Your heartbeat** starts when he is near and speeds up as he closes in (about 62 to 150 beats a minute).

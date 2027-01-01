@@ -194,7 +194,7 @@ func _the_telephone() -> void:
 	_look(_head(ruth), 0.6)
 	await voice.say("r_phone")
 	ruth.foot_sound = "step_soft"
-	_walk(ruth, [Vector3(10.0, 0, 0), Vector3(11.2, 0, 1.4), Vector3(12.0, 0, 3.8), Vector3(14.8, 0, 3.9)], 1.25)
+	_walk(ruth, [Vector3(10.0, 0, 0), Vector3(10.62, 0, 0.9), Vector3(10.75, 0, 2.6), Vector3(12.0, 0, 3.8), Vector3(14.8, 0, 3.9)], 1.25) # (round the chair in the kitchen)
 	main.release_player()
 	cinema.bars(false)
 	may_use = true

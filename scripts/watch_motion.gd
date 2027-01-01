@@ -24,6 +24,8 @@ var _film_left := 0.0
 var _next := 0.0
 var _known := {}
 var law := false
+var _long := 0.0                 # how long this frame really was
+var _smelt := {}                 # smell -> where its thing was a frame ago
 
 
 func _ready() -> void:
@@ -36,6 +38,7 @@ func _process(delta: float) -> void:
 	if out:
 		_write_motion("%d %s" % [main.chapter, shot] if main.story else "")
 	if law and main.story:
+		_long = delta
 		_keep_the_law(minf(delta, 0.2), shot)
 	if poses == null:
 		return
@@ -139,7 +142,7 @@ func _keep_the_law(dt: float, shot: String) -> void:
 			if here and was[2]:
 				if by > maxf(0.3, 7.0 * dt) and (notices.call(at, NEAR) or notices.call(was[0], NEAR)):
 					_tell("jump", p.name, shot, "%.1f m, %.1f m from you, act '%s'" % [by, cam.distance_to(at), p.act])
-				elif turned > maxf(0.45, 10.0 * dt) and not p.act in p.FLOOR_ACTS and notices.call(at, NEAR):
+				elif turned > maxf(0.45, 10.0 * _long) and not p.act in p.FLOOR_ACTS and absf(ahead.normalized().y) < 0.8 and notices.call(at, NEAR):
 					_tell("spin", p.name, shot, "%d degrees, %.1f m from you, act '%s'" % [rad_to_deg(turned), cam.distance_to(at), p.act])
 			elif here and notices.call(at, 7.0):
 				_tell("appears", p.name, shot, "%.1f m from you" % cam.distance_to(at))
@@ -186,7 +189,11 @@ func _keep_the_law(dt: float, shot: String) -> void:
 		if is_instance_valid(t.obj) and not t.obj.has_meta("door") and cam.distance_to(t.obj.global_position) > 2.4:
 			_tell("shown", t.obj.name, shot, "touched, but %.1f m from you" % cam.distance_to(t.obj.global_position))
 	for s in ears._sources:
-		if s.smell and s.haze.visible and (not is_instance_valid(s.of) or s.of.global_position.distance_to(s.pos) > 0.05):
+		# (a smell is put where its thing is at the very end of a frame, main.gd::_last: this looks at the last one)
+		var was: Vector3 = _smelt.get(s, Vector3.INF)
+		if s.smell and is_instance_valid(s.of):
+			_smelt[s] = s.of.global_position
+		if s.smell and s.haze.visible and (not is_instance_valid(s.of) or minf(s.of.global_position.distance_to(s.pos), was.distance_to(s.pos)) > 0.05):
 			_tell("smell", s.of.name if is_instance_valid(s.of) else "nothing", shot, "%.1f m away from what smells" % (s.of.global_position.distance_to(s.pos) if is_instance_valid(s.of) else 0.0))
 	for p in get_tree().get_nodes_in_group("puffs"):
 		if p._streams and not p._going and not p.has_meta("smoke") and (p.of == null or not is_instance_valid(p.of) or p.of.global_position.y < -5.0):

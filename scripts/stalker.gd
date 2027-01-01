@@ -205,10 +205,14 @@ func _open_doors() -> void:
 func _through(door: Vector3) -> bool:
 	var a := Vector2(npc.global_position.x, npc.global_position.z)
 	var d := Vector2(door.x, door.z)
-	for i in range(npc._nav_i, mini(npc._nav_i + 4, npc.nav_path.size())):
+	var far := 0.0
+	for i in range(npc._nav_i, npc.nav_path.size()):
 		var b := Vector2(npc.nav_path[i].x, npc.nav_path[i].z)
 		if Geometry2D.get_closest_point_to_segment(d, a, b).distance_to(d) < 0.32:
 			return true
+		far += a.distance_to(b)
+		if far > 2.0:
+			break
 		a = b
 	return false
 

@@ -37,6 +37,7 @@ mind_drift={
 
 [physics]
 
+common/physics_jitter_fix=0.0
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/simulation/penetration_slop=0.004
 jolt_physics_3d/simulation/speculative_contact_distance=0.008

@@ -98,7 +98,7 @@ func go(delta: float) -> void:
 		return
 	_t += delta
 	_n += 1
-	var me := who.global_transform
+	var me: Transform3D = who.arms.space()
 	var cam := who.get_viewport().get_camera_3d()
 	var near := on and who.visible and me.origin.y > -10.0 and cam != null and me.origin.distance_squared_to(cam.global_position) < FAR * FAR
 	for s in _arms:
@@ -390,10 +390,15 @@ static func _bend(m: RefCounted, from: Vector3, elbow: Vector3, wrist: Vector3, 
 	var e := _knee(from, a, b, wrist_to, elbow_to, elbow)
 	var to := wrist_to - from
 	to = from + to.normalized() * clampf(to.length(), absf(a - b) + 0.02, (a + b) * 0.998)
-	var one := _arc(elbow - from, e - from)
-	m.sh.global_basis = Basis(one) * m.sh.global_basis
-	m.el.global_basis = Basis(_arc(one * (wrist - elbow), to - e)) * m.el.global_basis
-	m.ha.global_basis = hand
+	# (Turned, and nothing else. Whatever is not quite a turn would be there again in the next frame, and a
+	# little bigger: after a minute their hand was as big as the house.)
+	var up: Basis = (m.sh.get_parent() as Node3D).global_basis.orthonormalized()
+	var one := Basis(_arc(elbow - from, e - from))
+	var s: Basis = one * m.sh.global_basis.orthonormalized()
+	var f: Basis = Basis(_arc(one * (wrist - elbow), to - e)) * one * m.el.global_basis.orthonormalized()
+	m.sh.basis = (up.transposed() * s).orthonormalized()
+	m.el.basis = (s.transposed() * f).orthonormalized()
+	m.ha.basis = (f.transposed() * hand.orthonormalized()).orthonormalized()
 
 
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:

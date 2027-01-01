@@ -733,6 +733,7 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 	p.add_to_group("bodies")
 	p.add_to_group("people") # the scanner freezes them at the click and outlines them
 	p.meets.connect(_gives_way.bind(false))
+	p.bumped.connect(_on_bump_somebody.bind(p))
 	if testing:
 		p.blocked.connect(func(by: String, there: bool): print("BLOCKED %s by %s at %s, %s (%d after %s)" % [p.name, by, p.global_position.snappedf(0.01), "near enough" if there else "goes through it", chapter, story.last_shot if story else ""]))
 	add_child(p)
@@ -746,14 +747,14 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 
 
 ## Your own footstep: heard, and seen as a faint ripple at your feet (running: louder, wider).
-func _on_own_step(pos: Vector3, running: bool) -> void:
+func _on_own_step(pos: Vector3, running: bool, soft := false) -> void:
 	if pos.z > 3.2 and house.room_at(pos + Vector3(0, 0.5, 0)) in ["outside", "pavement", "street"]: # the wet path
-		law.happen("step_out", pos, {"db": -2.0 if running else -7.0})
-		live.add_ripple(pos, false, Color.WHITE, 0.6)
+		law.happen("step_out", pos, {"db": -2.0 if running else (-13.0 if soft else -7.0)})
+		live.add_ripple(pos, false, Color.WHITE, 0.3 if soft else 0.6)
 		return
 	noise_was = "YOU RUNNING" if running else "YOUR STEPS"
-	law.happen("step_own", pos, {"db": 10.0 if running else 0.0, "noise": 9.0 if running else 2.5})
-	live.add_ripple(pos, false, Color.WHITE, 1.0 if running else 0.75)
+	law.happen("step_own", pos, {"db": 10.0 if running else (-7.0 if soft else 0.0), "noise": 9.0 if running else (1.2 if soft else 2.5)})
+	live.add_ripple(pos, false, Color.WHITE, 1.0 if running else (0.4 if soft else 0.75))
 	if running and randf() < 0.25:
 		law.happen("creak", pos, {"db": -4.0})
 	scanner.add_touch(pos, 0.75 if running else 0.6, 1.3) # you feel the floor where you step
@@ -794,6 +795,12 @@ func _on_bump(pos: Vector3, into: Node) -> void:
 	if into and into.is_in_group("interactive"):
 		live.touch(into, 1.0)
 	law.happen("bump", pos, {"parts": [into] if into and into.is_in_group("interactive") else [], "noise": 3.0})
+
+
+## You walked into somebody: cloth on cloth, and both of you give a little (npc.gd::pushed).
+func _on_bump_somebody(at: Vector3, hard: float, _who: Node3D) -> void:
+	law.happen("cloth", at, {"db": 3.0 + 2.0 * minf(hard, 2.0), "noise": 1.5})
+	player.head.jolt(clampf(hard * 0.22, 0.12, 0.45))
 
 
 ## The reaching hand: within arm's reach of a wall or furniture (where you face), your hand
@@ -870,6 +877,7 @@ func _on_struck(pos: Vector3, fist: bool, who: Npc) -> void:
 
 var click_player: AudioStreamPlayer
 var _shock := 0.0               # the jolt of the bad person's last step (0..1), dies away quickly
+var _shock_was := 0.0
 var _touch := 0.0               # how firmly the reaching hand is on a surface (0..1)
 var _touch_pos := Vector3.ZERO
 var tv_player: AudioStreamPlayer3D
@@ -1491,13 +1499,16 @@ func _process(delta: float) -> void:
 		scanner.start_fade(true)
 	_update_reach(delta)
 	# fear shows: the dots shake and the edges of the view close in, pulsing with your heart
+	if _shock > _shock_was: # (and it goes right through you)
+		player.head.jolt(_shock)
 	_shock = maxf(0.0, _shock - delta * 3.5)
+	_shock_was = _shock
 	var afraid := maxf(smoothstep(0.35, 1.0, fear.level), _shock * 0.9)
 	scanner.set_tremble(afraid)
 	RenderingServer.global_shader_parameter_set(&"mind_fear", afraid) # (every dot there is: mind.gdshaderinc)
 	RenderingServer.global_shader_parameter_set(&"mind_drift", fear.drift)
 	live.shaken(afraid)
-	player.camera.v_offset = -_shock * 0.012 * float(Settings.now.shake) if _ending == "" else player.camera.v_offset
+	player.head.afraid = afraid
 	_vignette.set_shader_parameter("fear", smoothstep(0.3, 1.0, fear.level))
 	_vignette.set_shader_parameter("beat", fear.beat)
 	if _ending != "":

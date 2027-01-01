@@ -142,6 +142,8 @@ func _the_axe() -> void:
 	await _the_struggle()
 
 
+var _round: Tween
+
 ## Chest to chest, and round each other: he gives a step, and then she does.
 func _they_grapple() -> void:
 	father.foe = ruth
@@ -156,8 +158,8 @@ func _they_grapple() -> void:
 	var c1 := end - (end - FIGHT_HEAD).normalized() * 0.36
 	var a0 := atan2(off.z, off.x)
 	var a1 := a0 + fposmod(atan2(end.z - c1.z, end.x - c1.x) - a0, TAU)
-	var tw := create_tween()
-	tw.tween_method(func(k: float):
+	_round = create_tween()
+	_round.tween_method(func(k: float):
 		var a := lerpf(a0, a1, clampf(k + 0.05 * sin(k * 19.0) * (1.0 - k), 0.0, 1.0))
 		var c := c0.lerp(c1, k)
 		var r := lerpf(off.length(), 0.36, minf(k * 6.0, 1.0))
@@ -188,6 +190,8 @@ const FIGHT_ALONG := Vector3(-0.96, 0, -0.29)
 
 
 func _on_the_floor(seconds: float) -> void:
+	if _round:
+		_round.kill() # (else it has them on their feet again)
 	var side := Vector3.UP.cross(FIGHT_ALONG)
 	var at := [[ruth, FIGHT_HEAD + FIGHT_ALONG * 0.64, FIGHT_ALONG, "down"], [father, _where_he_kneels(), -side, "pin"]]
 	ruth.foe = father

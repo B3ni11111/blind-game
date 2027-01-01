@@ -55,8 +55,8 @@ func goes_along(delta: float) -> void:
 	_t += delta
 	_room = lerpf(_room, room, 1.0 - exp(-delta * 9.0))
 	figure._touch_until = figure._clock + 1.0
-	basis = Basis(Vector3.UP, cam.global_rotation.y)
-	position = cam.global_position - basis * EYES
+	basis = Basis(Vector3.UP, pl.global_rotation.y)
+	position = pl.neck.to_global(Vector3(0, pl.Head.NECK.y, 0)) - basis * Vector3(0, EYES.y, 0) # (your body does not go along when you only look down)
 	_hang()
 	var two: bool = things.any(func(t): return t.how.kind == "lead")
 	var to: Variant = null

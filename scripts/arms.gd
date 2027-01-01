@@ -48,6 +48,7 @@ class Arm:
 	var led := false               # ...and did in the last one
 	var just := false              # the place has only just changed: how fast it moves will show in the next frame
 	var tip := Vector3.ZERO        # what of the hand it is that has to get there (hand space)
+	var reach := Vector3.ZERO      # from the wrist to there, the way the hand is turned (see _bend)
 	var p := Vector3.ZERO          # where that is now, how fast it goes, and how fast that changes
 	var v := Vector3.ZERO
 	var acc := Vector3.ZERO
@@ -65,6 +66,7 @@ class Arm:
 	var swing := Quaternion.IDENTITY # the wrist bends
 	var drag := Vector2.ZERO
 	var hb := Basis()              # how the hand is held, in the person's space
+	var hq := Quaternion.IDENTITY  # ...without the trailing
 	var lift := Vector3.ZERO       # the shoulder goes with it
 	var grip := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
 	var kept: Array = []           # how the fingers are while it holds something (held.gd)
@@ -73,6 +75,7 @@ class Arm:
 
 var who: Node3D
 var tempo := 1.0                 # how long they take for everything
+var lag := 0.0                   # how far the body still has to turn to face where they face (npc.gd)
 var belly := 0.0                 # what the elbows have to go round
 var size := 1.0                  # of the hand
 var r := Arm.new()
@@ -151,13 +154,9 @@ func snap() -> void:
 	_cut = true
 
 
-## They have been told to face somewhere else, and the body has not turned yet: the hands stay where they are.
-func turned(by: float) -> void:
-	var b := Basis(Vector3.UP, -by)
-	for m: Arm in [r, l]:
-		for k in ["p", "v", "acc", "goal", "goal_v", "off", "off_v", "bow", "pole"]:
-			m.set(k, b * (m.get(k) as Vector3))
-		m.hb = b * m.hb
+## The body as it stands now, which is not always where they face: this is what elbows go by.
+func space() -> Transform3D:
+	return who.global_transform * Transform3D(Basis(Vector3.UP, lag), Vector3.ZERO)
 
 
 ## The fingers stay like this, and the hand turns like this, for as long as it holds something.
@@ -184,7 +183,7 @@ func brace(delta: float) -> void:
 	var add := Vector3.ZERO
 	var low := 0.0
 	if who.act in ["", "sit", "hand", "kneel"]:
-		var inv := who.global_transform.affine_inverse()
+		var inv := space().affine_inverse()
 		for m: Arm in [r, l]:
 			if not m.asked or m.how.get("stay", false):
 				continue
@@ -220,8 +219,7 @@ func solve(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	delta = minf(delta, 0.1)
-	var me := who.global_transform
-	var inv := me.affine_inverse()
+	var inv := space().affine_inverse()
 	var chest: Basis = (inv.basis * who.chest.global_basis).orthonormalized()
 	_arm(r, delta, inv, chest)
 	_arm(l, delta, inv, chest)
@@ -246,12 +244,14 @@ func _arm(m: Arm, dt: float, inv: Transform3D, chest: Basis) -> void:
 			m.p = hang
 			m.goal = hang
 			m.tip = Vector3.ZERO
+			m.reach = Vector3.ZERO
 			m.led = false
 			m.loose = 1.0
 			m.lift = m.lift.lerp(Vector3.ZERO, 1.0 - exp(-dt * 8.0))
 			m.twist = 0.0
 			m.swing = Quaternion.IDENTITY
 			m.hb = (inv.basis * m.ha.global_basis).orthonormalized()
+			m.hq = m.hb.get_rotation_quaternion()
 			m.pole = (inv * m.el.global_position - inv * m.sh.global_position).normalized()
 			_fingers(m, NOTHING, dt)
 			return
@@ -259,12 +259,13 @@ func _arm(m: Arm, dt: float, inv: Transform3D, chest: Basis) -> void:
 	var tip: Vector3 = how.get("tip", Vector3.ZERO)
 	if tip != m.tip:
 		m.p += m.hb * (tip - m.tip)
+		m.reach += m.hb * (tip - m.tip)
 		m.tip = tip
 	var goal := inv * _where(m.place) if led else hang
 	var moved := goal - m.goal
 	var fresh: bool = led != m.led or how.get("new", false) or _cut
-	if not fresh and not m.just and not how.get("glue", false):
-		fresh = (moved - m.goal_v * dt).length() > maxf(0.004, 14.0 * dt * dt)
+	if not fresh and not m.just: # (a fist is fast, but even what moves by itself is not all at once somewhere else)
+		fresh = (moved - m.goal_v * dt).length() > (0.06 + 14.0 * dt if how.get("glue", false) else maxf(0.004, 14.0 * dt * dt))
 	if fresh:
 		_set_out(m, goal, how, led, inv)
 		if how.has("new"): # (it is new only once)
@@ -302,7 +303,7 @@ func _set_out(m: Arm, goal: Vector3, how: Dictionary, led: bool, inv: Transform3
 		t = maxf(m.left, t * 0.8)
 	var edge := Vector3.ZERO # (there is a table in between: over its edge)
 	if not _cut:
-		edge = inv.basis * who.clear.way_round(m, who.global_transform * m.p, who.global_transform * goal)
+		edge = inv.basis * who.clear.way_round(m, space() * m.p, space() * goal)
 		if not how.has("t"):
 			t *= 1.0 + 0.9 * edge.length()
 	m.left = t
@@ -349,15 +350,19 @@ func _bend(m: Arm, how: Dictionary, dt: float, inv: Transform3D, chest: Basis) -
 	var a := m.upper
 	var b := m.fore
 	var long := a + b
+	# Where the wrist has to be hangs on how the hand is turned, and that on where the wrist is. With something
+	# long in the hand (a fork) whoever believes the last answer goes from one wrong one to the next, a foot
+	# away, in every frame. So a hand that is held some way is held that way in the air, whatever the forearm
+	# does (`hq`), and the wrist goes halfway to where it should be, a few times over: that settles.
 	var at := m.p + m.off
-	var to := at - m.hb * m.tip - from
+	var to := _before_the_shoulder(m, at - m.reach - from, long)
 	var want := _elbow(m, to / long, how)
 	m.pole = want if _cut else m.pole.lerp(want, 1.0 - exp(-dt * 9.0))
 	var turn := _turned(m, how, inv)
 	var s_basis: Basis
 	var e_basis: Basis
 	var ts: Basis
-	for again in 2:
+	for again in (1 if m.tip == Vector3.ZERO and m.reach == Vector3.ZERO else (8 if _cut else 3)):
 		var dir := to.normalized()
 		var far := clampf(to.length(), absf(a - b) + 0.02, long * 0.997)
 		var pole := m.pole - dir * m.pole.dot(dir)
@@ -367,22 +372,38 @@ func _bend(m: Arm, how: Dictionary, dt: float, inv: Transform3D, chest: Basis) -
 		var hinge := pole.cross(dir)
 		s_basis = _along(elbow / a, hinge) * m.su
 		e_basis = _along((dir * far - elbow).normalized(), hinge) * m.sf
-		if again == 0:
+		if again == 0 or _cut:
 			_wrist(m, turn, e_basis, dt)
+		if not turn.is_empty():
+			_held(m, e_basis)
 		ts = Basis(Vector3.UP, m.twist)
 		m.hb = e_basis * ts * Basis(Quaternion.from_euler(Vector3(m.drag.x, 0, m.drag.y)) * m.swing)
-		if m.tip == Vector3.ZERO:
-			break
-		to = at - m.hb * m.tip - from
-	m.sh.quaternion = (chest.transposed() * s_basis).get_rotation_quaternion().slerp(fk[0], m.loose)
-	m.el.quaternion = (s_basis.transposed() * e_basis * Basis(Vector3.UP, m.twist * 0.6)).get_rotation_quaternion().slerp(fk[1], m.loose)
-	m.ha.quaternion = (Basis(Vector3.UP, m.twist * 0.4) * Basis(Quaternion.from_euler(Vector3(m.drag.x, 0, m.drag.y)) * m.swing)).get_rotation_quaternion().slerp(fk[2], m.loose)
+		m.reach = m.reach.lerp(m.hb * m.tip, 0.5)
+		if m.tip == Vector3.ZERO and m.reach.length_squared() < 1.0e-6:
+			m.reach = Vector3.ZERO
+		to = _before_the_shoulder(m, at - m.reach - from, long)
+	if turn.is_empty():
+		m.hq = (e_basis * ts * Basis(m.swing)).get_rotation_quaternion()
+	# (as bases, not as quaternions: those would keep the size the joint has)
+	m.sh.basis = Basis((chest.transposed() * s_basis).get_rotation_quaternion().slerp(fk[0], m.loose))
+	m.el.basis = Basis((s_basis.transposed() * e_basis * Basis(Vector3.UP, m.twist * 0.6)).get_rotation_quaternion().slerp(fk[1], m.loose))
+	m.ha.basis = Basis((Basis(Vector3.UP, m.twist * 0.4) * Basis(Quaternion.from_euler(Vector3(m.drag.x, 0, m.drag.y)) * m.swing)).get_rotation_quaternion().slerp(fk[2], m.loose))
 	if m.loose > 0.5:
 		m.hb = (inv.basis * m.ha.global_basis).orthonormalized()
 	# the shoulder goes with it: forward and up, the more the further it reaches
 	var stretch := to.length() / long
 	var up := to.normalized() * 0.04 * smoothstep(0.72, 1.0, stretch) + Vector3(0, 0.035 * smoothstep(-0.1, 0.6, to.y / long), 0)
 	m.lift = m.lift.lerp(chest.transposed() * up * (long / 0.59) * (1.0 - m.loose), 1.0 if _cut else 1.0 - exp(-dt * 8.0))
+
+
+## No arm folds so far that the wrist is in the shoulder. A hand that has to go by there goes by in front of it.
+func _before_the_shoulder(m: Arm, to: Vector3, long: float) -> Vector3:
+	var too_near := long * long * 0.075 - to.length_squared()
+	if too_near <= 0.0:
+		return to
+	var ahead := Vector3(m.s * 0.25, 0.1, -1.0).normalized()
+	var k := to.dot(ahead)
+	return to + ahead * (sqrt(k * k + too_near) - k)
 
 
 ## Where elbows go, by where the hand is from the shoulder (in arms' lengths).
@@ -426,9 +447,11 @@ func _turned(m: Arm, how: Dictionary, inv: Transform3D) -> Array:
 
 ## The forearm turns the palm as far as it can, the wrist does the rest, as far as that goes.
 func _wrist(m: Arm, turn: Array, e: Basis, dt: float) -> void:
-	var twist := 0.0
-	var swing := Quaternion.IDENTITY
-	if not turn.is_empty():
+	var e1 := 1.0 if _cut else 1.0 - exp(-dt * 11.0)
+	if turn.is_empty(): # (nobody cares: in line with the forearm)
+		m.twist = lerpf(m.twist, 0.0, e1)
+		m.swing = m.swing.slerp(Quaternion.IDENTITY, e1).normalized()
+	else:
 		var h: Basis = turn[0] if turn[0] is Basis else Basis(_arc(e * (turn[0][0] as Vector3), turn[0][1])) * e
 		if turn.size() > 1: # and round that, as near as possible to the second one
 			var axis: Vector3 = turn[0][1]
@@ -439,21 +462,33 @@ func _wrist(m: Arm, turn: Array, e: Basis, dt: float) -> void:
 			if now.length() > 0.05 and then.length() > 0.05:
 				h = Basis(axis, now.signed_angle_to(then, axis)) * h
 		var q := (e.transposed() * h).get_rotation_quaternion()
-		twist = wrapf(2.0 * atan2(q.y, q.w), -PI, PI) if absf(q.y) + absf(q.w) > 0.01 else 0.0
-		swing = Quaternion(Vector3.UP, -twist) * q
+		var twist := wrapf(2.0 * atan2(q.y, q.w), -PI, PI) if absf(q.y) + absf(q.w) > 0.01 else 0.0
+		var swing := Quaternion(Vector3.UP, -twist) * q
 		if swing.w < 0.0:
 			swing = -swing
 		twist = clampf(twist, -1.5, 1.5)
 		var angle := swing.get_angle()
 		if angle > 1.15:
 			swing = Quaternion.IDENTITY.slerp(swing, 1.15 / angle)
-	var e1 := 1.0 if _cut else 1.0 - exp(-dt * 11.0)
-	m.twist = lerpf(m.twist, twist, e1)
-	m.swing = m.swing.slerp(swing, e1).normalized()
+		m.hq = m.hq.slerp((e * Basis(Vector3.UP, twist) * Basis(swing)).get_rotation_quaternion(), e1).normalized()
 	# it trails behind the arm
 	var hv := (e * Basis(Vector3.UP, m.twist)).transposed() * (m.v + m.off_v)
 	var trail := (Vector2(hv.z, -hv.x) * 0.13).limit_length(0.3)
 	m.drag = Vector2.ZERO if _cut else m.drag.lerp(trail, 1.0 - exp(-dt * 14.0))
+
+
+## What the forearm and the wrist have to do, for the hand to be turned the way it is.
+func _held(m: Arm, e: Basis) -> void:
+	var q := (e.transposed() * Basis(m.hq)).get_rotation_quaternion()
+	var twist := 2.0 * atan2(q.y, q.w) if absf(q.y) + absf(q.w) > 0.01 else m.twist
+	var swing := Quaternion(Vector3.UP, -twist) * q
+	if swing.w < 0.0:
+		swing = -swing
+	var angle := swing.get_angle()
+	if angle > 1.4: # (on the way there it may go a little further than it would stay)
+		swing = Quaternion.IDENTITY.slerp(swing, 1.4 / angle)
+	m.twist = clampf(m.twist + wrapf(twist - m.twist, -PI, PI), -2.0, 2.0)
+	m.swing = swing
 
 
 static func _arc(from: Vector3, to: Vector3) -> Quaternion:

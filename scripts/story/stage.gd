@@ -507,9 +507,9 @@ func _you_go(at: Vector3, face: Vector3, pace := 1.1) -> void:
 ## Turns your head toward something, gently: you heard it.
 func _look(at: Vector3, seconds := 0.9) -> void:
 	var pl: Node3D = main.player
-	var to: Vector3 = at - pl.camera.global_position
-	var yaw := atan2(-to.x, -to.z)
-	var pitch := atan2(to.y, Vector2(to.x, to.z).length())
+	var way: Vector2 = pl.towards(at)
+	var yaw := way.x
+	var pitch := way.y
 	var y0: float = pl.rotation.y
 	var p0: float = pl.camera.rotation.x
 	var tw := create_tween()
