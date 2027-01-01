@@ -55,6 +55,7 @@ static func add(b: StaticBody3D, h: Node3D, mesh: Mesh, color: Color, pos := Vec
 		cs.shape.radius = mesh.get_aabb().get_longest_axis_size() * 0.5
 	cs.position = pos
 	cs.rotation_degrees = rot
+	cs.set_meta("mesh", mesh) # (loose.gd: a ball has to roll like a ball)
 	b.add_child(cs)
 
 
@@ -65,13 +66,13 @@ static func chair(h: Node3D, name: String, pos: Vector3, color: Color) -> Static
 	b.add_to_group("interactive")
 	b.add_to_group("chairs")
 	b.set_meta("back", Vector3.BACK)
-	add(b, h, box(Vector3(0.45, 0.05, 0.45)), color, Vector3(0, 0.45, 0))
+	add(b, h, box(Vector3(0.45, 0.05, 0.45)), color, Vector3(0, 0.415, 0))
 	add(b, h, box(Vector3(0.45, 0.14, 0.04)), color, Vector3(0, 0.94, 0.21))
 	add(b, h, box(Vector3(0.45, 0.1, 0.04)), color, Vector3(0, 0.72, 0.21))
 	for sx in [-1, 1]:
-		add(b, h, box(Vector3(0.04, 0.55, 0.04)), color, Vector3(sx * 0.205, 0.74, 0.21))
+		add(b, h, box(Vector3(0.04, 0.6, 0.04)), color, Vector3(sx * 0.205, 0.715, 0.21))
 		for sz in [-1, 1]:
-			add(b, h, box(Vector3(0.04, 0.45, 0.04)), color, Vector3(sx * 0.2, 0.225, sz * 0.2))
+			add(b, h, box(Vector3(0.04, 0.4, 0.04)), color, Vector3(sx * 0.2, 0.2, sz * 0.2))
 	return b
 
 

@@ -11,7 +11,7 @@ extends "res://scripts/story/night.gd"
 const AT_THE_LOCK := Vector3(-1.32, 0.05, 2.12) # (out of the way of the door, which opens into the room)
 const BEHIND_YOU := Vector3(-2.14, 0.0, 1.56)
 const SHE_HAS := 60.0                            # (s) from when his hands close
-const HE_FALLS := Vector3(-1.35, 0.0, -1.55)     # between his chair and the fire...
+const HE_FALLS := Vector3(-1.84, 0.0, -1.5)      # between his chair and the fire (his legs are clear of the one, his arm of the stone round the other)...
 const HIS_HEAD_WAY := Vector3(-0.74, 0.0, -0.67) # ...and his head on the stone of it
 const HIS_BOTTLE := Vector3(-1.04, 0.0, -1.55)   # (beside his chair, where his left hand finds it)
 
@@ -121,20 +121,20 @@ func _the_axe() -> void:
 	_face(father, Vector3(4.0, 0, 0.1))
 	await _wait(1.1)
 	await _shot("81b_no")
-	_walk(father, [Vector3(-1.72, 0, 1.12), Vector3(-1.3, 0, 0.95)], 0.6)
+	_walk(father, [Vector3(-1.5, 0, 1.15), Vector3(-0.3, 0, 1.12)], 0.85)
 	await voice.say("f_bed")
-	await _until(func(): return father.nav_path.is_empty(), 3.0)
+	await _until(func(): return father.nav_path.is_empty(), 4.0)
 	_face(father, Vector3(4.0, 0, 0.1))
 	await _wait(1.0)
 	# she runs right into him
 	ruth.watch = father.head
 	ruth.step_scale = 2.2
-	_walk(ruth, [Vector3(4.0, 0, 0.1), Vector3(-0.2, 0, 0.72), Vector3(-1.1, 0, 0.9)], 3.1)
+	_walk(ruth, [Vector3(4.0, 0, 0.1), Vector3(0.9, 0, 0.95), Vector3(-0.1, 0, 1.1)], 3.1)
 	await _until(func(): return ruth.global_position.distance_to(father.global_position) < 0.95, 5.0)
 	ruth.step_scale = 1.0
 	_loud(voice._mouths["ruth"], 5.0)
 	_loud(voice._mouths["father"], 5.0)
-	_sfx("body_fall", Vector3(-0.9, 0.9, 0.8), [], -2.0)
+	_sfx("body_fall", Vector3(0.1, 0.9, 1.05), [], -2.0)
 	main._shock = 1.0
 	_they_grapple()
 	_look(_head(father), 0.25)
@@ -181,7 +181,7 @@ func _front(open: bool) -> void:
 
 ## Where they fight when he has thrown her down: her head is here, her feet are that way, and he
 ## kneels on the floor beside her head, between her and the door, with his back to it.
-const FIGHT_HEAD := Vector3(-1.2, 0, 0.35)
+const FIGHT_HEAD := Vector3(0.12, 0, 0.5) # (on the open floor: her heels just miss the low table)
 
 
 const FIGHT_ALONG := Vector3(-0.96, 0, -0.29)
@@ -483,7 +483,7 @@ func _into_the_fire() -> void:
 	await _wait(0.5)
 	main.prints = 90.0
 	father.step_scale = 1.4
-	for p in [Vector3(-0.55, 0, 0.4), Vector3(-0.35, 0, -0.5), Vector3(-0.9, 0, -1.2)]:
+	for p in [Vector3(0.56, 0, 0.78), Vector3(0.42, 0, -0.25), Vector3(-0.75, 0, -1.08)]: # (round her)
 		_look(p + Vector3(0, 1.3, 0), 1.2)
 		await _walk(father, [p], 0.5)
 		_drip(p)
@@ -633,3 +633,4 @@ func _bot_axe() -> void:
 		await _wait(1.4)
 	await _bot_go(Vector3(-2.0, 0, 3.6))
 	await _bot_go(Vector3(-1.7, 0, 2.4))
+	await _bot_go(Vector3(-1.35, 0, 2.05))

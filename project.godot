@@ -38,3 +38,6 @@ mind_drift={
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/simulation/penetration_slop=0.004
+jolt_physics_3d/simulation/speculative_contact_distance=0.008
+jolt_physics_3d/simulation/bounce_velocity_threshold=0.6

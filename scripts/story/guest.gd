@@ -189,10 +189,11 @@ func _hide_and_seek() -> void:
 	await _wait(0.9)
 	danny.watch = null
 	_drip_danny.on = false
-	_walk(danny, [Vector3(1.6, 0, 1.3), Vector3(3.5, 0, 0.45), Vector3(4.6, 0, 0.45), Vector3(9.0, 0, 0.1), Vector3(11.0, 0, -0.6)], 1.7)
-	await _wait(2.4)
+	# (he comes in, and Danny is out behind his back)
+	_walk(danny, [Vector3(1.6, 0, 1.3), Vector3(3.1, 0, 0.8), Vector3(3.95, 0, 0.22), Vector3(5.3, 0, 0.03), Vector3(9.0, 0, 0.1), Vector3(11.0, 0, -0.6)], 1.7)
+	await _wait(0.9)
 	_dread(-14.0, 3.0)
-	await _walk(father, [Vector3(3.6, 0, -0.1), Vector3(3.05, 0, -0.6), Vector3(3.4, 0, -1.62)], 0.62)
+	await _walk(father, [Vector3(3.6, 0, -0.35), Vector3(3.05, 0, -0.65), Vector3(3.4, 0, -1.62)], 0.62)
 	_face(father, Vector3(3.45, 0, -2.65))
 	father.act = "still"
 	_breathe(Vector2(3.6, 4.6), 1.0)
@@ -258,9 +259,9 @@ func _come_in() -> void:
 	hum.play()
 	main.player.led_speed = 0.9
 	main.player.led = PackedVector3Array([Vector3(-2.35, 0, 1.25)])
-	_walk(danny, [Vector3(-1.95, 0, 0.5)], 1.0)
+	_walk(danny, [Vector3(-1.86, 0, 0.94)], 1.0)
 	_look(Vector3(3.9, 1.0, 0.2), 1.2)
-	await _walk(ruth, [Vector3(4.2, 0, 0.1), Vector3(0.2, 0, 0.7), Vector3(-1.52, 0, 0.6)], 1.4)
+	await _walk(ruth, [Vector3(4.2, 0, 0.1), Vector3(0.2, 0, 0.8), Vector3(-1.42, 0, 1.02)], 1.4)
 	_face(danny, ruth.global_position)
 	_face(ruth, danny.global_position)
 	_look(_head(ruth), 0.7)
@@ -414,7 +415,7 @@ func _shoes_off() -> void:
 
 ## They all do, before he has to say it twice.
 func _danny_too() -> void:
-	await _walk(danny, [Vector3(-1.95, 0, 0.5)], 1.0)
+	await _walk(danny, [Vector3(-1.86, 0, 0.94)], 1.0)
 	danny.become("kneel", 0.55)
 	await _wait(0.7)
 	for i in 2:

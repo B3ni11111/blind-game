@@ -84,6 +84,7 @@ func goes_along(delta: float) -> void:
 	for h: Held in things:
 		h.lead(delta)
 	arms.solve(delta)
+	clear.go(delta)
 	for h: Held in things:
 		h.place(delta)
 		h.show_now(lerpf(0.4, 1.0, _shows[h.right]) * bright, stain)

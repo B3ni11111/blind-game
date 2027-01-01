@@ -77,8 +77,8 @@ static func _axe_is(low: Vector3, up: Vector3, blade: Vector3) -> Transform3D:
 
 ## From behind his head (0), over it, and down into the wood (1).
 static func _axe_swung(k: float) -> Transform3D:
-	var from := Vector3(-0.04, 1.7, -0.3)
-	var over := Vector3(-0.02, 1.76, -0.95)
+	var from := Vector3(-0.04, 1.8, -0.32) # (the handle is over his head, not in it)
+	var over := Vector3(-0.02, 1.82, -0.95)
 	var to := Vector3(-0.02, 0.7, -0.36)
 	var a := lerpf(-1.05, 1.68, k)
 	return _axe_is(from * (1.0 - k) * (1.0 - k) + over * 2.0 * k * (1.0 - k) + to * k * k, Vector3(0, cos(a), -sin(a)), Vector3(0, -sin(a), -cos(a)))
@@ -424,7 +424,7 @@ func _into_the_block(axe: Node3D) -> void:
 	_face(father, BLOCK)
 	await _wait(0.4)
 	var toward: Vector3 = ((BLOCK - father.global_position) * Vector3(1, 0, 1)).normalized()
-	var up := (toward - Vector3(0, 0.36, 0)).normalized()
+	var up := (toward.rotated(Vector3.UP, 0.6) - Vector3(0, 0.36, 0)).normalized() # (the handle comes past him on his right, not through him)
 	var stuck := _axe_is(BLOCK + Vector3(0, 0.525, 0) - up * 0.745, up, Vector3.DOWN)
 	var high := (toward * 0.35 + Vector3.UP).normalized()
 	var to: Array = father.with(axe, true, _axe_is(father.global_position + toward * 0.3 + Vector3(0, 1.2, 0), high, toward))
@@ -479,14 +479,14 @@ func _one_basket(basket: Node3D) -> void:
 	_sfx("log", BASKET, [basket], 0.0)
 	live_touch(basket, 0.4)
 	hum.play()
-	_walk(father, [Vector3(-0.35, 0, 5.4), Vector3(-1.66, 0, 4.5), Vector3(-1.66, 0, 2.0)], 0.62)
+	_walk(father, [Vector3(-0.35, 0, 5.4), Vector3(-1.66, 0, 4.5), Vector3(-1.66, 0, 3.5)], 0.62) # (two do not fit through a door side by side: that is in the black)
 	pl.led_speed = 0.62
-	pl.led = PackedVector3Array([Vector3(-1.25, 0, 5.75), Vector3(-2.3, 0, 4.8), Vector3(-2.3, 0, 2.9)])
+	pl.led = PackedVector3Array([Vector3(-1.25, 0, 5.75), Vector3(-2.3, 0, 4.8), Vector3(-2.3, 0, 3.6)])
 	_look(Vector3(-1.9, 0.75, 3.6), 1.4)
 	var t := 0.0
 	var opens := false
 	var shown := false
-	while t < 6.5: # between the two of you
+	while t < 5.9: # between the two of you
 		await get_tree().process_frame
 		var dt := get_process_delta_time()
 		t += dt

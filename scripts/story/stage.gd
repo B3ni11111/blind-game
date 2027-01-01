@@ -279,6 +279,7 @@ func _reset() -> void:
 	main.player.led = PackedVector3Array()
 	main.player.careful = 1.0
 	_put_down_the_glass()
+	main.law.mend()
 	_his_tune("hum_loop")
 	main.front_door.set_meta("exit", true)
 	main.prints = 0.0
@@ -332,6 +333,11 @@ func _reset() -> void:
 
 
 func _put(p: Node3D, at: Vector3, face: Vector3, act := "") -> void:
+	if act == "sit": # (you may have pushed the chair away)
+		var chair := _chair_of(at)
+		if chair:
+			chair.transform = chair.get_meta("home")
+	p.own = null
 	p.nav_path = PackedVector3Array()
 	p.waypoints.clear()
 	p.global_position = at
@@ -581,6 +587,53 @@ func _chair_at(at: Vector3) -> Node3D:
 	return best
 
 
+## The chair that belongs there, wherever it is now.
+func _chair_of(at: Vector3) -> Node3D:
+	for n: Node3D in get_tree().get_nodes_in_group("chairs"):
+		if n.has_meta("home") and (n.get_meta("home") as Transform3D).origin.distance_to(at) < 0.45:
+			return n
+	return null
+
+
+## It has been pushed to where nobody can sit down on it.
+func _strayed(chair: Node3D) -> bool:
+	var home: Transform3D = chair.get_meta("home")
+	var back := (home.basis * (chair.get_meta("back") as Vector3)).normalized()
+	var off := chair.global_position - home.origin
+	var along := off.dot(back)
+	return (off - back * along).length() > 0.06 or along < -0.06 or along > 0.5 or home.basis.x.normalized().dot(chair.global_basis.x.normalized()) < 0.985
+
+
+## They fetch it: a hand on its back, and it comes along to where it belongs, pulled out a little.
+func _brings_back(p: Node3D, chair: Node3D) -> void:
+	var home: Transform3D = chair.get_meta("home")
+	var back := (home.basis * (chair.get_meta("back") as Vector3)).normalized()
+	var to := Transform3D(home.basis, home.origin + back * (0.32 if p == father else 0.27))
+	p.own = chair
+	var beside: Vector3 = chair.global_position + ((p.global_position - chair.global_position) * Vector3(1, 0, 1)).normalized() * 0.55
+	if p.global_position.distance_to(beside) > 0.15:
+		await _walk(p, [beside], 1.0)
+	_face(p, chair.global_position)
+	await _wait(0.3)
+	var right: bool = (chair.global_position - p.global_position).dot(p.global_basis.x) > 0.0
+	var rail: Vector3 = (chair.get_meta("back") as Vector3) * 0.21 + Vector3(0, 0.86, 0)
+	p.hold_at[right] = [[chair, rail], {"grip": 0.018, "tip": p.arms.fist(right, 0.016), "palm": Vector3.DOWN, "t": 0.35}]
+	await _wait(0.35)
+	var way := to.origin - chair.global_position
+	var seconds := clampf(way.length() / 0.8, 0.45, 2.4)
+	create_tween().tween_property(chair, "global_transform", to, seconds).set_trans(Tween.TRANS_SINE)
+	if way.length() > 0.2:
+		p.pace = clampf(way.length() / seconds / p.speed, 0.4, 1.6)
+		p.follow(PackedVector3Array([p.global_position + way]))
+	var left := seconds
+	while left > 0.0:
+		_sfx("chair_scrape", chair.global_position + Vector3(0, 0.3, 0), [chair], -4.0)
+		await _wait(minf(left, 0.5))
+		left -= 0.5
+	p.hold_at.erase(right)
+	p.own = null
+
+
 # --- From one place to another ----------------------------------------------------
 # As long as you can hear them, nobody is ever just somewhere else (`_put` is a cut: in the black, or
 # where nobody hears it). They push the chair back, lean forward, get up, and walk from there.
@@ -613,7 +666,12 @@ func _gets_up(p: Node3D, seconds := 1.25, db := 0.0) -> void:
 ## look at then.
 func _sits_down(p: Node3D, seat: Vector3, face: Vector3, seconds := 1.2) -> void:
 	var ahead := ((face - seat) * Vector3(1, 0, 1)).normalized()
-	var chair := _chair_at(seat - ahead * 0.2)
+	var chair := _chair_of(seat - ahead * 0.2)
+	if chair and _strayed(chair):
+		await _brings_back(p, chair)
+	else:
+		chair = _chair_at(seat - ahead * 0.2)
+	p.own = chair
 	var far := 0.0
 	if chair:
 		far = maxf((chair.get_meta("home").origin - chair.global_position).dot(ahead), 0.0)
@@ -643,6 +701,7 @@ func _sits_down(p: Node3D, seat: Vector3, face: Vector3, seconds := 1.2) -> void
 	await _wait(seconds * 0.85)
 	_sfx("chair_creak", here + Vector3(0, 0.45, 0), [chair] if chair else [], 2.0)
 	await _wait(seconds * 0.15)
+	p.own = null
 	if far > 0.03:
 		_sfx("chair_scrape", here + Vector3(0, 0.3, 0), [chair], -7.0)
 		var tw := create_tween().set_parallel()
@@ -789,8 +848,30 @@ func _opens(p: Node3D, panel: Node3D, right := true) -> void:
 	p.hold_at[right] = [[panel, Vector3(size.x / 2.0 - 0.14, -0.04, 0.07 * side)], how]
 	await _wait(0.45)
 	main.house.toggle_door(panel)
+	_out_of_its_way(p, panel)
 	await _wait(0.4)
 	p.hold_at.erase(right)
+
+
+## A door that swings towards them: they step back out of its way, with their eyes on it.
+func _out_of_its_way(p: Node3D, panel: Node3D) -> void:
+	var pivot := panel.get_parent() as Node3D
+	var off: Vector3 = (p.global_position - pivot.global_position) * Vector3(1, 0, 1)
+	var need: float = panel.get_meta("size").x + 0.06 + p.WIDE.get(p.look, 0.13)
+	if off.length() > need - 0.02:
+		return
+	var swings: Array = main.house.doors.sweep(panel) # (from, to: degrees)
+	var here := rad_to_deg(atan2(-off.z, off.x))
+	var on := inverse_lerp(swings[0], swings[1], swings[0] + rad_to_deg(angle_difference(deg_to_rad(swings[0]), deg_to_rad(here))))
+	if on < -0.1 or on > 1.25:
+		return
+	p.act = ""
+	p.pace = 0.9
+	p.backwards = off.normalized().dot(-p.global_basis.z) < 0.0
+	p.follow(PackedVector3Array([pivot.global_position * Vector3(1, 0, 1) + Vector3(0, p.global_position.y, 0) + off.normalized() * need]))
+	var mine: PackedVector3Array = p.nav_path
+	await _until(func(): return p.nav_path != mine, 1.2)
+	p.backwards = false
 
 
 ## They put what they have there (a place, or a Transform3D), and let go of it.

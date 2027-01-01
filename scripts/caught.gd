@@ -90,7 +90,9 @@ func run() -> void:
 			await get_tree().process_frame
 			if c[1] >= 1.0 and left < c[2] * 0.6 and main.shot_folder() != "" and not _taken:
 				_taken = true
-				get_viewport().get_texture().get_image().save_png(main.shot_folder().path_join("s02_caught.png"))
+				var seen := get_viewport().get_texture().get_image()
+				if seen: # (nothing is drawn without a window)
+					seen.save_png(main.shot_folder().path_join("s02_caught.png"))
 		black.color.a = 1.0
 		await _wait(GAP)
 	him.figure.horror(0.0)

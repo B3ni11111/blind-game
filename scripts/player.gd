@@ -6,6 +6,7 @@ extends CharacterBody3D
 
 signal stepped(world_pos: Vector3, running: bool)
 signal bumped(world_pos: Vector3, into: Node)   # you walked into a wall or a piece of furniture
+signal pushed(into: Node3D, at: Vector3, way: Vector3, fast: float) # ...or into something that can give way
 
 const WALK_SPEED := 1.45
 const RUN_SPEED := 3.3
@@ -179,6 +180,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = lerpf(velocity.z, dir.z * speed, k)
 	move_and_slide()
 	if reach_to == null: # (you know what you are leaning on)
+		_walk_into(dir * speed)
 		_feel_bumps(delta, dir * speed)
 	_move_head(delta)
 
@@ -197,6 +199,23 @@ func _be_led(delta: float) -> void:
 			velocity = Vector3.ZERO
 	global_position += move
 	_move_head(delta)
+
+
+## What is not fixed to the floor gives way: a chair scrapes along, a mug gets a kick (main.gd, loose.gd).
+func _walk_into(want: Vector3) -> void:
+	if want.length() < 0.2:
+		return
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var into := c.get_collider() as Node3D
+		if into == null or not (into.is_in_group("chairs") or into.is_in_group("grabbable")):
+			continue
+		var way := -c.get_normal() * Vector3(1, 0, 1)
+		if way.length() < 0.2: # (under your sole)
+			way = want
+		way = way.normalized()
+		if want.dot(way) > 0.15:
+			pushed.emit(into, c.get_position(), way, want.dot(way))
 
 
 ## Walking into something: you feel it where your body met it.

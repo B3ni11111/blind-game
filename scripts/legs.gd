@@ -162,9 +162,11 @@ func _stride(_delta: float, me: Transform3D, yaw: float, left: float) -> void:
 			g.from_yaw = g.yaw
 		g.k = clampf(u, 0.0, 0.999)
 		var ahead := minf(_vel.length() * (1.0 - u) * (1.0 - LIFT) * cycle + length * 0.54, left + 0.02)
-		var to := me * g.under + way * ahead
+		var to := _on_the_ground(me * g.under + way * ahead, me.basis.get_scale().x)
 		var e := smoothstep(0.0, 1.0, u)
 		g.at = g.from.lerp(to, lerpf(u, e, 0.7))
+		g.at.y = _over_the_edge(g.from.y, to.y, u)
+		_past_the_other(g, me)
 		g.yaw = lerp_angle(g.from_yaw, yaw, e)
 		var arc := sin(PI * u)
 		g.high = (0.022 if g.wood else 0.05 * who._hip_y) * arc
@@ -180,10 +182,12 @@ func _shuffle(delta: float, me: Transform3D, yaw: float, big: float) -> void:
 			g.high = 0.0
 			continue
 		g.k = minf(1.0, g.k + delta / g.secs)
-		var to := me * g.under + _vel * g.secs * 0.6
+		var to := _on_the_ground(me * g.under + _vel * g.secs * 0.6, big)
 		var far := g.from.distance_to(to) / big
 		var e := smoothstep(0.0, 1.0, g.k)
 		g.at = g.from.lerp(to, e)
+		g.at.y = _over_the_edge(g.from.y, to.y, g.k)
+		_past_the_other(g, me)
 		g.yaw = lerp_angle(g.from_yaw, yaw, e)
 		g.high = (0.012 + 0.09 * minf(far, 0.5)) * sin(PI * g.k) * big
 		g.pitch = 0.0 if g.wood else -0.35 * sin(PI * minf(g.k * 1.4, 1.0)) * clampf(far * 5.0, 0.3, 1.0)
@@ -196,7 +200,10 @@ func _shuffle(delta: float, me: Transform3D, yaw: float, big: float) -> void:
 	for g: Leg in [r, l]:
 		var off := (me * g.under - g.at) / big
 		off.y = 0.0
-		var need := maxf(off.length() / 0.07, absf(angle_difference(g.yaw, yaw)) / 0.45)
+		var by := angle_difference(g.yaw, yaw)
+		var need := maxf(off.length() / 0.07, absf(by) / 0.45)
+		if need > 1.0 and (by * g.s < -0.1 or absf(by) < 0.1 and off.dot(me.basis.x) * g.s > 0.03):
+			need *= 1.7 # (the foot on the side they turn to, or step to, opens the way: the other one would cross it)
 		if need > most:
 			most = need
 			worst = g
@@ -205,6 +212,36 @@ func _shuffle(delta: float, me: Transform3D, yaw: float, big: float) -> void:
 		worst.from_yaw = worst.yaw
 		worst.k = 0.0001
 		worst.secs = clampf(0.24 + 0.3 * ((me * worst.under - worst.at).length() / big), 0.24, 0.5)
+
+
+## On the stairs a foot is on a step, wherever the body is by then.
+var _steps := 0.0                # so long (s) they have been on something that is not level
+
+func _on_the_ground(at: Vector3, big: float) -> Vector3:
+	if absf(_vel.y) > 0.03:
+		_steps = 1.0
+	elif _steps <= 0.0:
+		return at
+	else:
+		_steps -= who.get_process_delta_time()
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.34 * big, 0), at - Vector3(0, 0.4 * big, 0), 0b1)
+	var hit := who.get_world_3d().direct_space_state.intersect_ray(q)
+	return Vector3(at.x, hit.position.y, at.z) if hit and hit.normal.y > 0.6 else at
+
+
+## Up a step the foot is up before it is there; down one it is there first.
+static func _over_the_edge(from: float, to: float, k: float) -> float:
+	return lerpf(from, to, smoothstep(0.0, 0.55, k) if to > from else smoothstep(0.45, 1.0, k))
+
+
+## One leg does not go through the other: the right foot goes past the left one on the right of it.
+func _past_the_other(g: Leg, me: Transform3D) -> void:
+	var o := l if g.right else r
+	var off := me.basis.inverse() * (g.at - o.at)
+	var least := absf(g.under.x) + absf(o.under.x) - 0.035
+	var need := (least - off.x * g.s) * smoothstep(0.34, 0.16, absf(off.z))
+	if need > 0.0:
+		g.at += me.basis.x * (g.s * need)
 
 
 ## How high the hips can be at most, so that the leg in front still reaches the ground.

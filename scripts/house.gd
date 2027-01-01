@@ -68,19 +68,22 @@ const TV_POS := Vector3(3.85, 0.9, 1.8)
 const FRIDGE_POS := Vector3(13.6, 1.0, -2.05)
 const CLOCK_POS := Vector3(7.6, 2.0, -0.58)
 
-const DOOR_TIME := 0.9
+const Doors := preload("res://scripts/doors.gd")
+const DOOR_TIME := Doors.TIME
 
 var _paint := C_WALL
 var _mats := {}
 var _glass_mat: StandardMaterial3D
 var _screen_mat: StandardMaterial3D
 var door_chair: StaticBody3D          # the guest room's chair: it goes under the door handle (story.gd)
+var doors := Doors.new()              # how they swing (doors.gd)
 var tv_screen_mat: StandardMaterial3D # the TV's own screen (the study monitor shares _screen_mat)
 var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	rng.seed = 7
+	add_child(doors)
 	_glass_mat = StandardMaterial3D.new()
 	_glass_mat.albedo_color = Color(0.6, 0.8, 0.95, 0.25)
 	_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -356,12 +359,11 @@ func is_door(o: Object) -> bool:
 	return o is Node and o.has_meta("door")
 
 
-func toggle_door(panel: StaticBody3D) -> void:
+func toggle_door(panel: StaticBody3D, by_you := false) -> void:
 	var open := not bool(panel.get_meta("open"))
 	panel.set_meta("open", open)
-	var pivot := panel.get_parent() as Node3D
-	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(pivot, "rotation_degrees:y", float(panel.get_meta("open_deg")) if open else 0.0, DOOR_TIME)
+	_looked = -1 # (transmission)
+	doors.swing(panel, float(panel.get_meta("open_deg")) if open else 0.0, by_you)
 	door_toggled.emit(panel, open)
 
 
@@ -434,7 +436,7 @@ func _build_living_room() -> void:
 
 	# Dining table, four chairs, fruit bowl
 	table(Vector3(1.5, 0.75, -1.4), Vector3(1.6, 0.05, 0.9))
-	for c in [["SeatMara", Vector3(1.05, 0, -0.65), 0], ["SeatDanny", Vector3(1.95, 0, -0.65), 0], ["SeatFather", Vector3(1.05, 0, -2.15), PI], ["SeatRuth", Vector3(1.95, 0, -2.15), PI]]:
+	for c in [["SeatMara", Vector3(1.05, 0, -0.65), 0], ["SeatDanny", Vector3(1.95, 0, -0.65), 0], ["SeatFather", Vector3(1.05, 0, -2.21), PI], ["SeatRuth", Vector3(1.95, 0, -2.15), PI]]:
 		var seat := Props.chair(self, c[0], c[1], C_WOOD) # (people push them back when they get up)
 		seat.rotation.y = c[2]
 		seat.set_meta("home", seat.transform)
@@ -1067,6 +1069,7 @@ func _alarm_clock(at: Vector3) -> void:
 ## through a wall or a floor into any neighbouring room.
 func _build_acoustics() -> void:
 	_adj.clear()
+	_gets_through.clear()
 	for name in rooms:
 		_adj[name] = []
 	for p in passages:
@@ -1096,6 +1099,28 @@ func _build_acoustics() -> void:
 func transmission(a: String, b: String) -> float:
 	if a == b or a == "" or b == "":
 		return 1.0
+	var now := Engine.get_process_frames() # (every sound asks that, every frame: the answer only changes with a door)
+	if now != _looked:
+		_looked = now
+		var doors_now := 0
+		var bit := 1
+		for dn in _doors:
+			if _doors[dn].get_meta("open"):
+				doors_now |= bit
+			bit <<= 1
+		if doors_now != _doors_were:
+			_doors_were = doors_now
+			_gets_through.clear()
+	if not _gets_through.has(a):
+		_gets_through[a] = _all_from(a)
+	return float(_gets_through[a].get(b, 0.0))
+
+
+var _gets_through := {}          # a room -> {another: what of a sound gets there}
+var _doors_were := -1            # (which are open)
+var _looked := -1
+
+func _all_from(a: String) -> Dictionary:
 	var best := {a: 1.0}
 	var todo := [a]
 	while not todo.is_empty():
@@ -1110,5 +1135,5 @@ func transmission(a: String, b: String) -> float:
 			if t > float(best.get(e[0], 0.0)):
 				best[e[0]] = t
 				todo.append(e[0])
-	return float(best.get(b, 0.0))
+	return best
 

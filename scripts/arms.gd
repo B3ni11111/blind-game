@@ -300,13 +300,18 @@ func _set_out(m: Arm, goal: Vector3, how: Dictionary, led: bool, inv: Transform3
 		t = maxf(float(how.t), t * 0.4) # (nobody is faster than that)
 	elif m.left > 0.0:
 		t = maxf(m.left, t * 0.8)
+	var edge := Vector3.ZERO # (there is a table in between: over its edge)
+	if not _cut:
+		edge = inv.basis * who.clear.way_round(m, who.global_transform * m.p, who.global_transform * goal)
+		if not how.has("t"):
+			t *= 1.0 + 0.9 * edge.length()
 	m.left = t
 	m.whole = t
 	m.blow = way.normalized() * float(how.get("hard", 0.0))
 	# round the body, not through it
 	var mid: Vector3 = (m.p + goal) * 0.5 - inv * who.chest.global_position
 	mid -= way * (mid.dot(way) / maxf(way.length_squared(), 1.0e-5))
-	m.bow = mid.normalized() * far * 0.08 + Vector3(0, float(how.get("arc", 0.0)), 0)
+	m.bow = mid.normalized() * far * 0.08 + Vector3(0, float(how.get("arc", 0.0)), 0) if edge == Vector3.ZERO else edge
 
 
 ## The way with the least jerk from here to there, looked at again in every frame.

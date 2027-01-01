@@ -17,12 +17,14 @@ extends Node3D
 signal stepped(world_pos: Vector3, right: bool)
 signal struck(world_pos: Vector3, fist: bool) # in a fight on the floor: a fist, or a heel, hits it
 signal arrived   # the end of `nav_path` was reached
+signal meets(what: Node3D, at: Vector3, way: Vector3, fast: float) # they have walked into a chair
 
 const Figure := preload("res://scripts/figure.gd")
 const Arms := preload("res://scripts/arms.gd")
 const Legs := preload("res://scripts/legs.gd")
 const Held := preload("res://scripts/held.gd")
 const Skirt := preload("res://scripts/skirt.gd")
+const Clear := preload("res://scripts/clear.gd")
 
 # --- who this is (set with setup() before adding to the tree) ---
 var who := "person"
@@ -52,6 +54,7 @@ var act := "":
 		act = v
 		if v == "sit":
 			_walk = 0.0
+			_look_down = 0.0
 var step_scale := 1.0    # how loud the steps are (0 = he takes care not to be heard)
 var soft := 1.0          # ...this one: a small step where they stand is not a stride
 var talking := 0.0       # how open the mouth is (0..1): sound_sight sets it from the voice
@@ -74,6 +77,7 @@ var _nav_i := 0
 var hold_at := {}
 var arms := Arms.new()           # how hands get to where they should be
 var legs := Legs.new()           # how feet stay where they are
+var clear := Clear.new()         # what keeps arms out of tables, and out of people
 var skirt: Skirt                 # (whoever wears one)
 var things: Array = []           # what they have in their hands, or on their back (held.gd)
 var partner: Node3D              # whoever they are dancing with (act "dance")
@@ -183,6 +187,7 @@ func _build_skeleton() -> void:
 	if joint.has("skF"):
 		skirt = Skirt.new()
 		skirt.setup(self)
+	clear.setup(self)
 	_yaw_was = rotation.y
 
 
@@ -238,6 +243,7 @@ func let_go(thing: Node3D, to: Variant = null) -> void:
 			if h.in_one_hand():
 				arms.keep(h.right, [])
 			h.leave(to)
+			clear.spare(thing)
 			return
 
 
@@ -358,6 +364,8 @@ func _process(delta: float) -> void:
 			_walk = move_toward(_walk, 0.0, delta * 3.0)
 			if act == "dance":
 				_phase = in_time.call() if in_time.is_valid() else _phase + delta * 2.6
+			elif _t_cut > 0.3:
+				position += _room_for(delta, 0.4)
 			_turn_after(delta)
 			_tread(delta, false)
 			_pose()
@@ -365,7 +373,9 @@ func _process(delta: float) -> void:
 		var target := nav_path[_nav_i] if on_path else waypoints[_i]
 		var to := target - position # includes height: routes go up and down the stairs
 		left = to.length() if (not on_path or _nav_i == nav_path.size() - 1) else 100.0
-		if to.length() < 0.06:
+		if to.length() < 0.06 or _no_further(to, delta, left < 99.0):
+			_stuck = 0.0
+			_least = 1.0e9
 			if on_path:
 				_nav_i += 1
 				if _nav_i >= nav_path.size():
@@ -387,7 +397,10 @@ func _process(delta: float) -> void:
 			var move := to.normalized() * speed * pace * go * delta
 			if move.length() > to.length():
 				move = to
-			position += move + _makes_way(delta)
+			var step: Vector3 = move + _makes_way(delta) + _room_for(delta, 1.0)
+			position += step
+			_into_chairs(step, delta)
+			_along_things(step, delta)
 
 	_walk = move_toward(_walk, 1.0 if moving else 0.0, delta * 3.0)
 	if not moving:
@@ -507,13 +520,14 @@ func _pose() -> void:
 	figure.breath = sin(_t * rate) * (1.0 if act != "still" or fat else 0.0)
 	match act:
 		"sit":
-			hips.position.y = {"father": 0.6, "danny": 0.55, "mara": 0.555}.get(look, 0.57)
+			_sits(delta)
+			hips.position.y = _seat
 			for h in [hip_l, hip_r]:
-				h.rotation = Vector3(PI * 0.47, 0, 0.1 if h == hip_r else -0.1)
-			knee_l.rotation.x = -PI * 0.47
-			knee_r.rotation.x = -PI * (0.3 if peg_leg else 0.47)
-			ankle_l.rotation.x = 0.0
-			ankle_r.rotation.x = 0.0
+				h.rotation = Vector3(PI * 0.5 - _slope, 0, 0.1 if h == hip_r else -0.1)
+			knee_l.rotation.x = _slope - PI * 0.5
+			knee_r.rotation.x = (_slope - PI * 0.5) * (0.64 if peg_leg else 1.0)
+			ankle_l.rotation.x = -_dangle
+			ankle_r.rotation.x = -_dangle
 			shoulder_l.rotation = Vector3(0.6, 0, -out * 0.8)
 			shoulder_r.rotation = Vector3(0.6, 0, out * 0.8)
 			elbow_l.rotation = Vector3(1.0, 0, 0.35)
@@ -662,11 +676,60 @@ func _pose() -> void:
 			chest.rotation.x -= _bow * over * 0.25
 			head.rotation.x += _bow * over * 0.45 # (the eyes stay up)
 			legs.solve()
+	clear.go(delta)
 	for h: Held in things:
 		h.place(delta)
 	if skirt:
 		skirt.move(delta)
 		figure._mat.live.set_shader_parameter("hem", skirt.hem)
+
+
+# --- On a chair ---------------------------------------------------------------
+# What they sit on carries them, as high as it is, and their feet are on the floor if they get down to it.
+const SQUEEZE := 0.03            # so far flesh gives
+var _seat := 0.57                # how high the hips are
+var _slope := 0.1                # how far the thighs go down to the knees
+var _dangle := 0.0               # ...and the toes, where the floor is too far away
+var _sat := Vector3(0.57, 0.1, 0.0) # the same, as it was measured last
+var _look_down := 0.0            # until that is done again
+
+func _sits(delta: float) -> void:
+	_look_down -= delta
+	if _look_down <= 0.0:
+		_look_down = 0.3
+		_measure_seat()
+	var k := 1.0 if _t_cut < 0.4 else 1.0 - exp(-delta * 7.0)
+	_seat = lerpf(_seat, _sat.x, k)
+	_slope = lerpf(_slope, _sat.y, k)
+	_dangle = lerpf(_dangle, _sat.z, k)
+
+
+func _measure_seat() -> void:
+	var up := scale.y
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.95 * up, 0), global_position + Vector3(0, 0.15 * up, 0), 0b1)
+	for h: Held in things:
+		if h.thing is CollisionObject3D:
+			q.exclude = q.exclude + [h.thing.get_rid()]
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(q)
+	if hit.is_empty(): # (on their way there)
+		_look_down = 0.0
+		return
+	var flesh: Clear.Flesh.Tube = Clear.Flesh.tube(figure, 0)
+	var thigh: Clear.Flesh.Tube = Clear.Flesh.tube(figure, figure.body.bones.find("hipL"))
+	var low := maxf(-flesh.y0, thigh.at[Clear.Flesh.SLICES * 2 + 3] - hip_l.position.y if thigh else 0.0)
+	_sat.x = (hit.position.y - global_position.y) / up + low - SQUEEZE
+	if _t_cut < 0.3: # (the chair may only just have been put here too)
+		_look_down = 0.0
+	var long := knee_l.position.length()
+	var knee := ankle_l.position.length() + legs.l.sole
+	q.from = global_transform * Vector3(0, 0.3, -long * 1.05)
+	q.to = q.from - Vector3(0, 0.7, 0) * up
+	hit = space.intersect_ray(q)
+	var ground: float = (hit.position.y - global_position.y) / up if hit else 0.0
+	var fall: float = _sat.x + hip_l.position.y - (ground if ground < 0.2 else 0.0) - knee
+	_sat.y = asin(clampf(fall / long, -0.1, 0.21))
+	_sat.z = clampf((fall / long - 0.24) * 2.0, 0.0, 0.5)
 
 
 # --- A fight on the floor -----------------------------------------------------
@@ -865,6 +928,9 @@ func _turned(face: Vector3) -> Vector3:
 
 ## Walk this route now (world points), instead of the patrol.
 func follow(path: PackedVector3Array) -> void:
+	if path.is_empty() or nav_path.is_empty() or path[-1].distance_to(nav_path[-1]) > 0.5:
+		_least = 1.0e9
+		_stuck = 0.0
 	nav_path = path
 	_nav_i = 0
 	_pause = 0.0
@@ -872,6 +938,144 @@ func follow(path: PackedVector3Array) -> void:
 
 ## Somebody is coming towards them, or stands in their way: each goes a little to their own right.
 var _aside := 0.0
+## Nobody stands in anybody: whoever is on his feet and has somebody else's belly in his own gives way, and
+## who walks into somebody gives way more than who stands there (`share`).
+const WIDE := {"father": 0.3, "danny": 0.125, "ruth": 0.145, "mother": 0.14, "mara": 0.12}
+const ON_THEIR_FEET := ["", "still", "hand", "fight"]
+
+func _room_for(delta: float, share: float) -> Vector3:
+	if act not in ON_THEIR_FEET:
+		return Vector3.ZERO
+	var out := Vector3.ZERO
+	var here := chest.global_position
+	for o: Node3D in get_tree().get_nodes_in_group("bodies"):
+		if o == self or o.global_position.distance_squared_to(global_position) > 0.8 or not o.is_visible_in_tree():
+			continue
+		var there := o.global_position
+		var wide := 0.13 # (you)
+		if "chest" in o and "act" in o:
+			if o.act in FLOOR_ACTS or o.act == "dead":
+				continue
+			there = o.chest.global_position
+			wide = WIDE.get(o.look, 0.13) * o.scale.x
+		var off := (here - there) * Vector3(1, 0, 1)
+		var need: float = WIDE.get(look, 0.13) * scale.x + wide - off.length()
+		if need > 0.0:
+			var way := off.normalized() if off.length() > 0.02 else global_basis.x.normalized()
+			out += way * need
+	if out == Vector3.ZERO:
+		return out
+	out = (out * share * minf(1.0, delta * 9.0)).limit_length(1.1 * delta)
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 0.6, 0) + out.normalized() * 0.3, 1)
+	for h: Held in things:
+		if h.thing is CollisionObject3D:
+			q.exclude = q.exclude + [h.thing.get_rid()]
+	return out if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else Vector3.ZERO # (not into the wall)
+
+
+## Nobody walks through a chair. If they do not go round it, it gives way, and that is heard. (`own`: the one
+## they are on their way to, or have just got up from.)
+var own: Node3D
+
+func _into_chairs(step: Vector3, delta: float) -> void:
+	if step.length() < 0.0001 or act not in ON_THEIR_FEET:
+		return
+	var wide: float = WIDE.get(look, 0.13) * scale.x * 0.8
+	for c: Node3D in get_tree().get_nodes_in_group("chairs"):
+		var off := global_position - c.global_position
+		if c == own or absf(off.y) > 0.5 or absf(off.x) + absf(off.z) > 1.0:
+			continue
+		var turned := c.global_basis.orthonormalized()
+		var here := turned.inverse() * (off * Vector3(1, 0, 1))
+		var edge := Vector3(clampf(here.x, -0.22, 0.22), 0, clampf(here.z, -0.22, 0.22))
+		var way := (turned * (edge - here) if here.distance_to(edge) > 0.01 else step).normalized()
+		var deep := wide - here.distance_to(edge)
+		if deep <= 0.0:
+			continue
+		if way.dot(step) > -0.3 * step.length(): # it goes ahead of them, and they round it
+			meets.emit(c, c.global_position + turned * edge + Vector3(0, 0.3, 0), way, clampf(step.dot(way) / delta + deep * 7.0, 0.35, 2.4))
+		var by := -way * minf(deep * 0.5, 1.3 * delta)
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 0.6, 0) - way * (wide + 0.06), 1, [(c as CollisionObject3D).get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(q).is_empty(): # (not into the wall)
+			position += by
+
+
+## Nor does anybody walk through a table, or a wall: they go along it, to where they were going. (A scene says
+## where somebody goes, not what is in between.)
+signal blocked(by: String, there: bool)    # they cannot get any further (`there`: near enough)
+var _core: CylinderShape3D
+var _into := ""                  # what they are up against
+var _least := 1.0e9              # how near they have come to where they go now...
+var _stuck := 0.0                # ...and so long (s) they have not come any nearer
+var _through := 0.0              # nothing may stop a scene: so long they go as if nothing were there
+
+func _along_things(step: Vector3, delta: float) -> void:
+	_into = ""
+	_through -= delta
+	if _through > 0.0 or act not in ON_THEIR_FEET or absf(step.y) > 0.3 * step.length():
+		return
+	if _core == null:
+		_core = CylinderShape3D.new()
+		_core.radius = WIDE.get(look, 0.13) * (0.66 if look == "father" else 0.9) * scale.x
+		_core.height = 0.85 * scale.x
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _core
+	q.collision_mask = 0b1
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, 0.34 * scale.x + _core.height * 0.5, 0))
+	var not_these: Array[RID] = []
+	for o in get_tree().get_nodes_in_group("bodies"): # (you)
+		if o is CollisionObject3D:
+			not_these.append(o.get_rid())
+	var mine := []
+	for k in hold_at:
+		if hold_at[k][0] is Array:
+			mine.append(hold_at[k][0][0])
+	q.exclude = not_these
+	var space := get_world_3d().direct_space_state
+	var found := false
+	for hit in space.intersect_shape(q, 12):
+		var n: Node = hit.collider
+		while n and n != get_tree().current_scene:
+			if n.is_in_group("chairs") or n.is_in_group("grabbable") or n.has_meta("door") or n.has_meta("holder") or n.has_meta("hide") or n in mine or String(n.name).contains("Wardrobe"):
+				not_these.append(hit.rid)
+				if n.is_in_group("grabbable") and not n.has_meta("holder") and n.global_position.y < global_position.y + 0.25: # (what leans there falls over)
+					meets.emit(n, global_position + Vector3(0, 0.4, 0), step.normalized(), 0.6)
+				break
+			n = n.get_parent()
+		if n == null or n == get_tree().current_scene:
+			found = true
+			_into = String(hit.collider.name)
+	if not found:
+		return
+	q.exclude = not_these
+	var out := Vector3.ZERO
+	var pts := space.collide_shape(q, 8)
+	for i in range(0, pts.size() - 1, 2):
+		var by := (pts[i + 1] - pts[i]) * Vector3(1, 0, 1)
+		if by.length() > out.length():
+			out = by
+	position += out.limit_length(step.length() + 0.5 * delta)
+
+
+## They cannot get any nearer. If they are as good as there, that will do; if not, they go through it after all.
+func _no_further(to: Vector3, delta: float, last: bool) -> bool:
+	if to.length() < _least - 0.004:
+		_least = to.length()
+		_stuck = 0.0
+		return false
+	if to.length() > _least + 1.0: # (another place)
+		_least = to.length()
+	_stuck += delta if _into != "" else 0.0
+	if _stuck > 0.25 and last and to.length() < 0.42:
+		blocked.emit(_into, true)
+		return true
+	if _stuck > 0.9:
+		blocked.emit(_into, false)
+		_stuck = 0.0
+		_through = 1.0
+	return false
+
+
 func _makes_way(delta: float) -> Vector3:
 	var ahead := -global_basis.z.normalized()
 	var right := global_basis.x.normalized()

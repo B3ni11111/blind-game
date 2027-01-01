@@ -12,7 +12,6 @@ extends Node3D
 const SoundSight := preload("res://scripts/sound_sight.gd")
 const PLAYERS := 22
 const AFTERGLOW := 5.0           # how fast the light of a sound dies away once it is over
-const GRAVITY := 9.8
 
 ## kind -> [how loud it is (dB), up to how far away it is that loud (m), how far it lights the room (m)]
 const KINDS := {
@@ -43,20 +42,12 @@ const KINDS := {
 	"drop": [-19.0, 1.0, 0.6],
 }
 
-## What things are made of, by how they land: [recording, how much they bounce, how far he hears it (m)]
-const STUFF := {
-	"mug": ["land_mug", 0.22, 9.0], "glass": ["land_glass", 0.25, 10.0], "metal": ["land_metal", 0.3, 12.0],
-	"wood": ["log", 0.12, 8.0], "coin": ["coin", 0.42, 13.0],
-	"plate": ["plate_smash", 0.0, 14.0], "keys": ["land_keys", 0.08, 9.0], "plastic": ["land_plastic", 0.38, 6.0], "soft": ["land_soft", 0.05, 3.0], "ball": ["land_ball", 0.72, 6.0],
-}
-
 var sound_sight: SoundSight
 var live: Control
 var his_ears := Callable()       # (where, how far it carries): stalker.gd
 
 var _players: Array[AudioStreamPlayer3D] = []
 var _now: Array = []             # what is sounding: {p, id, env, light, seen, level, parts, tint, wait}
-var _flying: Array = []          # {thing, v, spin, stuff, whose, t}
 var _takes := {}                 # kind -> its recordings
 var _last := {}                  # kind -> which one was heard last
 var _id := 0
@@ -159,67 +150,58 @@ func _process(delta: float) -> void:
 	_now = _now.filter(func(s): return s.id != -1)
 
 
-# --- Things that fall ---------------------------------------------------------
+# --- Things that nobody holds -------------------------------------------------
 
-## Lets go of a thing, with this speed: it flies, hits, bounces and comes to rest on whatever
-## is under it, and every knock on the way is as loud as it is hard. `yours`: he may hear it.
+const Loose := preload("res://scripts/loose.gd")
+
+## Something has hit somebody: the thing, who, where, how hard (m/s), and where it came from (INF: not from you).
+signal hit_somebody(thing: Node3D, who: Node3D, at: Vector3, hard: float, came_from: Vector3)
+
+var loose := {}                  # a thing -> the body it has while it moves by itself (loose.gd)
+var stuff_of: Callable           # what a thing is made of (main.gd)
+var broken: Array = []           # what there is no more tonight
+
+
+## Lets go of a thing, with this speed. From now on it obeys its own weight, until it lies or somebody has
+## it. `yours`: he may hear it.
 func let_go(thing: Node3D, v: Vector3, stuff: String, yours := true) -> void:
-	thing.set("collision_layer", 0)
-	var spin := Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * (1.5 + v.length() * 1.6)
-	_flying.append({"thing": thing, "v": v, "spin": spin, "stuff": stuff, "yours": yours, "t": 0.0})
+	if loose.has(thing):
+		gone(loose[thing])
+	var spin := Vector3(randf_range(-1, 1), randf_range(-0.4, 0.4), randf_range(-1, 1)) * (1.0 + v.length() * 1.4)
+	var l := Loose.new()
+	loose[thing] = l
+	l.set_off(self, thing, v, spin, stuff, yours)
 
 
-func _physics_process(delta: float) -> void:
-	for f in _flying:
-		if is_instance_valid(f.thing):
-			_fly(f, delta)
-		else:
-			f.t = 1.0e9
-	_flying = _flying.filter(func(f): return f.t < 1.0e8)
+## Somebody walks into a chair, here, this way: it gives way, and that is heard.
+func shove(chair: Node3D, at: Vector3, dir: Vector3, fast: float, yours := true) -> void:
+	if not loose.has(chair):
+		var l := Loose.new()
+		loose[chair] = l
+		l.set_off(self, chair, Vector3.ZERO, Vector3.ZERO, "chair", yours)
+	loose[chair].push(at, dir, fast, yours)
 
 
-func _fly(f: Dictionary, delta: float) -> void:
-	var o: Node3D = f.thing
-	f.t += delta
-	f.v += Vector3.DOWN * GRAVITY * delta
-	var step: Vector3 = f.v * delta
-	if f.yours and f.t < 0.2: # (it has only just left your fingers. In the air nothing can be heard of it, or seen)
-		live.touch(o, 0.12)
-	var q := PhysicsRayQueryParameters3D.create(o.global_position, o.global_position + step + step.normalized() * 0.03, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
-		o.global_position += step
-		o.global_rotation += f.spin * delta
-		if f.t > 6.0: # out of the world: never let a thing be lost
-			_rest(f, sound_sight.listener_body.global_position + Vector3(0, 0.02, 0))
-		return
-	var n: Vector3 = hit.normal
-	var hard: float = -f.v.dot(n)
-	var s: Array = STUFF[f.stuff]
-	o.global_position = hit.position + n * 0.02
-	var how := {"db": clampf(20.0 * log(maxf(hard, 0.05) / 4.5) / log(10.0), -26.0, 3.0), "parts": [o]}
-	if n.y > 0.7:
-		how["ring"] = "soft"
-	if f.yours:
-		how["noise"] = s[2] * clampf(hard / 4.5, 0.25, 1.3)
-	if f.stuff == "plate": # it does not bounce
-		happen(s[0], hit.position, {"parts": [o]})
-		live.add_chips(hit.position, n, 30)
-		o.visible = false
-		o.global_position = Vector3(0, -30, 0)
-		f.t = 1.0e9
-		return
-	if hard > 0.35:
-		happen(s[0], hit.position, how)
-	f.v = (f.v + n * hard) * 0.55 + n * hard * float(s[1])
-	f.spin *= 0.5
-	if n.y > 0.7 and (hard * float(s[1]) < 0.5 or f.t > 3.0):
-		_rest(f, hit.position)
+func gone(l: Node3D) -> void:
+	if loose.get(l.thing) == l:
+		loose.erase(l.thing)
+	for other in loose.values():
+		if is_instance_valid(l.thing):
+			other.remove_collision_exception_with(l.thing)
+	l.set_physics_process(false)
+	l.collision_layer = 0
+	l.collision_mask = 0
+	l.queue_free()
 
 
-func _rest(f: Dictionary, at: Vector3) -> void:
-	var o: Node3D = f.thing
-	o.global_position = at + Vector3(0, float(o.get_meta("half_height", 0.02)), 0)
-	o.global_rotation = Vector3(0, o.global_rotation.y, 0)
-	o.set("collision_layer", 1)
-	f.t = 1.0e9
+## A new evening: what was broken is whole.
+func mend() -> void:
+	for l in loose.values():
+		gone(l)
+	for n in broken:
+		if is_instance_valid(n):
+			n.visible = true
+			n.set("collision_layer", 1)
+			if n.has_meta("home"):
+				n.transform = n.get_meta("home")
+	broken.clear()

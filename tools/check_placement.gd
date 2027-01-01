@@ -55,10 +55,12 @@ func _collect(n: Node, out: Array) -> void:
 
 
 func _world_aabb(b: StaticBody3D) -> AABB:
+	var all := AABB()
 	for c in b.get_children():
 		if c is MeshInstance3D:
-			return c.global_transform * c.get_aabb()
-	return AABB()
+			var one: AABB = c.global_transform * c.get_aabb()
+			all = one if all.size == Vector3.ZERO else all.merge(one)
+	return all
 
 
 ## Something within a few cm below, behind or above (including the parent body).

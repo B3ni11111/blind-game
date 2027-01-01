@@ -20,6 +20,7 @@ extends Node3D
 
 const Outline := preload("res://scripts/outline.gd")
 const Figure := preload("res://scripts/figure.gd")
+const Loose := preload("res://scripts/loose.gd")
 
 const HOW := {
 	"Orange": {"kind": "ball", "r": 0.036},
@@ -84,6 +85,7 @@ var mouth: Vector3:              # (fire.gd looks for people a hand's breadth un
 	get: return thing.global_position + Vector3(0, 0.25, 0)
 var _from := Transform3D()       # where it was, seen from the hand, when the fingers closed
 var _k := 0.0
+var _settles := SETTLES
 var _swing := Vector2.ZERO       # what hangs, swings
 var _swing_v := Vector2.ZERO
 var _was := Vector3.ZERO
@@ -174,6 +176,7 @@ func take(what: Node3D, person: Node3D, is_right: bool, opts := {}) -> void:
 		local = opts.get("local", person.frame().affine_inverse() * thing.global_transform)
 	else:
 		_from = _hand().affine_inverse() * thing.global_transform
+		_settles = SETTLES + 0.09 * _from.basis.orthonormalized().get_rotation_quaternion().angle_to(turn.get_rotation_quaternion()) # (it is turned the right way up in the hand)
 	_k = 1.0 if opts.get("at_once", false) else 0.0
 	_was = thing.global_position
 	thing.set_meta("holder", self)
@@ -218,7 +221,13 @@ static func reach(arms: Object, what: Node3D, is_right: bool, opts: Dictionary, 
 	var out := {"tip": f[1], "grip": f[3]}
 	match h.kind:
 		"cup":
-			out["thumb"] = what.global_basis.y
+			var up := what.global_basis.y.normalized()
+			if absf(up.y) > 0.6:
+				out["thumb"] = up if up.y > 0.0 else -up
+			else: # it has fallen over: round it, from above
+				out["tool"] = (f[2] as Basis) * Vector3.UP
+				out["aim"] = up * (1.0 if up.dot((me.basis * Vector3(-s, 0, -0.4)).normalized()) > -0.75 else -1.0) # (whichever way round is easier for the wrist)
+				out["palm"] = Vector3.DOWN + flat * 0.25
 		"ball":
 			out["palm"] = Vector3.DOWN + flat * 0.35
 		"hook":
@@ -270,7 +279,7 @@ func point(p: Vector3) -> Vector3:
 func place(delta: float) -> void:
 	if not held or how.kind == "lead":
 		return
-	_k = minf(1.0, _k + delta / SETTLES)
+	_k = minf(1.0, _k + delta / _settles)
 	var h := _hand()
 	var to: Transform3D
 	match how.kind: # (what leads has gone ahead: `lead`)
@@ -288,6 +297,8 @@ func place(delta: float) -> void:
 	if _k < 1.0:
 		var k := smoothstep(0.0, 1.0, _k)
 		to = (h * _from).interpolate_with(to, k) if how.kind != "back" else thing.global_transform.interpolate_with(to, k)
+	if how.kind == "hook" and not how.has("pitch"): # (whoever bends down with a bag in his hand puts it on the floor)
+		to.origin.y = maxf(to.origin.y, who.global_position.y - box().position.y + 0.004)
 	thing.global_transform = to
 
 
@@ -329,12 +340,79 @@ func _hangs(h: Transform3D, delta: float) -> Transform3D:
 	var a := ((v - _v) / dt).limit_length(12.0)
 	_was = p
 	_v = v
-	var yaw := Basis(Vector3.UP, who.global_rotation.y + float(how.get("yaw", 0.0)))
-	var push := yaw.transposed() * a
+	if not how.has("yaw") and not how.has("pitch") and box().size.x > box().size.z * 1.4: # (a bag: across their front, if that is where the hand is; beside them it hangs along the leg)
+		var mine := who.global_basis.orthonormalized().inverse() * (p - who.global_position)
+		_yaw = move_toward(_yaw, PI * 0.5 if absf(mine.x) > 0.04 + maxf(-mine.z, 0.0) * 0.7 else 0.0, dt * 5.0)
+	var push := Basis(Vector3.UP, who.global_rotation.y + _yaw).transposed() * a
 	_swing_v += (Vector2(push.z, -push.x) * 1.1 - _swing * 30.0 - _swing_v * 3.2) * dt
 	_swing = (_swing + _swing_v * dt).limit_length(0.5)
-	var b := yaw * Basis.from_euler(Vector3(_swing.x, 0, _swing.y)) * Basis(Vector3.RIGHT, float(how.get("pitch", 0.0)))
+	var b := _upright()
 	return Transform3D(b, p - b * at)
+
+
+var _yaw := 0.0
+
+func _upright() -> Basis:
+	return Basis(Vector3.UP, who.global_rotation.y + float(how.get("yaw", _yaw))) * Basis.from_euler(Vector3(_swing.x, 0, _swing.y)) * Basis(Vector3.RIGHT, float(how.get("pitch", 0.0)))
+
+
+## Its whole box, as it stands.
+var _box: AABB
+
+func box() -> AABB:
+	if _box.size == Vector3.ZERO:
+		_box = Loose.shapes_of(thing)[1]
+	return _box
+
+
+# --- What of it could be in something (clear.gd) ----------------------------------
+
+var _solid: Array = []           # its shapes, and where they are in it
+
+
+func solid() -> Array:
+	if _solid.is_empty() and thing is CollisionObject3D:
+		var inv := thing.global_transform.affine_inverse()
+		for c in thing.find_children("*", "CollisionShape3D", true, false):
+			if c.shape and _solid.size() < 3:
+				_solid.append([c.shape, inv * c.global_transform])
+	return _solid
+
+
+## Where it is, with the hand where it is now.
+func would_be() -> Transform3D:
+	var h := _hand()
+	var b := Basis(Vector3.UP, who.global_rotation.y) if thing.has_meta("full") else _upright() if how.kind == "hook" else h.basis * turn
+	return Transform3D(b, h.origin - b * at)
+
+
+## The same as a few balls in a row, for what is round itself (flesh.gd): where, how big.
+var _beads: Array = []
+
+func beads() -> Array:
+	if _beads.is_empty():
+		for one in solid():
+			var box: AABB = (one[0] as Shape3D).get_debug_mesh().get_aabb()
+			var ax := box.size.max_axis_index()
+			var thick := (box.size.x + box.size.y + box.size.z - box.size[ax]) * 0.25
+			var long := maxf(box.size[ax] * 0.5 - thick, 0.0)
+			var n := clampi(ceili(long / maxf(thick, 0.02)) + 1, 1, 6)
+			for i in n:
+				var p := box.get_center()
+				if n > 1:
+					p[ax] += lerpf(-long, long, float(i) / (n - 1))
+				_beads.append([(one[1] as Transform3D) * p, thick])
+	return _beads
+
+
+## How far it comes down under the hand.
+func hangs_down() -> float:
+	var low := 0.0
+	var y := _hand().origin.y
+	for one in solid():
+		var box: AABB = (thing.global_transform * (one[1] as Transform3D)) * (one[0] as Shape3D).get_debug_mesh().get_aabb()
+		low = maxf(low, y - box.position.y)
+	return minf(low, 0.3)
 
 
 # --- What you see of it ---------------------------------------------------------

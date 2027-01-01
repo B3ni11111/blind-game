@@ -10,6 +10,7 @@ const Player := preload("res://scripts/player.gd")
 const Scanner := preload("res://scripts/scanner.gd")
 const Npc := preload("res://scripts/npc.gd")
 const You := preload("res://scripts/you.gd")
+const Clear := preload("res://scripts/clear.gd")
 const Stalker := preload("res://scripts/stalker.gd")
 const Fear := preload("res://scripts/fear.gd")
 const LiveLayer := preload("res://scripts/live_layer.gd")
@@ -130,6 +131,8 @@ func _ready() -> void:
 			chapter = int(a.substr("--chapter=".length()))
 		if a.begins_with("--speed="):
 			Engine.time_scale = float(a.substr("--speed=".length()))
+			Engine.physics_ticks_per_second = int(60 * maxf(Engine.time_scale, 1.0)) # (what falls, falls as it does at one)
+			Engine.max_physics_steps_per_frame = 8 * ceili(Engine.time_scale)
 		if (a.begins_with("--motion=") or a.begins_with("--poses=") or a == "--law") and _watcher == null:
 			_watcher = preload("res://scripts/watch_motion.gd").new()
 			_watcher.main = self
@@ -140,6 +143,13 @@ func _ready() -> void:
 			_watcher.set("out" if a.begins_with("--motion=") else "poses", FileAccess.open(a.get_slice("=", 1), FileAccess.WRITE))
 		if a.begins_with("--film="):
 			_watcher.film = a.trim_prefix("--film=")
+		if a.begins_with("--pierce="): # what passes through what
+			var pierce := preload("res://scripts/pierce.gd").new()
+			pierce.main = self
+			pierce.file = a.trim_prefix("--pierce=")
+			add_child(pierce)
+		if a == "--through": # arms go through things, as they did (to compare)
+			Clear.on = false
 		if a == "--again": # as if he had caught you in this chapter before
 			again = true
 		if a == "--pause":
@@ -571,11 +581,13 @@ func _build_world() -> void:
 	player.position = Vector3(-3.0, 0.05, -2.3)
 	player.add_to_group("bodies") # (nobody walks through you)
 	add_child(player)
+	Clear.never = [player.get_rid()]
 	player.look_at(Vector3(4.0, 0.05, 0.6), Vector3.UP)
 
 	law = Happen.new()
 	law.name = "Law"
 	law.his_ears = _noise
+	law.stuff_of = stuff_of
 	add_child(law)
 	_build_people()
 	if level == "story":
@@ -720,6 +732,9 @@ func _person(node_name: String, cfg: Dictionary) -> Npc:
 	p.setup(cfg)
 	p.add_to_group("bodies")
 	p.add_to_group("people") # the scanner freezes them at the click and outlines them
+	p.meets.connect(_gives_way.bind(false))
+	if testing:
+		p.blocked.connect(func(by: String, there: bool): print("BLOCKED %s by %s at %s, %s (%d after %s)" % [p.name, by, p.global_position.snappedf(0.01), "near enough" if there else "goes through it", chapter, story.last_shot if story else ""]))
 	add_child(p)
 	people.append(p)
 	var life := Alive.new()
@@ -742,6 +757,35 @@ func _on_own_step(pos: Vector3, running: bool) -> void:
 	if running and randf() < 0.25:
 		law.happen("creak", pos, {"db": -4.0})
 	scanner.add_touch(pos, 0.75 if running else 0.6, 1.3) # you feel the floor where you step
+
+
+## You walked into something that is not fixed to the floor.
+func _on_pushed(into: Node3D, at: Vector3, way: Vector3, fast: float) -> void:
+	if into.is_in_group("chairs"):
+		_gives_way(into, at, way, fast * 0.62, true)
+	elif at.y - player.global_position.y < 0.35:
+		_gives_way(into, at, way, fast * 1.2, true)
+
+
+## You, somebody else or a door meets something loose. A chair gives way, unless somebody sits on it; what
+## lies on the floor gets a kick.
+func _gives_way(what: Node3D, at: Vector3, way: Vector3, fast: float, yours: bool) -> void:
+	if what.is_in_group("chairs"):
+		if not people.any(func(p): return p.act == "sit" and p.visible and p.global_position.distance_to(what.global_position) < 0.4):
+			law.shove(what, at, way, fast, yours)
+	elif not law.loose.has(what) and not what.has_meta("holder"):
+		law.let_go(what, way * fast + Vector3(0, 0.18 * fast, 0), stuff_of(what), yours)
+
+
+## You have thrown something at somebody. He does not have to look for where it came from.
+func _on_hit_somebody(_thing: Node3D, figure: Node3D, at: Vector3, hard: float, came_from: Vector3) -> void:
+	if hard < 1.0 or came_from == Vector3.INF:
+		return
+	if figure == npc.figure:
+		noise_was = "WHAT YOU THREW AT HIM"
+		_noise(came_from, 40.0)
+	else:
+		law.happen("gasp", at, {"db": 2.0})
 
 
 ## You walked into something: you feel it (the patch you hit shows; a thing you can use shows whole).
@@ -798,6 +842,9 @@ func _on_step(pos: Vector3, right: bool, who: Npc) -> void:
 	var seen := law.happen(who.peg_sound if peg else who.foot_sound, pos + Vector3(0, 0.03, 0), {"floor": true, "tint": tint,
 		"ring": "hard" if peg else "soft", "db": (who.peg_db if peg else who.foot_db) + linear_to_db(who.step_scale * who.soft)})
 	who.figure.flash_leg(right, seen, tint)
+	for n: Node3D in get_tree().get_nodes_in_group("grabbable"): # (what lies there gets a kick)
+		if n.is_visible_in_tree() and absf(n.global_position.y - pos.y) < 0.1 and Vector2(n.global_position.x - pos.x, n.global_position.z - pos.z).length() < 0.14:
+			_gives_way(n, pos, -who.global_basis.z.normalized(), 1.3 * who.speed * who.pace, false)
 	if prints > 0.0:
 		live.add_print(pos, who.global_rotation.y, tint, prints, right)
 	var occ := sound_sight.step_occlusion(pos)
@@ -830,6 +877,8 @@ var tv_player: AudioStreamPlayer3D
 func _build_audio() -> void:
 	player.stepped.connect(_on_own_step)
 	player.bumped.connect(_on_bump)
+	player.pushed.connect(_on_pushed)
+	law.hit_somebody.connect(_on_hit_somebody)
 
 	click_player = AudioStreamPlayer.new()
 	click_player.stream = load("res://audio/tongue_click.wav")
@@ -847,6 +896,9 @@ func _build_audio() -> void:
 	var washer := _ambient("res://audio/washer_loop.wav", House.WASHER_POS, -7.0, 2.5, true)
 	_electric = [fridge, fan, washer]
 	house.door_toggled.connect(_on_door)
+	house.doors.shut.connect(_on_door_shut)
+	house.doors.meets.connect(_gives_way)
+	house.doors.you = player
 
 	# Everything you hear, you also see (faintly): the parts that make each sound.
 	sound_sight.add_source(_parts(["TV", "TVScreen"]), tv_player, 1.0)
@@ -968,9 +1020,10 @@ func _on_door(panel: StaticBody3D, open: bool) -> void:
 	scanner.forget(panel) # it is not where the echo found it any more
 	if open:
 		law.happen("door_open", panel.global_position, {"parts": [panel]})
-	else:
-		get_tree().create_timer(House.DOOR_TIME * 0.86, false).timeout.connect(func():
-			law.happen("door_close", panel.global_position, {"parts": [panel]}))
+
+
+func _on_door_shut(panel: Node3D) -> void:
+	law.happen("door_close", panel.global_position, {"parts": [panel]})
 
 
 func _parts(names: Array) -> Array:
@@ -1297,7 +1350,7 @@ func _use_door(panel: Node3D) -> void:
 		return
 	noise_was = "THE DOOR"
 	_noise(panel.global_position, 7.0)
-	house.toggle_door(panel)
+	house.toggle_door(panel, true)
 	live.touch(panel, House.DOOR_TIME + 0.5) # you touch it: you see it swing, then it is gone
 	_tell("door")
 
@@ -1362,7 +1415,7 @@ func _nearest_grabbable_along(from: Vector3, dir: Vector3) -> StaticBody3D:
 func _drop() -> void:
 	var thing := held
 	if await you.drops(thing):
-		_flies_off(thing, -player.camera.global_basis.z * 0.7)
+		_flies_off(thing, -player.camera.global_basis.z * 0.7 + _as_you_go())
 
 
 ## Right click: you throw it. Wherever it lands, that is where he goes to look.
@@ -1380,7 +1433,7 @@ func _throw() -> void:
 	var thing := held
 	law.happen("cloth", player.camera.global_position, {"db": -4.0})
 	if await you.throws(thing):
-		_flies_off(thing, -player.camera.global_basis.z * 6.5 + Vector3(0, 1.6, 0))
+		_flies_off(thing, -player.camera.global_basis.z * 6.5 + Vector3(0, 1.6, 0) + _as_you_go())
 		_tell("throw")
 
 
@@ -1394,8 +1447,12 @@ func _throw_the_coin() -> void:
 	law.happen("cloth", player.camera.global_position, {"db": -4.0})
 	if not await you.throws(thing):
 		you.let_go(thing)
-	_flies_off(thing, -player.camera.global_basis.z * 7.5 + Vector3(0, 1.9, 0))
+	_flies_off(thing, -player.camera.global_basis.z * 7.5 + Vector3(0, 1.9, 0) + _as_you_go())
 	story.event("coin")
+
+
+func _as_you_go() -> Vector3: # (it was going along with you)
+	return player.velocity * Vector3(1, 0, 1)
 
 
 ## It has left your hand, and goes where things go.
@@ -1407,10 +1464,20 @@ func _flies_off(thing: Node3D, v: Vector3) -> void:
 		held = null
 	if not hit.is_empty() and hit.collider != thing:
 		thing.global_position = from.lerp(hit.position, 0.6)
-	law.let_go(thing, v, STUFF_OF.get(String(thing.name).rstrip("0123456789"), "plastic"))
+	law.let_go(thing, v, stuff_of(thing))
 
 
-## What the things you can pick up are made of (happen.gd: how they land).
+## What it is made of (loose.gd: how it lands).
+static func stuff_of(thing: Node) -> String:
+	var n := String(thing.name).rstrip("0123456789")
+	if STUFF_OF.has(n):
+		return STUFF_OF[n]
+	for k: String in STUFF_OF:
+		if n.ends_with(k):
+			return STUFF_OF[k]
+	return "plastic"
+
+
 const STUFF_OF := {"Mug": "mug", "StudyMug": "mug", "FatherGlass": "glass", "DannyMug": "mug", "RuthMug": "mug", "YourMug": "mug",
 	"Bottle": "glass", "WaterGlass": "glass", "JuiceGlass": "glass", "Hammer": "metal", "Iron": "metal", "Knife": "metal",
 	"Keys": "keys", "Soap": "soft", "Ball": "ball", "Coin": "coin", "Axe": "metal", "WoodPiece": "wood"}

@@ -42,7 +42,7 @@ func _the_smoke() -> void:
 			n.remove_meta("hide_ref")
 	box.remove_meta("hide") # (nobody hides in it now but him)
 	if from != "ruth":
-		_put(danny, IN_THERE + Vector3(0, 0, -0.5), IN_THERE + Vector3(0, 0, 3.0), "kneel")
+		_put(danny, IN_THERE + Vector3(0, 0, -0.42), IN_THERE + Vector3(0, 0, 3.0), "kneel")
 		danny.life.hold = true
 	else:
 		_put(danny, Vector3(-1.4, 0, 1.6), AT_THE_DOOR)

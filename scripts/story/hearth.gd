@@ -25,7 +25,7 @@ func _the_fire() -> void:
 	main.warmth.prepare()
 	main.place_player(BY_THE_FIRE, main.house.HEARTH, true, 0.98)
 	_put(father, HIS_CHAIR, main.house.HEARTH, "sit")
-	_put(danny, Vector3(-3.05, 0, -1.7), main.house.HEARTH, "kneel")
+	_put(danny, Vector3(-2.99, 0, -1.79), main.house.HEARTH, "kneel")
 	_put(ruth, Vector3(-2.52, 0, -1.92), main.house.HEARTH, "kneel")
 	for p in [danny, ruth]:
 		p.foot_sound = "step_soft"
@@ -39,7 +39,7 @@ func _the_fire() -> void:
 		await _a_match()
 	else:
 		main.fire.burn = 0.95
-		_put(ruth, Vector3(-3.45, 0, -1.5), main.house.HEARTH)
+		_put(ruth, Vector3(-3.57, 0, -1.47), main.house.HEARTH)
 		cinema.black(0.0, 0.5)
 	father.life.hold = true
 	for right in [true, false]: # his hands, held out to it
@@ -110,7 +110,7 @@ func _a_match() -> void:
 	ruth.become("", 0.7)
 	await _wait(0.8)
 	hum.play()
-	_walk(ruth, [Vector3(-3.0, 0, -1.25), Vector3(-3.45, 0, -1.5)], 0.8)
+	_walk(ruth, [Vector3(-2.74, 0, -2.3), Vector3(-3.3, 0, -2.18), Vector3(-3.57, 0, -1.47)], 0.8) # (past him, on the side of the fire: behind him is the couch)
 	await _wait(1.2)
 	_face(ruth, main.house.HEARTH)
 	voice.say("n_fire")
@@ -357,7 +357,7 @@ func _the_coin() -> void:
 	father.watch = null
 	father.let_go(coin)
 	_sfx("cloth", father.hand_r.global_position, [], 2.0)
-	main.law.let_go(coin, Vector3(3.3, 2.3, 3.9), "coin", false)
+	main.law.let_go(coin, Vector3(3.1, 2.2, 2.9), "coin", false) # (past the table, where there is floor all round it)
 	await _wait(0.12)
 	father.hold_at = {}
 	_look(Vector3(1.6, 0.4, 0.8), 0.7)
@@ -424,7 +424,7 @@ func _the_coin() -> void:
 	_hush(0.3, 2.0)
 	if bot:
 		await _wait(1.0)
-		await _bot_go(BY_THE_FIRE + Vector3(0.3, 0, 0.5))
+		await _bot_go(BY_THE_FIRE + Vector3(0.45, 0, 0.05))
 	await _until(func(): return main.player.global_position.distance_to(BY_THE_FIRE) < 1.0, 40.0)
 	cinema.prompt("")
 	may_use = false
@@ -710,7 +710,7 @@ func _what_you_made_me_do(burnt: bool) -> void:
 	# and Danny, who only ever looks at his plate, goes and stands in front of her
 	_walk(father, [Vector3(-2.72, 0, -2.02)], 0.4)
 	_look(Vector3(-3.2, 1.1, -1.6), 0.9)
-	await _walk(danny, [Vector3(-2.95, 0, -1.2), Vector3(-3.36, 0, -1.74)], 0.75)
+	await _walk(danny, [Vector3(-2.68, 0, -1.25), Vector3(-3.0, 0, -1.6), Vector3(-3.36, 0, -1.74)], 0.75)
 	_face(danny, father.global_position)
 	_face(father, danny.global_position)
 	danny.watch = father.head

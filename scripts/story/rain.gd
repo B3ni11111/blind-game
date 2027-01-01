@@ -362,7 +362,7 @@ func _keep_up() -> void:
 	var arm := 0.0
 	for k in _in_hand.size():
 		var p: Node3D = _in_hand[k]
-		var to := _back_along(0.6 * (k + 1))
+		var to := _back_along(0.6 * (k + 1), p.global_position)
 		var gap: float = ((p.global_position - to) * Vector3(1, 0, 1)).length()
 		if gap > 0.15:
 			p.act = ""
@@ -373,8 +373,8 @@ func _keep_up() -> void:
 	main.player.careful = clampf(1.0 - (arm - 0.9) * 1.2, 0.45, 1.0)
 
 
-## So far back along your own steps.
-func _back_along(far: float) -> Vector3:
+## So far back along your own steps (and where those end, towards where they are).
+func _back_along(far: float, from: Vector3) -> Vector3:
 	var at: Vector3 = main.player.global_position
 	for i in range(_trail.size() - 1, -1, -1):
 		var step: float = at.distance_to(_trail[i])
@@ -382,7 +382,8 @@ func _back_along(far: float) -> Vector3:
 			return at.lerp(_trail[i], far / step)
 		far -= step
 		at = _trail[i]
-	return at
+	var back := (from - at) * Vector3(1, 0, 1)
+	return at + back.normalized() * far if back.length() > 0.05 else at + Vector3(0, 0, -far)
 
 
 ## Somebody is still up.

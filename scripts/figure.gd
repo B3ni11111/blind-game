@@ -185,7 +185,7 @@ func wear(body_name: String, js: Array, solid := true) -> void:
 	if solid:
 		for b in joints.size():
 			if body.hulls[b].size() > 5:
-				_hull(joints[b], body.hulls[b])
+				_hull(joints[b], body.hulls[b], b)
 
 
 func _dots(way: String, mm: MultiMesh, layer: int) -> void:
@@ -207,11 +207,13 @@ func _draw_with(way: String, i: GeometryInstance3D, layer: int) -> void:
 	_mat[way] = m
 
 
-func _hull(joint: Node3D, pts: PackedVector3Array) -> void:
+func _hull(joint: Node3D, pts: PackedVector3Array, bone: int) -> void:
 	var b := StaticBody3D.new()
 	b.collision_layer = 0b10 # people
 	b.collision_mask = 0
 	b.set_meta("echo_material", 4)
+	b.set_meta("figure", self) # (whose it is, for who bumps into it: clear.gd)
+	b.set_meta("bone", bone)
 	var cs := CollisionShape3D.new()
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = pts
