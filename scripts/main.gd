@@ -944,6 +944,12 @@ func _build_audio() -> void:
 	computer.pitch_scale = 1.45
 	var shower := _ambient("res://audio/drip_loop.wav", Vector3(9.8, House.FLOOR2 + 0.1, -4.2), -15.0, 1.0, true)
 	shower.pitch_scale = 0.78
+	var tall_clock := _ambient("res://audio/clock_loop.wav", House.Dining.CLOCK, -15.0, 1.2, true)
+	tall_clock.pitch_scale = 0.62
+	var fountain := _ambient("res://audio/drip_loop.wav", House.School.FOUNTAIN + Vector3(0, 0.5, 0), -14.0, 1.0, true)
+	fountain.pitch_scale = 1.2
+	sound_sight.add_source(_parts(["FountainBasin", "FountainTap"]), fountain, 1.0)
+	sound_sight.add_source(_parts(["TallClock"]), tall_clock, 1.0)
 	sound_sight.add_source(_parts(["Freezer"]), freezer, 1.0)
 	sound_sight.add_source(_parts(["ComputerCase"]), computer, 1.0)
 	sound_sight.add_source(_parts(["ShowerTray"]), shower, 1.0)
@@ -1644,6 +1650,7 @@ func _hand_steps() -> Array:
 ## Sighted photo tour: every room from its middle in 4 directions, all doors open.
 ## godot --path . -- --tour=<folder>   (half-size PNGs, for checking object placement)
 const TOUR_SPOTS := {
+	"dining": Vector3(-4.75, 0.05, 2.3),
 	"living_w": Vector3(-1.8, 0.05, 0.0), "living_e": Vector3(1.8, 0.05, 0.0),
 	"hall": Vector3(7.1, 0.05, 0.0), "bath": Vector3(5.7, 0.05, -1.6),
 	"study": Vector3(8.4, 0.05, -1.5), "bed": Vector3(7.1, 0.05, 2.6),

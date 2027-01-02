@@ -148,7 +148,8 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 
 ## 6c. The house
 
-- Two floors: living room (with the hearth and his armchair), hallway, kitchen, laundry, back hall, bathroom, study, bedroom, workshop, and upstairs a corridor, landing, guest room (yours), bathroom, kids' room, storage, the father's room and Ruth's. In front of it the garden: porch, path, swing, their mother's car, the gate. Far away from it: the school corridor with its storeroom and a classroom, and the room all this is told from.
+- Two floors: living room (with the hearth and his armchair), hallway, kitchen, laundry, back hall, bathroom, study, bedroom, workshop, a dining room nobody eats in any more (west of the living room), and upstairs a corridor, landing, guest room (yours), bathroom, kids' room, storage, the father's room and Ruth's. In front of it the garden: porch, path, swing, their mother's car, the gate. Far away from it: the school corridor with its storeroom and a classroom, and the room all this is told from.
+- **Every room can be known without seeing it:** a smell of its own, and nearly every one a sound of its own. Your room and Ruth's are the silent ones.
 - Objects make physical sense: everything rests on something, hangs from a wall, or is mounted on a ceiling. Nothing floats and there is no random clutter.
 - **Nothing goes through anything.** Not a hand through a table, not an elbow through a belly, not a person through a chair. What is in the way is gone round, or it gives, or it stops you.
 - **Things have laws of their own.** From the moment nobody holds it, a thing has only its weight: it falls, knocks, tips over, rolls, drops down the stairs, and stays the way it has come to lie. A mug ends on its side, a ball runs off, a coin rings and falls over, a plate breaks. Every knock on the way is as loud as it is hard, and *he* hears it. What hangs from a hand swings.

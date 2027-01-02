@@ -23,6 +23,7 @@ const BOARD := Vector3(60.07, 1.62, 4.6)           # the middle of the blackboar
 const GUM := Vector3(64.32, 0.69, 4.58)            # under the empty desk in front of yours, since September
 const ROWS := [62.75, 64.25, 65.75]                # the desks (x), from the board to the back
 const AISLES := [3.0, 4.6, 6.2]                    # (z), from the corridor to the windows
+const FOUNTAIN := Vector3(74.7, 0.45, 1.34)
 const BEHIND := 0.58                               # from a desk to whoever sits at it
 const YOURS := Vector3(66.33, 0.05, 4.6)
 const VENT := Vector3(65.4, 2.32, 7.78)            # the little window at the top
@@ -215,6 +216,11 @@ func _corridor() -> void:
 	h.cyl(Vector3(60.04, 2.7, 0.0), 0.2, 0.05, House.HOLLOW, "SchoolClock").rotation_degrees.z = 90
 	for x in [62.5, 66.5, 70.5, 74.5]:
 		h.box(Vector3(x, TALL - 0.03, 0), Vector3(1.25, 0.05, 0.16), House.SOLID, "TubeLight").collision_layer = 0
+	# a fountain that never quite shuts
+	h.box(FOUNTAIN, Vector3(0.42, 0.9, 0.3), House.HOLLOW, "Fountain")
+	h.box(FOUNTAIN + Vector3(0, 0.465, 0), Vector3(0.46, 0.03, 0.34), House.SOLID, "FountainBasin")
+	h.paint(House.C_METAL)
+	h.cyl(FOUNTAIN + Vector3(0, 0.52, 0.08), 0.012, 0.09, House.SOLID, "FountainTap")
 	# paper, that nobody will pick up before Monday
 	for p in [[63.3, -0.4, 20.0], [65.8, 0.75, -35.0], [68.6, -0.7, 70.0], [72.7, 0.6, 12.0]]:
 		h.box(Vector3(p[0], 0.004, p[1]), Vector3(0.21, 0.005, 0.3), House.SOLID, "Paper").rotation_degrees.y = p[2]

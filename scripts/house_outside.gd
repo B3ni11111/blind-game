@@ -36,6 +36,8 @@ func build(house: Node3D) -> void:
 	_tree()
 	_car()
 	_kennel()
+	_washing()
+	_beds()
 	# the roof's edge: a gutter, and the pipe it empties through
 	h.paint(House.C_METAL)
 	h.cyl(Vector3(0.0, 2.52, 5.46), 0.06, 8.6, House.HOLLOW, "Gutter").rotation_degrees.z = 90
@@ -130,6 +132,30 @@ func _car() -> void:
 	for x in [1.72, 3.28]:
 		for z in [8.35, 10.9]:
 			h.cyl(Vector3(x, 0.32, z), 0.32, 0.2, House.SOLID, "CarWheel").rotation_degrees.z = 90
+
+
+## Sheets that somebody forgot to take in. In the rain they drum.
+func _washing() -> void:
+	h.paint(House.C_METAL)
+	for x in [-8.3, -5.5]:
+		h.cyl(Vector3(x, 1.0, 6.5), 0.03, 2.0, House.SOLID, "LinePost")
+	h.cyl(Vector3(-6.9, 1.96, 6.5), 0.006, 2.8, House.SOLID, "WashingLine").rotation_degrees.z = 90
+	h.paint(House.C_WHITE)
+	for s in [[-7.65, 1.0, 1.35], [-6.6, 0.75, 1.2], [-5.9, 0.34, 0.6]]:
+		h.box(Vector3(s[0], 1.95 - s[2] / 2.0, 6.5), Vector3(s[1], s[2], 0.012), House.HOLLOW, "Sheet")
+
+
+## Under the dining room's window: a bed with beans on sticks, gone wild. And what the roof empties into.
+func _beds() -> void:
+	h.paint(House.C_DARKWOOD)
+	h.box(Vector3(-6.6, 0.11, 4.0), Vector3(2.9, 0.22, 0.9), House.SOLID, "GardenBed")
+	h.paint(House.C_WOOD)
+	for i in 6:
+		var x := -7.8 + i * 0.48
+		var top := Vector3(x + 0.02 * (i % 3), 1.5, 4.0)
+		_stick(Vector3(x - 0.1, 0.2, 3.72), top, 0.011, "BeanStick")
+		_stick(Vector3(x + 0.1, 0.2, 4.28), top, 0.011, "BeanStick")
+	h.cyl(Vector3(-4.62, 0.4, 5.86), 0.28, 0.8, House.HOLLOW, "RainBarrel")
 
 
 ## Somebody had a dog here once.

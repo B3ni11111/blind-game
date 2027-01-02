@@ -27,6 +27,7 @@ signal door_toggled(door: StaticBody3D, open: bool)
 const Upstairs := preload("res://scripts/house_upstairs.gd")
 const School := preload("res://scripts/house_school.gd")
 const Props := preload("res://scripts/props.gd")
+const Dining := preload("res://scripts/house_dining.gd")
 const Wardrobe := preload("res://scripts/wardrobe.gd")
 
 const SOLID := 1
@@ -109,6 +110,7 @@ func _ready() -> void:
 	preload("res://scripts/house_outside.gd").new().build(self)
 	preload("res://scripts/house_street.gd").new().build(self)
 	School.new().build(self)
+	Dining.new().build(self)
 	Props.axe(self, "Axe", Vector3(0, -30, 0)).remove_from_group("grabbable")
 	Props.coin(self, "Coin", Vector3(0, -30, 0))
 	Props.basket(self, "WoodBasket", Vector3(0, -30, 0)).set_meta("tell", "basket")
@@ -263,7 +265,7 @@ func table(top_center: Vector3, size: Vector3, col := C_WOOD, floor_y := -1.0) -
 
 
 ## Open shelf unit facing local -z (back panel on +z), with random books/boxes.
-func shelf(pos: Vector3, yaw: float, width: float, height: float, depth: float, levels: int, col := C_WOOD) -> void:
+func shelf(pos: Vector3, yaw: float, width: float, height: float, depth: float, levels: int, col := C_WOOD, holds := "books") -> void:
 	var g := group(pos, yaw)
 	paint(col)
 	box(Vector3(0, height / 2, depth / 2 - 0.01), Vector3(width, height, 0.02), SOLID, "ShelfBack", g)
@@ -276,6 +278,10 @@ func shelf(pos: Vector3, yaw: float, width: float, height: float, depth: float, 
 			break
 		var x := -width / 2 + 0.06
 		var gap := (height - 0.04) / levels
+		if holds != "books":
+			_stores(g, holds, Vector3(x, y + 0.015, 0), width / 2 - 0.06, gap, depth)
+			paint(col)
+			continue
 		while x < width / 2 - 0.1:
 			var w := rng.randf_range(0.03, 0.08)
 			var h := rng.randf_range(0.5, 0.85) * gap
@@ -285,6 +291,27 @@ func shelf(pos: Vector3, yaw: float, width: float, height: float, depth: float, 
 			if rng.randf() < 0.12:
 				x += 0.15 # a gap, or a box
 		paint(col)
+
+
+## What stands on a shelf that is not for reading: "tins" (a workshop), "jars" (a laundry), "boxes" (a storeroom).
+func _stores(g: Node3D, holds: String, from: Vector3, to_x: float, gap: float, depth: float) -> void:
+	var x := from.x
+	while true:
+		var w := rng.randf_range(0.24, 0.42) if holds == "boxes" else rng.randf_range(0.09, 0.17)
+		if x + w > to_x:
+			return
+		var tall := rng.randf_range(0.45, 0.8) * gap
+		var z := rng.randf_range(-0.03, 0.03)
+		if holds == "boxes":
+			paint(C_CARDBOARD)
+			box(Vector3(x + w / 2, from.y + tall / 2, z), Vector3(w, tall, depth * 0.72), HOLLOW, "StoredBox", g)
+		else:
+			paint(C_METAL if holds == "tins" else C_WHITE)
+			var glass := holds == "jars" and rng.randf() < 0.5
+			cyl(Vector3(x + w / 2, from.y + tall / 2, z), w / 2, tall, GLASS if glass else HOLLOW, "Tin" if holds == "tins" else "Jar", g)
+			if holds == "jars":
+				cyl(Vector3(x + w / 2, from.y + tall + 0.012, z), w * 0.32, 0.024, SOLID, "JarLid", g)
+		x += w + rng.randf_range(0.02, 0.14)
 
 
 func lamp_table(pos: Vector3) -> void:
@@ -394,7 +421,9 @@ func _build_living_room() -> void:
 	door(Vector3(-2.475, 0, 3.06), 0.95, "FrontDoor", -1) # (opens into the room)
 	paint(C_WALL)
 	# West wall, east wall with opening to the hallway
-	box(Vector3(-4.1, H / 2, 0), Vector3(T, H, 6.4))
+	box(Vector3(-4.1, H / 2, -2.975), Vector3(T, H, 0.45)) # (the gap: house_dining.gd)
+	box(Vector3(-4.1, H / 2, 0.65), Vector3(T, H, 5.1))
+	box(Vector3(-4.1, 2.35, -2.325), Vector3(T, 0.5, 0.85))
 	box(Vector3(4.1, H / 2, -1.9), Vector3(T, H, 2.6))
 	box(Vector3(4.1, H / 2, 1.9), Vector3(T, H, 2.6))
 	box(Vector3(4.1, 2.35, 0), Vector3(T, 0.5, 1.2))
@@ -904,7 +933,7 @@ func _build_laundry() -> void:
 	box(Vector3(13.3, 0.9, -4.35), Vector3(0.4, 0.06, 0.35), SOLID, "FoldedClothes")
 
 	# Shelves on the west wall with cans and boxes
-	shelf(Vector3(10.38, 0, -3.75), -90, 1.6, 1.8, 0.3, 4, C_WOOD)
+	shelf(Vector3(10.38, 0, -3.75), -90, 1.6, 1.8, 0.3, 4, C_WOOD, "jars")
 	# Laundry basket, ironing board, broom
 	paint(C_BEIGE)
 	cyl(Vector3(12.2, 0.25, -4.3), 0.22, 0.5, HOLLOW, "LaundryBasket")
@@ -1009,6 +1038,7 @@ func _register_rooms() -> void:
 	link("stairhall", "workshop", "WorkshopDoor")
 	Upstairs.register_rooms(self) # upstairs rooms + the stairwell link
 	School.register_rooms(self)
+	Dining.register_rooms(self)
 	add_room("last", 118.0, 122.0, -2.0, 2.0)
 	for n in find_children("*", "StaticBody3D", true, false):
 		if is_door(n):

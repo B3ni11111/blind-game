@@ -167,6 +167,11 @@ func _back_hall() -> void:
 	h.paint(House.C_BLUEGREY)
 	h.box(Vector3(11.7, 1.3, 4.9), Vector3(0.4, 0.7, 0.1), House.SOLID, "Jacket")
 	h.plant(Vector3(10.4, 0, 4.7), 0.9)
+	# his boots stand here. He needs only the one: the other has never been worn
+	h.paint(House.C_BLACK)
+	for i in 2:
+		h.box(Vector3(11.6 + i * 0.16, 0.05, 4.8), Vector3(0.12, 0.1, 0.32), House.SOLID, "HisBoot")
+		h.cyl(Vector3(11.6 + i * 0.16, 0.15, 4.9), 0.055, 0.1, House.HOLLOW, "HisBootLeg")
 	h.paint(House.C_BLACK)
 	h.food(h.cyl(Vector3(12.5, 0.27, 4.84), 0.045, 0.04, House.SOLID, "ShoePolish"), House.POLISH)
 
@@ -240,7 +245,7 @@ func _workshop() -> void:
 	h.paint(House.C_BEIGE)
 	h.food(h.cyl(Vector3(15.6, 0.015, -1.2), 0.28, 0.03, House.SOLID, "Sawdust"), House.SAWDUST)
 	# Shelf with paint cans, sawhorse, an old bicycle shape
-	h.shelf(Vector3(14.4, 0, -3.0), -90, 1.6, 1.8, 0.35, 4, House.C_WOOD)
+	h.shelf(Vector3(14.4, 0, -3.0), -90, 1.6, 1.8, 0.35, 4, House.C_WOOD, "tins")
 	h.paint(House.C_BLUEGREY)
 	for k in 3:
 		h.cyl(Vector3(15.0 + k * 0.32, 0.12, -4.45), 0.11, 0.24, House.HOLLOW, "PaintCan")
@@ -327,7 +332,7 @@ func _kids_room() -> void:
 
 
 func _storage() -> void:
-	h.shelf(Vector3(16.5, F, -4.5), 180, 1.6, 2.0, 0.35, 4, House.C_WOOD)
+	h.shelf(Vector3(16.5, F, -4.5), 180, 1.6, 2.0, 0.35, 4, House.C_WOOD, "boxes")
 	h.paint(House.C_CARDBOARD)
 	h.box(Vector3(16.0, F + 0.25, -1.4), Vector3(0.6, 0.5, 0.5), House.HOLLOW, "Box")
 	h.box(Vector3(16.05, F + 0.65, -1.4), Vector3(0.45, 0.3, 0.4), House.HOLLOW, "Box")
