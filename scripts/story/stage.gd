@@ -22,6 +22,7 @@ extends Node
 ## caught starts the chapter again). `bot` plays it by itself for tests (--story=<folder>;
 ## --from=<scene> begins in the middle of a chapter).
 
+const KNIFE_HOME := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(13.45, 0.92, 0.05)) # (house.gd: on the kitchen counter)
 const Blood := preload("res://scripts/blood.gd")
 const Letters := preload("res://scripts/letters.gd")
 const Rhythm := preload("res://scripts/rhythm.gd")
@@ -86,7 +87,7 @@ func _someone_speaks(who: String, id: String, on: bool) -> void:
 		"r_eleven": danny.head, "d_toast": ruth.head, "r_toast": danny.head, "d_voices": ruth.head, "r_oranges": null,
 		"f_water": ruth.head, "f_only": ruth.head, "d_notallowed": ruth.head, "r_onesong": danny.head, "r_dance": danny.head, "d_okay": null, "f_tree": null, "f_fetch": danny.head, "f_give": danny.head, "f_no": ruth.head, "r_no": null, "f_two": danny.head, "f_cold": ruth.head, "d_car": null, "d_dog": null, "r_what": danny.head, "d_shecan": ruth.head, "r_kid": danny.head,
 		"f_shoes": null, "f_weather": null, "f_stairs": null, "d_me": null, "f_glass": null, "f_drop": danny.head, "f_short": danny.head, "f_school": ruth.head, "r_thatone": null,
-		"d_mom": null, "d_moms": ruth.head, "f_whose": danny.head, "f_pass": null, "r_dessert": null, "d_count": null, "r_wake": null, "f_pipes": null}.get(id, main.player.camera)
+		"d_mom": null, "d_moms": ruth.head, "f_whose": danny.head, "f_pass": null, "f_hurt": ruth.head, "r_dessert": null, "d_count": null, "r_wake": null, "f_pipes": null}.get(id, main.player.camera)
 	if on or p.watch == at: # (whoever has begun to look at someone else goes on doing that)
 		p.watch = at if on else null
 	p.life.speaking = on
@@ -300,6 +301,8 @@ func _reset() -> void:
 		var thing := _prop(n)
 		if thing.has_meta("home"):
 			thing.transform = thing.get_meta("home")
+	_put_away("Knife") # (out of whatever hand or dish it was in, and back on the counter)
+	_prop("Knife").global_transform = KNIFE_HOME
 	main.fire.burn = 0.0
 	main.scanner.hole(Vector3.ZERO, Vector2.ZERO)
 	if main.has_meta("trip") and main.get_meta("trip").on:

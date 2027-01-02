@@ -15,6 +15,7 @@ const HIS_NOW := Vector3(1.05, 0.776, -1.40)      # before him
 const ORANGE := Color(1.0, 0.42, 0.02)
 const FORK_AT := Vector3(1.225, 0.781, -1.08)
 
+
 var _her_hum: AudioStreamPlayer3D
 
 
@@ -93,10 +94,14 @@ func _her_cake() -> void:
 	ruth.life.hold = false
 	await _walk(ruth, [Vector3(2.5, 0, -2.25), Vector3(2.74, 0, -1.3), Vector3(2.45, 0, -0.18), Vector3(4.6, 0, 0.0), Vector3(6.9, 0, 0.0)], 1.35)
 	father.watch = null
+	_put_away("Knife") # (she takes it along; you are too far away to know)
 	await _wait(0.9)
 	# she comes back with it. What is in her hands is here before she is
 	dish.global_position = ruth.global_position + Vector3(0, 0.98, 0)
 	ruth.hold(dish, true, {"at_once": true, "local": Transform3D(Basis(), Vector3(0, 0.98, -0.36))})
+	var knife := _prop("Knife") # (it lies on the rim of the dish)
+	knife.reparent(dish, false)
+	knife.transform = Transform3D(Basis(), Vector3(-0.04, 0.018, 0.126))
 	var pieces: Array = []
 	for i in 6:
 		pieces.append(_prop("CakePiece%d" % i))
@@ -126,7 +131,18 @@ func _her_cake() -> void:
 	await _wait(0.35)
 	await _sets_down(ruth, dish, Transform3D(Basis(), DISH_AT), 0.8)
 	_sfx("land_mug", DISH_AT, [dish], -8.0)
-	await _wait(0.4)
+	knife.reparent(main.house, true)
+	main.you.Held.forget(dish)
+	await _takes(ruth, knife, true, 0.5)
+	for turn in [-0.5, 0.5]: # two cuts, all the way through
+		var cut: Array = ruth.with(knife, true, Transform3D(Basis(Vector3.UP, PI * 0.5 + turn), DISH_AT + Vector3(0, 0.06, 0.02)))
+		cut[1]["t"] = 0.35
+		ruth.hold_at[true] = cut
+		await _wait(0.4)
+		_sfx("scrape", DISH_AT, [dish], -6.0)
+		await _wait(0.25)
+	ruth.hold_at.erase(true)
+	await _wait(0.2)
 	await _shot("20g_her_cake")
 	await voice.say("r_cake")
 	_hers(false)
@@ -241,7 +257,7 @@ func _it_was_moms(dish: Node3D, pieces: Array, seat: Vector3) -> void:
 	# he does not ask who wants some
 	father.watch = null
 	father.life.hold = false
-	_walk_back(seat)
+	_the_knife(seat)
 	for i in [3, 2, 4, 1, 5, 0]:
 		var piece: Node3D = pieces[i]
 		# with his fingers, and all of it at once
@@ -270,19 +286,39 @@ func _it_was_moms(dish: Node3D, pieces: Array, seat: Vector3) -> void:
 	_his_tune("hum_ruth")
 	await _wait(0.8)
 	await voice.say("n_ate")
-	await _wait(0.8)
+	await _until(func(): return ruth.act == "sit", 24.0) # (he hums until she sits where he wants her)
+	await _wait(0.6)
 	hum.stop()
 	_his_tune("hum_loop")
-	await _until(func(): return ruth.act == "sit", 12.0)
 	danny.life.hold = false
 	ruth.life.hold = false
 	_hush(0.3, 1.0)
 
 
-## Ruth goes back to her place. Nobody has said anything to her yet.
+## She is standing behind you, and she still has it in her hand. Everybody can hear that she does not move.
+func _the_knife(seat: Vector3) -> void:
+	var knife := _prop("Knife")
+	await _wait(1.6)
+	await voice.say("f_hurt")
+	_look(_head(ruth), 0.8)
+	main.live.touch(knife, 2.4)
+	await _wait(1.5)
+	await voice.say("n_toolong")
+	ruth.life.hold = false
+	await _walk(ruth, [Vector3(1.5, 0, -0.06), Vector3(4.6, 0, 0.0), Vector3(10.4, 0, 0.0), Vector3(12.3, 0, 0.05), Vector3(12.92, 0, 0.05)], 1.8)
+	_face(ruth, KNIFE_HOME.origin)
+	await _lays(ruth, knife, KNIFE_HOME, 0.5)
+	knife.global_transform = KNIFE_HOME
+	_sfx("land_metal", KNIFE_HOME.origin, [knife], 6.0) # (you hear where)
+	voice.say("n_counter")
+	await _walk(ruth, [Vector3(12.3, 0, 0.05), Vector3(10.4, 0, 0.0), Vector3(4.6, 0, 0.0), Vector3(2.45, 0, -0.18)], 1.8)
+	await _walk_back(seat)
+
+
+## Ruth goes back to her place.
 func _walk_back(seat: Vector3) -> void:
 	ruth.life.hold = false
-	await _walk(ruth, [Vector3(1.5, 0, -0.06), Vector3(2.45, 0, -0.18), Vector3(2.74, 0, -1.3), Vector3(2.5, 0, -2.2)], 0.9)
+	await _walk(ruth, [Vector3(2.45, 0, -0.18), Vector3(2.74, 0, -1.3), Vector3(2.5, 0, -2.2)], 0.9)
 	await _sits_down(ruth, seat, Vector3(1.95, 0, 0))
 
 

@@ -71,4 +71,4 @@ Everything below is for hunting a fault that somebody has seen. Always through `
 - `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1 (done)
 - `docs/temporary/whats-left.md`: where the work stopped, and what is left in pieces of one conversation each. **Start here**
 - `docs/temporary/realism.md`: piece 1, real movement (done): what was built, where, and the number to turn for each
-- `docs/temporary/taste-at-supper.md`: piece 4, the plan of the taste scene of chapter 4 (built, but for the knife)
+- `docs/temporary/taste-at-supper.md`: piece 4, the plan of the taste scene of chapter 4 (built)
