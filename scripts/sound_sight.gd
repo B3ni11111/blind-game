@@ -51,6 +51,7 @@ class Source:
 	var mouth := 0.0           # how far this sound opens it (talking 1, humming hardly)
 	var hushes := true         # goes quiet when the house does (`hush`)
 	var on := true
+	var lit := 0.0             # what shows of it now: it is there at once, and it does not go out at once
 
 const LIGHTS := 14          # sounds that light the dots round them at once (echo_fixed.gdshader)
 
@@ -427,8 +428,9 @@ func _process(delta: float) -> void:
 				e = 0.25 + 0.75 * e
 			level = loudness_at(s.base_db, s.player.unit_size, s.pos, s.reach) * e * s.gain * s.occ * quiet
 		var seen := visibility(level)
+		s.lit = lerpf(s.lit, seen, 1.0 - exp(-delta * (30.0 if seen > s.lit else 7.0)))
 		if s.mat:
-			s.mat.set_shader_parameter("level", seen)
+			s.mat.set_shader_parameter("level", s.lit)
 		if s.person:
 			var h: Array = heard.get_or_add(s.person, [0.0, 0.0, false, 0.0])
 			h[0] = maxf(h[0], seen)
@@ -437,8 +439,8 @@ func _process(delta: float) -> void:
 				h[1] = maxf(h[1], _env_now(s) * s.mouth)
 			if s.light > 0.0:
 				h[3] = maxf(h[3], s.light)
-		elif s.light > 0.0 and seen > 0.01:
-			lights.append([seen, s.pos, s.light])
+		elif s.light > 0.0 and s.lit > 0.01:
+			lights.append([s.lit, s.pos, s.light])
 	for p in heard:
 		_glow(p, heard[p], delta)
 		if heard[p][3] > 0.0 and _lit[p][1] > 0.01:
