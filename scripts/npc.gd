@@ -432,7 +432,7 @@ func _process(delta: float) -> void:
 			if act == "dance":
 				_phase = in_time.call() if in_time.is_valid() else _phase + delta * 2.6
 			elif _t_cut > 0.3:
-				position += _room_for(delta, 0.4)
+				position += _room_for(delta, 0.4) + _steps_aside(delta)
 			_turn_after(delta)
 			_feels(delta)
 			_tread(delta, false)
@@ -1282,15 +1282,16 @@ func _room_for(delta: float, share: float) -> Vector3:
 	for t in _touching():
 		var o: Node3D = t[0]
 		var way: Vector3 = t[1]
+		if "wants" in o: # (you. You stop just before you are in them, so this is where you walk into somebody)
+			var hard: float = (o.wants as Vector3).dot(way)
+			if hard > 0.6 and t[2] > -NEARLY * 0.6:
+				if _bump_wait <= 0.0:
+					pushed(way, clampf(hard * 0.4, 0.3, 1.0), o)
+					bumped.emit(chest.global_position - way * WIDE.get(look, 0.13) * scale.x, hard)
+				_bump_wait = 0.8 # (whoever goes on pushing bumps into them once)
 		if t[2] <= 0.0:
 			continue
 		out += way * t[2]
-		if "velocity" in o and _bump_wait <= 0.0: # (you)
-			var hard: float = -(o.velocity as Vector3).dot(way)
-			if hard > 0.6:
-				_bump_wait = 1.5
-				pushed(way, clampf(hard * 0.4, 0.3, 1.0), o)
-				bumped.emit(chest.global_position - way * WIDE.get(look, 0.13) * scale.x, hard)
 	if out == Vector3.ZERO:
 		return out
 	_crowd = 0.25
@@ -1300,6 +1301,40 @@ func _room_for(delta: float, share: float) -> Vector3:
 		if h.thing is CollisionObject3D:
 			q.exclude = q.exclude + [h.thing.get_rid()]
 	return out if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else Vector3.ZERO # (not into the wall)
+
+
+var _asked := 0.0                # so long (s) you have been trying to get by
+
+## You want to go where they stand: after a moment they step aside, on the side where they are already, or where
+## there is room. He does not: nobody pushes him.
+func _steps_aside(delta: float) -> Vector3:
+	var you: Node3D = null
+	var way := Vector3.ZERO
+	if look != "father" and hold_at.is_empty():
+		for t in _touching():
+			if "wants" in t[0] and (t[0].wants as Vector3).dot(t[1]) > 0.35:
+				you = t[0]
+				way = t[1]
+	_asked = minf(_asked + delta, 1.0) if you else maxf(_asked - delta, 0.0)
+	if you == null or _asked < 0.35:
+		return Vector3.ZERO
+	var side := (you.wants as Vector3).normalized().cross(Vector3.UP)
+	if side.dot(way) < 0.0:
+		side = -side
+	if not _free_there(side):
+		side = -side
+		if not _free_there(side):
+			return Vector3.ZERO
+	_crowd = 0.25
+	return (side + way * 0.35).normalized() * 0.6 * smoothstep(0.35, 0.7, _asked) * delta
+
+
+## Room for one more step that way?
+func _free_there(way: Vector3) -> bool:
+	var from := global_position + Vector3(0, 0.35, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + way * (0.24 + WIDE.get(look, 0.13) * scale.x), 1)
+	q.exclude = get_tree().get_nodes_in_group("bodies").filter(func(o): return o is CollisionObject3D).map(func(o): return o.get_rid())
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 var _crowd := 0.0                # (> 0: somebody is as close to them as people get)

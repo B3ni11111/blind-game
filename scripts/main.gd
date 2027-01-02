@@ -256,6 +256,7 @@ func _start_story() -> void:
 	add_child(story)
 	stalker.heard.connect(story.he_heard)
 	stalker.gave_up.connect(story.he_gave_up)
+	stalker.stands.connect(story.at_his_place)
 	story.begin(chapter)
 
 

@@ -32,10 +32,13 @@ const Settings := preload("res://scripts/settings.gd")
 const F := 2.7
 
 
+## (The third: what he does there, while he still hums. night.gd `_at_his_place`.)
 const NIGHT_ROUND := [
-	[Vector3(11.0, 0.0, -1.0), 9.0],     # the kitchen
+	[Vector3(12.8, 0.0, 0.05), 8.0, "knife"], # the kitchen
 	[Vector3(7.0, 0.0, 0.0), 6.0],       # the hallway
-	[Vector3(1.0, 0.0, 0.4), 7.0],       # the living room
+	[Vector3(1.0, 0.0, 0.4), 5.0],       # the living room
+	[Vector3(-7.55, 0.0, 1.0), 10.0, "shoes"], # the dining room, by the tall clock
+	[Vector3(-1.7, 0.0, 2.3), 4.5, "door"], # the front door
 	[Vector3(7.0, 0.0, 0.0), 3.0],
 	[Vector3(12.0, 0.0, 3.8), 6.0],      # the back hall
 	[Vector3(15.5, 0.0, 3.6), 5.0],      # the foot of the stairs: he listens up
@@ -1102,9 +1105,10 @@ func _bot_walks(to: Vector3) -> void:
 		else:
 			var still := 0.0
 			var t := 0.0
+			var tries := 0
 			var by: Node3D = null
 			for p in NavigationServer3D.map_get_path(main.stalker._map, here, to, true):
-				while Vector2(p.x - pl.global_position.x, p.z - pl.global_position.z).length() > 0.16 and t < 45.0 and still < 2.5:
+				while Vector2(p.x - pl.global_position.x, p.z - pl.global_position.z).length() > 0.16 and t < 45.0 and still < 2.5 and not (pl.seated or pl.frozen):
 					pl.autopilot = pl.global_basis.inverse() * Vector3(p.x - pl.global_position.x, 0, p.z - pl.global_position.z).normalized()
 					await get_tree().physics_frame
 					var dt := get_physics_process_delta_time()
@@ -1117,16 +1121,37 @@ func _bot_walks(to: Vector3) -> void:
 						_look(by.global_position, 0.2)
 						await _wait(0.35)
 						_press(KEY_E)
+					if still > 1.5 and tries < 6: # round it, as anybody would: on one side, and then on the other
+						tries += 1
+						still = 0.0
+						await _bot_goes_round(p, 0.5 * tries * (1.0 if tries % 2 else -1.0))
 			pl.autopilot = Vector3.ZERO
 			if main._ending != "":
 				print("NOTE: the bot was caught on its way to ", to.snappedf(0.01))
+			elif pl.seated or pl.frozen:
+				print("NOTE: the scene took hold of the bot on its way to ", to.snappedf(0.01))
+				return
 			elif Vector2(to.x - pl.global_position.x, to.z - pl.global_position.z).length() > 0.45:
-				print("ERROR: the bot could not walk from ", here.snappedf(0.01), " to ", to.snappedf(0.01), ": it stopped at ", pl.global_position.snappedf(0.01), " by ", by.name if by else &"nothing")
+				print("ERROR: the bot could not walk from ", here.snappedf(0.01), " to ", to.snappedf(0.01), ": it stopped at ", pl.global_position.snappedf(0.01), " by ", "%s of %s at %s" % [by.name, by.get_parent().name, by.global_position.snappedf(0.01)] if by else "nothing",
+					", next to ", [father, danny, ruth].filter(func(p): return p and p.global_position.distance_to(pl.global_position) < 0.9).map(func(p): return p.name))
 			else:
 				await _wait(0.3)
 				return
 	pl.global_position = to + Vector3(0, 0.05, 0)
 	await _wait(0.3)
+
+
+## Something stands in the way that the map does not know (a basket, a parked car, the leaf of an open door): a
+## step back, and so many seconds to the side (+ right, - left).
+func _bot_goes_round(to: Vector3, aside: float) -> void:
+	var pl: Node3D = main.player
+	var ahead: Vector3 = ((to - pl.global_position) * Vector3(1, 0, 1)).normalized()
+	for step in [[-ahead, 0.3], [ahead.cross(Vector3.UP) * signf(aside), absf(aside)]]:
+		if pl.seated or pl.frozen:
+			break
+		pl.autopilot = pl.global_basis.inverse() * (step[0] as Vector3)
+		await _wait(step[1])
+	pl.autopilot = Vector3.ZERO
 
 
 # --- Something full to the brim, in your hand -----------------------------------

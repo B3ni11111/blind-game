@@ -26,6 +26,7 @@ var head := Head.new()
 var hold_point: Node3D
 var autopilot := Vector3.ZERO # test runs only: walk in this local direction
 var running := false
+var wants := Vector3.ZERO # where you would go now if nobody stood there (m/s)
 var frozen := false      # caught, or the level is over: no more input
 var careful := 1.0       # you walk slower than you could (something full in your hands)
 var hidden := false      # in a closet or under a bed: you can look, not move
@@ -180,6 +181,7 @@ func _physics_process(delta: float) -> void:
 func _goes(delta: float) -> void:
 	_bend(delta)
 	_climb = 0.0
+	wants = Vector3.ZERO
 	if not _own_steps.is_empty():
 		_take_steps(delta)
 		return
@@ -223,6 +225,7 @@ func _goes(delta: float) -> void:
 	var k := 1.0 - exp(-delta * (9.0 if input != Vector2.ZERO else 12.0))
 	velocity.x = lerpf(velocity.x, dir.x * speed, k)
 	velocity.z = lerpf(velocity.z, dir.z * speed, k)
+	wants = dir * speed
 	_against_people()
 	move_and_slide()
 	if reach_to == null: # (you know what you are leaning on)

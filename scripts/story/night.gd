@@ -39,7 +39,7 @@ func _at_night() -> void:
 		return
 	if from == "dark":
 		main.had_keys = true
-	if not main.again and not from in ["keys", "dark", "shoes", "knocks", "left"]:
+	if not main.again and not from in ["keys", "dark", "shoes", "knocks", "left", "round"]:
 		_under_the_board()
 		if not from in ["two", "board"]:
 			await _the_count()
@@ -52,7 +52,7 @@ func _at_night() -> void:
 		if main.had_keys: # (caught on the way out: from the moment you had them)
 			main.place_player(Vector3(13.2, 0.05, -3.5), Vector3(12.05, 0, -2.6), true)
 			main.house.toggle_door(main.house._doors["LaundryDoor"])
-	if from in ["shoes", "knocks"]: # (a test: you are down there already)
+	if from in ["shoes", "knocks", "round"]: # (a test: you are down there already)
 		main.place_player(Vector3(-1.9, 0.05, 1.6), Vector3(-3.5, 0, -2.3), true)
 	main.release_player()
 	cinema.bars(false)
@@ -109,7 +109,7 @@ func _his_shelf() -> void:
 	main.had_shoes = true
 	shoes.remove_meta("tell")
 	main.sound_sight.stop_smelling([shoes])
-	_sfx("cloth", SHOES_AT, [shoes], 2.0)
+	_sfx("cloth", shoes.global_position, [shoes], 2.0)
 	await _shot("73b_your_shoes")
 	_put_away("YourShoes") # (on your feet: you are quiet in them all the same)
 	await voice.say("n_myshoes")
@@ -188,6 +188,99 @@ func _on_his_round() -> void:
 	main.fear.npc = father
 	_night = "hum"
 	hum.play()
+
+
+# What he does on his round. He cannot sleep, so he goes and sees that everything is where it belongs: the knife
+# on its board, your shoes by the clock (he has cleaned them; he does it again), the front door shut. Each of
+# these sounds like itself: you can hear where he is, and about how long he will be there. And what you have
+# taken is not where it belongs.
+const DOOR_LOCK := Vector3(-1.64, 0.97, 2.99)
+var _knows := ""                 # what he has found out by himself (then he does not hum, until he has tried the door)
+var _missed := {}                # what he has found gone: each of them once
+
+## He is where his round has brought him, and nothing has come between.
+func _in_peace() -> bool:
+	return _night == "hum" and main._ending == "" and main.stalker.enabled and main.stalker.state == 0
+
+
+func at_his_place(what: String) -> void:
+	if not _in_peace():
+		return
+	match what:
+		"knife":
+			var knife := _prop("Knife")
+			if knife.global_position.distance_to(KNIFE_HOME.origin) > 0.4:
+				_it_is_gone(what, "THE KNIFE IS")
+				return
+			_face(father, knife.global_position)
+			await _wait(0.9)
+			if not _in_peace():
+				return
+			father.hold_at[true] = [knife.global_position + Vector3(-0.02, 0.05, 0), {"grip": 0.012, "palm": Vector3.DOWN, "t": 0.5}]
+			await _wait(0.55)
+			for i in 2: # it lay a little askew
+				_sfx("fork", knife.global_position, [knife, _prop("CuttingBoard")], -3.0 - 4.0 * i)
+				create_tween().tween_property(knife, "rotation:y", KNIFE_HOME.basis.get_euler().y + (0.16 if i == 0 else 0.0), 0.16)
+				await _wait(0.5)
+			father.hold_at.erase(true)
+		"shoes":
+			var shoes := _prop("YourShoes")
+			if main.had_shoes:
+				_it_is_gone(what, "YOUR SHOES ARE")
+				return
+			_face(father, shoes.global_position)
+			await _wait(0.8)
+			if not _in_peace() or main.had_shoes:
+				return
+			shoes.remove_meta("tell") # (you do not get them out of his hands)
+			await _takes(father, shoes, true, 0.7)
+			for i in 6: # with his sleeve. They are clean
+				if not _in_peace():
+					break
+				father.hold_at[false] = [[shoes, Vector3(0.02, 0.1, -0.05 + 0.1 * (i % 2))], {"grip": "flat", "palm": Vector3.DOWN, "t": 0.3}]
+				await _wait(0.3)
+				_sfx("cloth", shoes.global_position, [shoes], -1.0)
+				if i == 2:
+					_shot("73c_clean_shoes")
+				await _wait(0.45)
+			father.hold_at.erase(false)
+			var there := Transform3D(Basis(Vector3.UP, PI / 2), SHOES_AT)
+			if _in_peace():
+				await _lays(father, shoes, there, 0.8)
+				_sfx("flick", shoes.global_position, [shoes], -6.0)
+			else: # (there was something: down with them)
+				father.let_go(shoes, there)
+			shoes.set_meta("tell", "shoes")
+		"door":
+			_face(father, DOOR_LOCK)
+			await _wait(0.8)
+			if not _in_peace():
+				return
+			father.hold_at[true] = [DOOR_LOCK + Vector3(0.0, 0.0, -0.06), {"grip": 0.014, "palm": Vector3.DOWN, "t": 0.4}]
+			await _wait(0.5)
+			_sfx("door_locked", DOOR_LOCK, [main.front_door], 0.0)
+			await _wait(0.7)
+			father.hold_at.erase(true)
+			if _knows != "" and _in_peace(): # it is shut, and the keys jingle. So nobody has gone
+				_knows = ""
+				hum.play()
+
+
+## It is not there. He stands, and listens; then he looks where a child would hide, and then whether the door is shut.
+func _it_is_gone(what: String, says: String) -> void:
+	if _missed.has(what):
+		return
+	_missed[what] = true
+	await _wait(1.0)
+	if not _in_peace():
+		return
+	var told := _stopped_once
+	_line_wait = 15.0 # (nothing else is said now)
+	main.stalker.pricks_up()
+	_knows = "HE HAS SEEN THAT %s GONE. STAND STILL" % says
+	await _wait(1.2 if told else 3.0)
+	if main._ending == "" and _knows != "":
+		voice.say("f_mara")
 
 
 ## The jingling has stopped. He noticed. He walks to the fuse box, and turns the house off.
@@ -277,6 +370,8 @@ func _how_he_is() -> void:
 				warn = true
 				if main._hide:
 					text = "HIDDEN. WAIT UNTIL HE HAS GONE BY" if not _has_looked else "HE IS LISTENING FOR YOU. DON'T MOVE"
+				elif _knows != "" and _night == "hum":
+					text = _knows
 				elif main.stalker.enabled and main.stalker.state != 0:
 					text = "HE HEARD %s. STAND STILL" % _heard_what
 				elif _night == "hunt":
@@ -323,6 +418,7 @@ func he_heard() -> void:
 		return
 	hum.stop()
 	_has_looked = false
+	_knows = "" # (a noise: now it is that)
 	if not _stopped_once and _night == "hum":
 		_stopped_once = true
 		voice.say("n_stopped")
@@ -336,6 +432,10 @@ func he_gave_up() -> void:
 	if not _night in ["hum", "hunt"]:
 		return
 	if not _has_looked and _looks_where_one_hides():
+		return
+	if _knows != "" and _night == "hum": # (no hum until he has tried the door)
+		_knows = "HE IS GOING TO SEE IF THE FRONT DOOR IS SHUT"
+		main.stalker.goes_on_to("door")
 		return
 	if randf() < 0.6:
 		await voice.say("f_pipes")
@@ -403,6 +503,26 @@ func _bot_night() -> void:
 		for i in 9:
 			await _wait(1.5)
 			print("bot: hidden ", main._hide != null, ", he is at ", father.global_position.snappedf(0.01), " state ", main.stalker.state, " looked ", _has_looked, " ending [", main._ending, "]")
+		return
+	if from == "round": # (a test: you are under the big table, and he comes to your shoes. Then once more, and they are gone)
+		await _bot_go(Vector3(-6.3, 0, 1.95))
+		await _look(Vector3(-6.3, 0.7, 1.4), 0.3)
+		_press(KEY_E)
+		await _wait(1.2)
+		for gone in [false, true]:
+			if gone:
+				_seen["shoes"] = 1
+			_put(father, Vector3(-3.4, 0, -2.0), SHOES_AT)
+			main.stalker.start_round(NIGHT_ROUND, 0.3, 3)
+			for i in 52 if gone else 24:
+				await _wait(1.0)
+				if i in [7, 9, 11]:
+					_look(Vector3(-7.5, 0.75, 1.0), 0.4)
+				if gone and i == 40: # (and the knife)
+					_put(father, Vector3(11.5, 0, 0.5), KNIFE_HOME.origin)
+					main.stalker.start_round(NIGHT_ROUND, 0.3, 0)
+				if i % 2 == 0:
+					print("bot: hidden ", main._hide != null, ", he is at ", father.global_position.snappedf(0.1), " state ", main.stalker.state, ", he hums ", hum.playing, ", [", _knows, "], the shoes ", _prop("YourShoes").global_position.snappedf(0.01), " the knife ", snappedf(_prop("Knife").rotation.y, 0.01), " in his hand ", father.hold_at.size())
 		return
 	if from == "left": # (a test: what nobody sends you to)
 		for a in [["MarksDanny", Vector3(13.45, F, 0.15), 1.2], ["RuthSchoolBag", Vector3(14.4, F, 2.1), 0.3], ["DogCollar", Vector3(12.35, 0, 4.1), 1.6]]:
@@ -843,7 +963,7 @@ func _three_o_clock() -> void:
 	_look(Vector3(-1.6, 1.1, 3.0), 0.8)
 	await _wait(0.85)
 	voice.say("n_three")
-	var lock := Vector3(-1.64, 0.97, 2.99)
+	var lock := DOOR_LOCK
 	_you_go(Vector3(-1.52, 0.05, 2.42), lock)
 	await _wait(0.9)
 	var into := {"tool": Vector3(-1, 0, 0), "aim": Vector3.BACK, "thumb": Vector3.UP, "t": 0.8}

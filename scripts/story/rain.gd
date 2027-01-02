@@ -510,6 +510,15 @@ func _quiet() -> bool:
 
 
 func _bot_road() -> void:
+	while _road < 4: # (struck: once more)
+		await _until(func(): return not _struck_now, 9.0)
+		if _road < 2:
+			await _bot_to_the_kerb()
+		await _bot_over_the_road()
+	_bot_over = true
+
+
+func _bot_to_the_kerb() -> void:
 	var clear := func(): return _cars.is_empty() and _due == 0
 	await _bot_go(Vector3(1.4, 0, 14.1))
 	await _bot_go(Vector3(3.6, 0, 14.1))
@@ -521,21 +530,26 @@ func _bot_road() -> void:
 	await _bot_go(Vector3(8.7, 0, 15.7))
 	await _bot_go(Vector3(8.7, 0, 14.5))
 	await _bot_go(KERB)
-	await _until(func(): return _road == 2, 3.0)
-	await _wait(5.5)
-	await _look(Vector3(20.0, 0.8, 19.0), 0.4)
-	_shot("96b_at_the_kerb")
-	await _until(func(): return _quiet(), 30.0)
-	_press(KEY_SPACE)
+
+
+func _bot_over_the_road() -> void:
+	await _until(func(): return _road in [2, 3], 3.0)
+	if _road == 2:
+		await _wait(5.5)
+		await _look(Vector3(20.0, 0.8, 19.0), 0.4)
+		_shot("96b_at_the_kerb")
+		await _until(func(): return _quiet(), 30.0)
+		_press(KEY_SPACE)
+		await _wait(0.5)
+		_press(KEY_SPACE)
+		await _until(func(): return _go, 3.0)
+		if not _go and not _struck_now:
+			print("ERROR: the bot could not give them the two clicks")
+			_away_you_go()
+	if _road == 3:
+		await _bot_go(Vector3(12.0, 0, 22.4))
+		await _bot_go(Vector3(15.0, 0, 22.6))
 	await _wait(0.5)
-	_press(KEY_SPACE)
-	await _until(func(): return _go, 3.0)
-	if not _go:
-		print("ERROR: the bot could not give them the two clicks")
-		_away_you_go()
-	await _bot_go(Vector3(12.0, 0, 22.4))
-	await _bot_go(Vector3(15.0, 0, 22.6))
-	_bot_over = true
 
 
 ## The room it was all told from.

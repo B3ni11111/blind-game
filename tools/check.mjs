@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const fps = args.find((a) => a.startsWith('--fps='))?.slice(6) ?? '60';
 const fool = args.find((a) => a.startsWith('--fool='));
 const asked = args.filter((a) => /^\d+$/.test(a)).map(Number);
-const LONGEST = 600; // seconds for one chapter: the song (7) keeps its own time
+const LONGEST = process.argv.some((a) => a.startsWith('--fool')) ? 300 : 600; // seconds for one chapter: the song (7) keeps its own time
 const AT_ONCE = 8;
 const SHOWN = 5; // lines for one chapter
 // The test player does not hide: at night (8) he is caught in the dark, on the way to the front door with
@@ -61,7 +61,7 @@ function play(chapter, from) {
 function faults(chapter, from, said) {
 	const out = [];
 	const heard = (what) => said.some((l) => l.startsWith(what));
-	if (!heard(`story: chapter ${chapter} done`) && !(!from && CAUGHT[chapter] && heard(CAUGHT[chapter]) && heard('caught at'))) {
+	if (!heard(`story: chapter ${chapter} done`) && !(!from && CAUGHT[chapter] && (fool || heard(CAUGHT[chapter])) && heard('caught at'))) {
 		out.push(`did not get to its end. The last that was said: ${said.findLast((l) => /^\[|^shot/.test(l)) ?? said.at(-1)}`);
 	}
 	const lines = said.map((l, i) => (/ERROR/.test(l) ? `${l} ${said[i + 1]?.trim() ?? ''}` : l))

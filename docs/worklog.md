@@ -31,8 +31,11 @@
 
 - **2027-01-02 Nothing twice the same.** Unevenness is not noise: each number leans on the one before (`rhythm.gd`). A scene gives a hand or a look its time, and that stays a promise: it may be a little early, never late. What flies is given a height, and the height says how long it takes.
 
+- **2027-01-02 His round has habits.** At night he does not walk from point to point: he puts the knife straight, cleans your shoes again, tries the front door (`night.gd::at_his_place`; the third thing in a place of `NIGHT_ROUND`). It tells who he is, it lets the player hear how long he will be there, and what you take is missed.
+
 ## Gotchas
 
+- **Two who both stop just before they touch stand there for ever.** You slowed down to nothing 0 cm from somebody, and they only made room once you were in them; so one child in a narrow hallway was a wall (found by a test player who plays badly). Now `player.gd::wants` says where you would go, and `npc.gd::_steps_aside` answers that, not your speed. The same mistake (and a sign the wrong way round) had kept every bump into a person from ever being felt.
 - **A joint is a turn and nothing else.** Setting `global_basis` from products of other bases, or `quaternion` / `rotation` on a node that already has a little scale, keeps the error, and next frame it is bigger: after a minute a hand was 700 times too long, then not a number. Write `basis` from a quaternion, or orthonormalized (`clear.gd::_bend`, `arms.gd::_bend`).
 - **`_look` adds to where you look and never sets it** (so the mouse is always yours); the last one called wins, and `player.cuts` ends it when you are suddenly somewhere else.
 - **Two tweens on one body.** A tween of the last act that still runs pulls somebody away in the next (Ruth jumped 0.65 m as the fight went down): kill it where the next act begins (`knife.gd::_round`).

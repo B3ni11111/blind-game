@@ -23,6 +23,7 @@ extends Node
 signal caught
 signal heard    # he heard something and is going to see
 signal gave_up  # nothing there: back to his round
+signal stands(what: String) # he has got to a place of his round where he has something to do
 
 enum { PATROL, INVESTIGATE, LISTEN }
 
@@ -117,6 +118,23 @@ func look_into(pos: Vector3, there: Callable) -> bool:
 	return true
 
 
+## He has found something out by himself: he stands there and listens, as if he had heard it.
+func pricks_up() -> void:
+	npc.nav_path = PackedVector3Array()
+	state = LISTEN
+	_there = Callable()
+	_listen = LISTEN_TIME
+	npc._pause = LISTEN_TIME + 0.2
+	heard.emit()
+
+
+## The next place of his round is the one where he does this.
+func goes_on_to(what: String) -> void:
+	for i in patrol.size():
+		if patrol[i].size() > 2 and patrol[i][2] == what:
+			_patrol_i = i
+
+
 func can_hear(pos: Vector3, radius: float) -> bool:
 	var at: Vector3 = npc.global_position
 	var a: String = house.room_at(pos + Vector3(0, 0.3, 0))
@@ -177,8 +195,11 @@ func _on_arrived() -> void:
 				there.call()
 		PATROL:
 			if not patrol.is_empty():
-				_wait = patrol[_patrol_i][1]
+				var place: Array = patrol[_patrol_i]
+				_wait = place[1]
 				_patrol_i = (_patrol_i + 1) % patrol.size()
+				if place.size() > 2:
+					stands.emit(place[2])
 
 
 func _process(delta: float) -> void:

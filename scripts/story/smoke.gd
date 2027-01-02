@@ -46,6 +46,8 @@ func _the_smoke() -> void:
 		danny.life.hold = true
 	else:
 		_put(danny, Vector3(-1.4, 0, 1.6), AT_THE_DOOR)
+	if from == "hand": # (a test: you turn round in the narrow hallway, again and again, with him at your hand)
+		await _bot_turns_round()
 	await _wait(0.6)
 	await cinema.card("TEN PAST THREE", "THE SMOKE", 1.8)
 	cinema.bars(true, 0.1)
@@ -380,13 +382,35 @@ func _keep_up() -> void:
 		var back: Vector3 = p.global_position - ahead
 		back.y = 0.0
 		arm = maxf(arm, back.length())
-		if back.length() > 0.62:
+		if _lets_you_by(p):
+			pass
+		elif back.length() > 0.62:
 			p.act = ""
 			p.pace = clampf(1.0 + (back.length() - 0.6) * 3.0, 1.0, 2.4)
 			var to := ahead + back.normalized() * 0.5
 			p.follow(PackedVector3Array([Vector3(to.x, p.global_position.y, to.z)]))
 		ahead = p.global_position
 	main.player.careful = clampf(1.0 - (arm - 0.8) * 1.6, 0.3, 1.0) # (you go no faster than they can, or your arm tells you)
+
+
+## You have turned round, and whoever holds on to you stands where you want to go: they come past you on the
+## side where there is room, and are behind you again.
+func _lets_you_by(p: Node3D) -> bool:
+	var pl: Node3D = main.player
+	var to: Vector3 = (p.global_position - pl.global_position) * Vector3(1, 0, 1)
+	var way: Vector3 = pl.wants.normalized()
+	if to.length() > 0.75 or pl.wants.length() < 0.3 or way.dot(to.normalized()) < 0.4:
+		return false
+	var side := way.cross(Vector3.UP)
+	if side.dot(to) < 0.0:
+		side = -side
+	if not p._free_there(side):
+		side = -side
+	var there := pl.global_position + side * 0.5 + way * 0.12
+	p.act = ""
+	p.pace = 1.7
+	p.follow(PackedVector3Array([Vector3(there.x, p.global_position.y, there.z)]))
+	return true
 
 
 func _hands_let_go() -> void:
@@ -411,6 +435,28 @@ func _bot_smoke() -> void:
 	await _look(IN_THERE + Vector3(0, 1.0, 0), 0.3)
 	await _wait(0.8)
 	_press(KEY_E)
+
+
+func _bot_turns_round() -> void:
+	danny.act = ""
+	_put(danny, Vector3(5.1, 0, 0.04), Vector3(9, 0, 0))
+	main.place_player(Vector3(5.6, 0.05, 0.04), Vector3(9, 0, 0), true)
+	main.release_player()
+	_in_hand = [danny]
+	for x in [7.5, 4.7, 7.0, 4.4, 5.6, 4.8]:
+		var was := Time.get_ticks_msec()
+		await _bot_go(Vector3(x, 0, 0.04))
+		print("bot: to ", x, " in ", (Time.get_ticks_msec() - was) / 1000.0, " s, he is at ", danny.global_position.snappedf(0.01), ", you at ", main.player.global_position.snappedf(0.01))
+	# and now he stands in the way with nobody's hand in his
+	_hands_let_go()
+	danny.act = ""
+	danny.bumped.connect(func(_at: Vector3, hard: float): print("bot: walked into him, ", hard))
+	for z in [0.0, 0.2, -0.3]:
+		_put(danny, Vector3(6.4, 0, z), Vector3(9, 0, 0))
+		main.place_player(Vector3(5.6, 0.05, z), Vector3(9, 0, 0), true)
+		main.release_player()
+		await _bot_go(Vector3(7.4, 0, z))
+		print("bot: past him at ", z, ": he is at ", danny.global_position.snappedf(0.01), ", you at ", main.player.global_position.snappedf(0.01))
 
 
 func _bot_smoke_back() -> void:
