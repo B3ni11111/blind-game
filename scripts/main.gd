@@ -84,6 +84,7 @@ var _stalker_test := false
 
 var _autotest := ""
 var _watcher: Node = null        # (tests: watch_motion.gd)
+var timing: Node = null          # (tests: watch_speed.gd; no pictures meanwhile)
 var _t := 0.0
 
 
@@ -150,6 +151,16 @@ func _ready() -> void:
 			pierce.main = self
 			pierce.file = a.trim_prefix("--pierce=")
 			add_child(pierce)
+		if a.begins_with("--times="): # how long a picture takes
+			var speed := preload("res://scripts/watch_speed.gd").new()
+			timing = speed
+			speed.main = self
+			speed.seconds = float(a.trim_prefix("--times="))
+			add_child(speed)
+		if a.begins_with("--ab="):
+			timing.other = a.trim_prefix("--ab=")
+		if a.begins_with("--at="):
+			timing.only = a.trim_prefix("--at=").split(",")
 		if a == "--through": # arms go through things, as they did (to compare)
 			Clear.on = false
 		if a == "--again": # as if he had caught you in this chapter before

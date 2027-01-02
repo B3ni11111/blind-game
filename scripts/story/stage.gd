@@ -256,7 +256,10 @@ func _finds_it(which: String, key: int) -> void: # (the test player needs a mome
 
 func _shot(name: String) -> void:
 	last_shot = name
-	if shots != "" and DisplayServer.get_name() != "headless" and not "--times" in OS.get_cmdline_user_args():
+	if main.timing:
+		await main.timing.at(name)
+		return
+	if shots != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		print("shot %s, %d fps" % [name, Engine.get_frames_per_second()])
 		get_viewport().get_texture().get_image().save_png(shots.path_join(name + ".png"))

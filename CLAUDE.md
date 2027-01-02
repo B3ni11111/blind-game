@@ -71,5 +71,6 @@ Everything below is for hunting a fault that somebody has seen. Always through `
 - `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1 (done)
 - `docs/temporary/whats-left.md`: where the work stopped, and what is left in pieces of one conversation each. **Start here**
 - `docs/temporary/realism.md`: piece 1, real movement (done): what was built, where, and the number to turn for each
+- `docs/temporary/speed.md`: piece 7, speed: what the picture costs, what helps, what is left to build
 - `docs/temporary/all-the-text.md`: every line in the order it is heard, to go over with the user (written by `node tools/lines.mjs story`)
 - `docs/temporary/taste-at-supper.md`: piece 4, the plan of the taste scene of chapter 4 (built)

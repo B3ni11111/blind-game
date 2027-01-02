@@ -52,7 +52,7 @@ Claude's view after building it; none of this has been asked for.
 4. **Silence.** Before the bad moments take sounds away, so that the player longs to see anything at all. Fewer words from the narrator where a sound already says it.
 5. **The people up close.** Mara's face reads older than eleven and her hair as a cap. Free motion-capture recordings could make them more human (check the licence, ask before downloading).
 6. **The story files** are one chain of classes. One script per chapter with a shared helper would break less.
-7. **Speed.** The graphics chip is a small one: measure the heavy moments alone (the sparks, the trance, the tree) and give each a budget.
+7. **Speed (being built).** The graphics chip is a small one. Measured, and what helps is known: `speed.md`.
 
 ## The recordings, at the very end
 
