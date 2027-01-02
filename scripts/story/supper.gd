@@ -1,4 +1,4 @@
-extends "res://scripts/story/guest.gd"
+extends "res://scripts/story/cake.gd"
 
 # --- 4. Supper ----------------------------------------------------------------
 # Who wants what (rules.md, "People act for a reason"):
@@ -26,6 +26,7 @@ func _supper() -> void:
 		main.place_player(Vector3(1.05, 0.02, -0.62), Vector3(1.05, 0, -2.2), true, 1.06)
 		_put(danny, Vector3(1.95, 0, -0.62), Vector3(1.95, 0, -2.2), "sit")
 		_put(ruth, Vector3(1.95, 0, -2.2), Vector3(1.95, 0, 0), "sit")
+	Feast.prepare() # (in the black)
 	_put_down_the_glass()
 	_hold(false)
 	_hush(0.3, 0.5)
@@ -44,10 +45,10 @@ func _supper() -> void:
 	await _wait(1.2)
 	await _shot("21_supper_people")
 	await _wait(0.85)
-	if from in ["", "glass", "trick"]:
-		await _his_trick()
-		await _wait(2.45) # forks
-		await _not_on_monday()
+	if from in ["", "glass"]:
+		await _his_dinner()
+	if from in ["", "glass", "cake"]:
+		await _her_cake()
 	_look(_head(father), 1.2)
 	ruth.watch = father.head # she knows where this is going before he has said it
 	await voice.say("f_chair")
@@ -72,6 +73,11 @@ func _supper() -> void:
 	ruth.life.hold = false
 	await _shot("21b_he_hears_everything")
 	await _wait(2.4)
+	if from in ["", "glass", "cake", "trick"]:
+		await _his_trick()
+		await _wait(2.45) # forks
+		await _not_on_monday()
+		await _wait(1.0)
 	_hold(true) # and then he says your name
 	father.life.act_out([{"t": 0.4, "r": father.life._side(0.13, -0.02, 0.02), "hit": ["fork", 3.0]},
 		{"t": 0.9, "r": father.life._side(0.2, 0.06, 0.06), "l": father.life._side(-0.16, 0.1, 0.06), "lean": 0.25}])

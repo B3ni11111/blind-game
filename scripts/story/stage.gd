@@ -86,7 +86,7 @@ func _someone_speaks(who: String, id: String, on: bool) -> void:
 		"r_eleven": danny.head, "d_toast": ruth.head, "r_toast": danny.head, "d_voices": ruth.head, "r_oranges": null,
 		"f_water": ruth.head, "f_only": ruth.head, "d_notallowed": ruth.head, "r_onesong": danny.head, "r_dance": danny.head, "d_okay": null, "f_tree": null, "f_fetch": danny.head, "f_give": danny.head, "f_no": ruth.head, "r_no": null, "f_two": danny.head, "f_cold": ruth.head, "d_car": null, "d_dog": null, "r_what": danny.head, "d_shecan": ruth.head, "r_kid": danny.head,
 		"f_shoes": null, "f_weather": null, "f_stairs": null, "d_me": null, "f_glass": null, "f_drop": danny.head, "f_short": danny.head, "f_school": ruth.head, "r_thatone": null,
-		"d_mom": null, "d_count": null, "r_wake": null, "f_pipes": null}.get(id, main.player.camera)
+		"d_mom": null, "d_moms": ruth.head, "f_whose": danny.head, "f_pass": null, "r_dessert": null, "d_count": null, "r_wake": null, "f_pipes": null}.get(id, main.player.camera)
 	if on or p.watch == at: # (whoever has begun to look at someone else goes on doing that)
 		p.watch = at if on else null
 	p.life.speaking = on
@@ -275,6 +275,7 @@ func _reset() -> void:
 	voice.quiet()
 	letters.drop()
 	main.taste.stop()
+	main.feast.stops()
 	main.warmth.stops()
 	hum.stop()
 	_breathe()
@@ -293,7 +294,7 @@ func _reset() -> void:
 		_put_away("WoodPiece%d" % i)
 		if i < 4:
 			_put_away("WoodWhole%d" % i)
-	for n in ["Axe", "Coin", "WoodBasket", "Match", "MatchBox", "Towel", "YourShoes", "HisKeys", "Orange", "SchoolBag", "DannysBag", "DannysNote", "WetCloth", "BakedApple", "OrangeSlice", "Disc", "Sleeve", "Needle", "HollowBoard", "SmallShoesA", "SmallShoesB", "GateKey"]:
+	for n in ["Axe", "Coin", "WoodBasket", "Match", "MatchBox", "Towel", "YourShoes", "HisKeys", "Orange", "SchoolBag", "DannysBag", "DannysNote", "WetCloth", "BakedApple", "OrangeSlice", "YourFork", "CakeDish", "Disc", "Sleeve", "Needle", "HollowBoard", "SmallShoesA", "SmallShoesB", "GateKey"]:
 		_put_away(n)
 	for n in ["FuseLever", "Bottle"]: # (these have a place of their own)
 		var thing := _prop(n)

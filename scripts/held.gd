@@ -72,6 +72,12 @@ const NEVER := -1.0e6
 
 static var _cache := {}          # a thing -> [its dots, its shape, the dots as numbers]
 
+## It has lost a piece: look at it again the next time.
+static func forget(what: Node3D) -> void:
+	_cache.erase(what.get_instance_id() * 2)
+	_cache.erase(what.get_instance_id() * 2 + 1)
+
+
 var thing: Node3D
 var who: Node3D                  # npc.gd
 var right := true

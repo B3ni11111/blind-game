@@ -77,7 +77,7 @@ func _pocketed(at: Vector3) -> bool:
 	if at.distance_to(main.player.global_position + Vector3(0, 0.7, 0)) < 0.75:
 		return true
 	for p in main.people:
-		if p.visible and at.distance_to(p.hips.global_position) < 0.5:
+		if p.visible and (at.distance_to(p.hips.global_position) < 0.5 or at.distance_to(p.head.global_position) < 0.25): # (or into a mouth)
 			return true
 	return false
 
