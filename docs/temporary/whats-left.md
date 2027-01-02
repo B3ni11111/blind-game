@@ -40,7 +40,7 @@ Each one is a conversation of its own: read this page, the note and the code it 
 
 ## Small things, to take along when you are there
 
-- Pictures of every chapter were looked at on 2027-01-02. Never seen in one: the darker first scene (0), and how the dots move with fear and with thought.
+- Pictures of every chapter were looked at on 2027-01-02. Never seen in one: how the dots move with fear and with thought.
 - From 2026-12-27, not looked at since, so some may be gone: his smell growing from chapter 2 to 9; the fire started from `match`, `logs` or `warm` with him still standing there (tests only); wrong key, no key and Esc while a letter stands; the song when nobody presses E; the sparks of the O (9) at 8 to 11 fps with two windows open.
 ## What could be better
 
@@ -50,9 +50,9 @@ Claude's view after building it; none of this has been asked for.
 2. **More doing with the senses.** Many tasks are one key press. Better: find something by ear, follow a smell, keep still while he listens, choose between seeing the room and keeping quiet.
 3. **Make the click cost something.** Built small 2027-01-02: in the wardrobe of chapter 3 a click brings him straight to you ("Danny doesn't make that noise"); without one he looks first. Test: `--from=click`.
 4. **Silence.** Before the bad moments take sounds away, so that the player longs to see anything at all. Fewer words from the narrator where a sound already says it.
-5. **The people up close.** Mara's face reads older than eleven and her hair as a cap. Free motion-capture recordings could make them more human (check the licence, ask before downloading).
+5. **The people up close.** Mara has a new head since 2027-01-02: a child of eleven, with plaits (`tools/gen_people.mjs`). Free motion-capture recordings could make them more human (check the licence, ask before downloading).
 6. **The story files** are one chain of classes. One script per chapter with a shared helper would break less.
-7. **Speed (being built).** The graphics chip is a small one. Measured, and what helps is known: `speed.md`.
+7. **Speed: done** 2027-01-02. The heavy scenes take half the time they took, with the same look, and nothing stands still at the record or at the first sound of a thing: `speed.md`.
 
 ## The recordings, at the very end
 

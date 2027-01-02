@@ -63,6 +63,8 @@
 - `sound_sight` sets every source's `volume_db` each frame (walls, floors, `hush`). A script that sets `volume_db` itself and runs later undoes that: set the source's `base_db` (the fire crackled through floors and in the middle of the song).
 - An invisible wall on layer 3 (0b100) that stands when the nav mesh is baked blocks *his* way through the house: give it the layer afterwards (`main.gd`, the gate).
 - A headless run does compile shaders (`tools/check_shaders.gd`); it just draws nothing.
+- **Points.** A shader that writes `POINT_SIZE` draws everything as points, a square as well (its four corners, and a round dot has nothing there: it is simply gone). So one material cannot serve both: the mother's hair has its own, which copies all the numbers of the first just before every picture (`figure.gd::_hair_like_the_rest`). Points need Vulkan; Direct3D has no size for them.
+- **The chip is measured alone.** With four other copies of the game running without a window it looks a third slower: they share their heat.
 - **What is on disk is what the user plays**: `play.bat` brings `.play` up to date at every start (`tools/play.mjs`) if every script loads, and the menu shows the version. So never leave half-built work in the game's code when stopping.
 
 - **2027-01-02 The cake.** Taste is the one thing at his table that is not his: so it gets the big art moment, and he then takes exactly that. The order matters: her cake comes before the trick, so that his click is the second thing he takes that evening.

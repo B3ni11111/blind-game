@@ -6,8 +6,10 @@ shader_type spatial;
 // It lights when the wave reaches it (one ring going out from you), at a brightness set by
 // its distance from where you stood: near = bright, far = dim. Edges and corners are the
 // brightest, so the structure of the house shows. Nothing flashes and then dims.
-// INSTANCE_CUSTOM: xyz outward normal, w echo material (+0.5 = an edge dot).
+// NORMAL: outward. CUSTOM0: echo material (+0.5 = an edge dot). What is right in front of you is drawn as
+// squares that lie on their surface (SQUARES; there INSTANCE_CUSTOM is both: xyz and w), the rest as points.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/dot.gdshaderinc"
 
 uniform sampler2D scan0 : filter_nearest, repeat_disable;
 uniform sampler2D scan1 : filter_nearest, repeat_disable;
@@ -56,11 +58,7 @@ uniform vec3 trip_hi = vec3(1.0);
 uniform vec3 hole_at = vec3(0.0);    // a hole in a floor (somebody took a board out): its middle
 uniform vec2 hole = vec2(0.0);       // half as long as it is, half as wide
 #include "res://shaders/song.gdshaderinc"
-#include "res://shaders/fire_light.gdshaderinc"
-
-const vec3 F_RIGHT[6] = vec3[](vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(1, 0, 0));
-const vec3 F_UP[6] = vec3[](vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
-const vec3 F_FWD[6] = vec3[](vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0), vec3(0, -1, 0));
+#include "res://shaders/fire_light.gdshaderinc" // (and cube.gdshaderinc with it)
 
 varying float v_light;
 varying vec3 v_tint;
@@ -114,12 +112,35 @@ vec3 let_go(vec3 p, float h, float h2, out float there) {
 }
 
 void vertex() {
-	vec3 wpos = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#ifdef SQUARES
+	vec3 wpos = MODEL_MATRIX[3].xyz;
 	vec4 cd = INSTANCE_CUSTOM;
+#else
+	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 cd = vec4(NORMAL, CUSTOM0.x);
+#endif
 	vec3 nrm = cd.xyz;
 	float mat = floor(cd.w + 0.01);
 	bool edge = cd.w - mat > 0.25;
+	vec3 to_cam = INV_VIEW_MATRIX[3].xyz - wpos;
+	// Most of the dots cannot be seen: what they lie on faces away from you (the far side of a wall), or they
+	// are out of the picture. Done with them, before anything about them is worked out.
+	bool away = !edge && dot(nrm, to_cam) < 0.0 && trip < 0.02 && whole <= 0.0;
 	float h = hash(wpos.xz * 3.1 + wpos.y * 7.7);
+	float h2 = hash(wpos.xy * 5.3 + wpos.z * 2.9);
+	vec3 goes = wpos; // where it is now, when the room lets go of it
+	float there = 1.0;
+	if (trip_on > 0.5) goes = let_go(wpos, h, h2, there);
+	vec3 seen = (VIEW_MATRIX * vec4(goes, 1.0)).xyz;
+	vec2 open_ = max(-seen.z, 0.0) / abs(vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1])) + 0.25; // (and a little: they move about)
+#ifdef SQUARES
+	bool others = edge || seen.z < -2.2;
+#else
+	bool others = !edge && seen.z > -2.1;
+#endif
+	if (away || others || there < 0.01 || seen.z > 0.15 || any(greaterThan(abs(seen.xy), open_))) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	} else {
 	float best = 0.0;
 	float his = 0.0;
 	int R = face_res;
@@ -134,17 +155,7 @@ void vertex() {
 		vec3 dirw = d / dist;
 		vec3 by = vec3(0.0, 1.0, 0.0);
 		vec3 l = vec3(dot(dirw, basis_x[k]), dot(dirw, by), dot(dirw, basis_z[k])); // scan space
-		int f = 0;
-		float m = -2.0;
-		for (int i = 0; i < 6; i++) {
-			float q = dot(l, F_FWD[i]);
-			if (q > m) { m = q; f = i; }
-		}
-		float u = dot(l, F_RIGHT[f]) / m;
-		float v = -dot(l, F_UP[f]) / m;
-		int ti = clamp(int((atan(u) / (PI / 4.0) * 0.5 + 0.5) * float(R)), 0, R - 1);
-		int tj = clamp(int((atan(v) / (PI / 4.0) * 0.5 + 0.5) * float(R)), 0, R - 1);
-		vec4 s = fetch(k, ivec2(f * R + ti, tj));
+		vec4 s = fetch(k, cube_texel(l, R));
 		if (s.a < 0.5 || s.r <= 0.0) continue; // not cast yet, or nothing came back
 		float facing = abs(dot(nrm, -dirw));
 		float tol = 0.05 + dist * texel_angle * (edge ? 1.5 : 1.0) / max(facing, 0.15);
@@ -190,7 +201,6 @@ void vertex() {
 		heard = min(heard, 0.5 + 1.2 * loud) * (0.6 + 0.4 * sin(TIME * (1.2 + h * 2.6) + h * 50.0));
 		if (nrm.y < -0.5) heard *= 0.2 + 0.25 * loud;
 	}
-	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
 	// (dry: under the porch, and indoors. The upper floor stands east of x 4.2, up to z 5.1)
 	bool sky = wpos.z > 5.42 ? (wpos.x < 4.75 || wpos.y > 2.62 || wpos.z > 13.3) : (wpos.y > 2.62 && (wpos.x < 4.24 || wpos.z > 5.1 || wpos.y > 5.28));
 	vec2 soft = wpos.xz + (h - 0.5) * 0.14;
@@ -204,23 +214,20 @@ void vertex() {
 		float drops = (hit * (edge ? 0.75 : 0.95) + (edge ? 0.10 : 0.02) * open) * drum * exp(-dc * 0.12);
 		heard = max(heard, rain_out * drops * smoothstep(rain_reach, rain_reach - 2.0, dc));
 	}
-	// a surface facing away from you now (the far side of a wall): not seen from here
-	bool away = !edge && dot(nrm, to_cam) < 0.0 && trip < 0.02 && whole <= 0.0;
-	if (away) { best = 0.0; heard = 0.0; }
 	if (whole > 0.0) best = max(best, whole * (edge ? 0.12 + 0.2 * h : (nrm.y > 0.5 ? 0.07 * h : 0.0)));
 	float is_heard = heard / max(heard + best * 1.5, 1e-4);
 	v_light = max(best, heard);
 	v_edge = edge ? 1.0 : 0.0;
 	v_tint = mix(vec3(0.92, 0.95, 1.0), mix(vec3(0.5, 0.66, 1.0), vec3(0.95, 0.95, 0.9), loud), is_heard); // heard, not echoed: colder
 	v_tint = mix(v_tint, vec3(0.8, 0.95, 0.6), his * 0.8 * (1.0 - is_heard));
-	if (song_k > 0.003 && !away) { // music: its colours lie over everything
+	if (song_k > 0.003) { // music: its colours lie over everything
 		vec3 sum = v_tint * v_light + song_at(wpos, nrm, TIME) * (edge ? 0.8 : 0.62);
 		float top = max(sum.r, max(sum.g, sum.b));
 		is_heard = max(is_heard, 1.6 * (1.0 - v_light / max(top, 1e-4))); // (wet paint: softer, and wider)
 		v_light = top;
 		v_tint = sum / max(top, 1e-4);
 	}
-	if (fire_at.w > 0.003 && !away) { // a fire: it needs no click
+	if (fire_at.w > 0.003) { // a fire: it needs no click
 		float warm = fire_on(wpos, nrm, edge ? 0.6 : 0.0);
 		if (warm > 0.004 && fire_reaches(wpos, edge ? 0.09 : 0.05)) {
 			warm *= fire_past_them(wpos) * (edge ? 0.8 : 1.0);
@@ -236,16 +243,12 @@ void vertex() {
 		v_light *= mix(keep, 1.0, clamp(best / max(v_light, 1e-4), 0.0, 1.0));
 	}
 	if (hole.x > 0.0 && all(lessThan(abs(wpos - hole_at), vec3(hole.x, 0.03, hole.y)))) v_light = 0.0;
-	if (trip_on > 0.5) {
-		float there;
-		wpos = let_go(wpos, h, hash(wpos.xy * 5.3 + wpos.z * 2.9), there);
-		v_light *= there;
-	}
-	vec4 vc = VIEW_MATRIX * vec4(wpos, 1.0);
+	v_light *= there;
+	wpos = goes;
+	vec4 vc = vec4(seen, 1.0);
 	float cam_d = max(-vc.z, 0.05);
 	// Not a grid of equal dots: every dot has its own size (a few are much bigger and
 	// softer), drifts a little around its place, and breathes in brightness.
-	float h2 = hash(wpos.xy * 5.3 + wpos.z * 2.9);
 	float ph = h * 6.2832;
 	float big = step(0.985, h2);
 	float size_k = edge ? (0.75 + 0.6 * h2) : (0.55 + 0.7 * h2 * h2 + big * 0.9);
@@ -260,25 +263,32 @@ void vertex() {
 	v_seed = h;
 	float tk = floor(TIME * 22.0);
 	vec2 shake = (vec2(hash(wpos.xy + tk), hash(wpos.zy - tk)) - 0.5) * tremble * 0.05 + mind_sway(wpos, TIME);
-	if (v_grain > 0.01) { // the grains lie on the surface itself, seen at its own slant
+#ifdef SQUARES // the grains lie on the surface itself, seen at its own slant
+	{
+		if (v_grain <= 0.01) v_light = 0.0;
 		vec3 tu = normalize(cross(nrm, abs(nrm.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
 		vec3 tv = cross(nrm, tu);
 		vc = VIEW_MATRIX * vec4(wpos + (tu * VERTEX.x + tv * VERTEX.y) * mix(size, 0.052, v_grain), 1.0);
 		vc.xy += shake;
-	} else {
-		vc.xy += drift + shake + VERTEX.xy * size;
 	}
+#else
+	if (v_grain > 0.01) v_light = 0.0;
+	vc.xy += drift + shake;
+#endif
 	vc.z += 0.01; // just in front of the surface it is on (the occluders sit behind, main.gd)
 	POSITION = PROJECTION_MATRIX * vc;
+	DOT_SIZE(size, -vc.z)
 	if (v_light < 0.004) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0); // off screen
+	}
 	}
 }
 
 void fragment() {
-	if (v_grain > 0.01) {
-		vec2 q = (UV - 0.5) * 2.0;
-		float px = max(fwidth(UV.x), fwidth(UV.y)) * 2.0; // one pixel, on the surface
+#ifdef SQUARES
+	{
+		vec2 q = (DOT_UV - 0.5) * 2.0;
+		float px = max(fwidth(DOT_UV.x), fwidth(DOT_UV.y)) * 2.0; // one pixel, on the surface
 		float sum = 0.0;
 		for (int i = 0; i < 9; i++) {
 			vec2 at = vec2(hash(vec2(v_seed * 91.7, float(i) * 1.37)), hash(vec2(float(i) * 2.11, v_seed * 53.3))) * 1.7 - 0.85;
@@ -287,9 +297,10 @@ void fragment() {
 			sum += (1.0 - smoothstep(r * 0.4, r, length(q - at))) * (0.35 + 0.65 * hash(vec2(v_seed, float(i) + 0.5))) * min(1.0, 0.055 / r);
 		}
 		ALBEDO = v_tint * v_light * mix(1.0 - smoothstep(0.5, 1.0, length(q)), sum * 1.15, v_grain);
-	} else {
-	float dd = length(UV - 0.5) * 2.0;
+	}
+#else
+	float dd = length(DOT_UV - 0.5) * 2.0;
 	float dotv = 1.0 - smoothstep(mix(0.55, 0.1, v_soft), 1.0, dd);
 	ALBEDO = v_tint * v_light * dotv;
-	}
+#endif
 }

@@ -29,6 +29,9 @@ const COLOURS := {
 	"mara": [Color(0.8, 0.62, 0.53), Color(0.27, 0.33, 0.47), Color(0.3, 0.2, 0.13)],
 }
 
+const STRANDS := "mother"      # whose hair is drawn in strands (figure_live.gdshader, `ghost`)
+const Dots := preload("res://scripts/dots.gd")
+
 
 static var _cache := {}        # name -> what load_body returns
 
@@ -41,6 +44,7 @@ var breath := 0.0              # the chest and the belly fill (-1..1)
 var mouth := Vector3.ZERO      # where their mouth is now (world)
 var _rows: PackedVector4Array
 var _inst := {}                # way -> the node that draws it
+var _strands: MultiMeshInstance3D # hair that is drawn in strands (STRANDS)
 var _mat := {}                 # way -> its material
 var _step := {false: Color(0, 0, 0, 0), true: Color(0, 0, 0, 0)} # right leg? -> colour, a = level
 var _touch_until := NEVER
@@ -79,6 +83,13 @@ static func load_body(body_name: String) -> Dictionary:
 		out.hulls.append(pts)
 	for d in head.drips:
 		out.drips.append([int(d[0]), _v(d[1])])
+	if body_name == STRANDS:
+		var hair := PackedFloat32Array()
+		var rest := PackedFloat32Array()
+		for i in range(0, dots.size(), 16):
+			(hair if dots[i + 13] == 2.0 else rest).append_array(dots.slice(i, i + 16))
+		out["strands"] = _multimesh(hair, true)
+		dots = rest
 	out["dots"] = _multimesh(dots)
 	var dirty := [] # the smell comes off the dirtiest dots
 	for i in range(0, dots.size(), 16):
@@ -97,11 +108,11 @@ static func load_body(body_name: String) -> Dictionary:
 				one[14] = randf()
 				one[15] = 1.0 if k % 5 == 0 else 0.0
 				threads.append_array(one)
-		out["stink"] = _multimesh(threads)
+		out["stink"] = _multimesh(threads, true)
 		var air := PackedFloat32Array()
 		for k in 975:
 			air.append_array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, randf(), randf(), randf(), 1.0 if k % 8 == 0 else 0.0])
-		out["breath"] = _multimesh(air)
+		out["breath"] = _multimesh(air, true)
 	out["mesh"] = _mesh(verts, tris)
 	_cache[body_name] = out
 	return out
@@ -111,16 +122,40 @@ static func _v(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
 
-static func _multimesh(buffer: PackedFloat32Array) -> MultiMesh:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2, 2)
+# (which bones a corner goes with, and how much: four numbers each)
+const FOUR_BONES := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+
+
+static func _multimesh(buffer: PackedFloat32Array, wide := false) -> MultiMesh: # wide: haze, or hair in strands (dots.gd)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = Dots.square() if wide else Dots.point()
 	mm.instance_count = buffer.size() / 16
 	mm.buffer = buffer
 	return mm
+
+
+## Something that does not bend: three corners for every triangle, and which way it faces. All of it goes with the first bone.
+static func plain_mesh(corners: PackedVector3Array, ways: PackedVector3Array) -> ArrayMesh:
+	var nrm := PackedVector3Array()
+	nrm.resize(corners.size())
+	var bones := PackedFloat32Array()
+	bones.resize(corners.size() * 4)
+	var much := bones.duplicate()
+	for i in corners.size():
+		nrm[i] = ways[i / 3]
+		much[i * 4] = 1.0
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = corners
+	a[Mesh.ARRAY_NORMAL] = nrm
+	a[Mesh.ARRAY_CUSTOM0] = bones
+	a[Mesh.ARRAY_CUSTOM1] = much
+	var m := ArrayMesh.new()
+	if corners.size():
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, FOUR_BONES)
+	return m
 
 
 static func _mesh(v: PackedFloat32Array, tris: PackedInt32Array) -> ArrayMesh:
@@ -153,8 +188,7 @@ static func _mesh(v: PackedFloat32Array, tris: PackedInt32Array) -> ArrayMesh:
 	a[Mesh.ARRAY_CUSTOM1] = wgt
 	a[Mesh.ARRAY_INDEX] = tris
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
-		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, FOUR_BONES)
 	return m
 
 
@@ -172,7 +206,7 @@ func wear(body_name: String, js: Array, solid := true) -> void:
 		if body[way]:
 			_dots(way, body[way], HEARD_LAYER)
 	_puff.resize(PUFF_SLOTS)
-	_dots("hair", body.dots, 1)
+	_dots("hair", body.get("strands", body.dots), 1)
 	for way in ["black", "sighted"]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = body.mesh
@@ -192,6 +226,24 @@ func _dots(way: String, mm: MultiMesh, layer: int) -> void:
 	var i := MultiMeshInstance3D.new()
 	i.multimesh = mm
 	_draw_with(way, i, layer)
+	if way == "live" and body.has("strands"): # her hair: long thin squares, so it needs a material of its own
+		_strands = MultiMeshInstance3D.new()
+		_strands.multimesh = body.strands
+		_strands.material_override = ShaderMaterial.new()
+		_strands.material_override.shader = Dots.squares(_mat.live.shader)
+		_strands.layers = i.layers
+		_strands.cast_shadow = i.cast_shadow
+		_strands.top_level = true
+		_strands.custom_aabb = i.custom_aabb
+		i.add_child(_strands)
+		RenderingServer.frame_pre_draw.connect(_hair_like_the_rest)
+
+
+## Whatever has become of her in this frame, it is the same for her hair.
+func _hair_like_the_rest() -> void:
+	if _strands.is_visible_in_tree():
+		for u in _mat.live.shader.get_shader_uniform_list():
+			_strands.material_override.set_shader_parameter(u.name, _mat.live.get_shader_parameter(u.name))
 
 
 func _draw_with(way: String, i: GeometryInstance3D, layer: int) -> void:

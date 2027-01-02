@@ -1,41 +1,40 @@
-> Purpose: Piece 7, speed: what the picture costs, what was tried, and what is left to build.
+> Purpose: Piece 7, speed: what the picture costs, what made it faster, and what could still be done.
+
+Built 2027-01-02. The heavy scenes take about half the time they took, with the same look (old and new pictures of chapters 1, 4, 6, 7, 8, 10 and 11 laid side by side).
 
 ## How it is measured
 
-`node tools/test.mjs 62 --story=<folder> --chapter=4 --from=cake --speed=3 --only --times=58` and one of these, one window at a time (two share the chip):
+`node tools/test.mjs 62 --story=<folder> --chapter=4 --from=cake --speed=3 --only --times=58` and one of these. One window at a time, and nothing else running: the processor and the chip share their heat, so a busy computer makes the chip look a third slower.
 
-- nothing more: how long a picture takes, moment by moment
-- `--at=21_supper_people`: what every layer costs there
-- `--ab=<folder>`: the same frozen moment with the shaders in that folder (whole ones, without `#include`): faster? the same picture? (a folder called `points...` also draws them as points)
+- nothing more: how long a picture takes, moment by moment, and `JERK` where it stood still longer than 70 ms (at `--speed` above 1 a few of them are only the clock catching up)
+- `--at=21_supper_people --layers`: what every layer costs there
+- `--at=... --ab=<folder>`: the same frozen moment with the shaders in that folder (whole ones, without `#include`): faster? the same picture?
 
-## What it costs (supper, all four at the table, 1600 x 900, Intel UHD: 17 to 19 ms; 16.7 is 60 a second)
+## What it costs now (1600 x 900, Intel UHD; 16.7 ms is 60 pictures a second)
 
-| Layer | ms | Dots |
+| Moment | before | now |
 |---|---|---|
-| the house (`echo_fixed`) | 4.6 | 443,706 |
-| people, what lights them (`figure_live`) | 3.5 | 160,151 |
-| smell of the food (`smell`) | 2.5 to 3.3 | 15,692 |
-| people in the echo (`figure_scan`) | 1.9 | 160,151 |
-| the glow | 1.6 | |
-| his breath, his haze (`figure_breath`, `figure_stink`) | 1.1, 0.7 | 1,655 |
-| people heard (`figure_heard`) | 1.1 | 146,279 |
-| everything else | 2 | |
+| supper, all four at the table (4) | 18.9 | 10.5 |
+| her cake (4) | 22 | 12.6 |
+| a smell that spreads (1) | 22 to 26 | 15.6 |
+| the record: a place for somebody, her hands, there she is (7) | 20 to 24 | 9 to 11 |
+| a letter in front of everything (7) | 25 | 17 |
+| the whole house at three (8) | 16 to 18 | 11 to 14 |
+| out of the smoke (10) | 21 | 14 to 18 |
 
-It is the corners that cost (a dot is a square: each of its four corners is worked out in full), not the painting. Exception: smell and breath, there it is the painting (`wisp()`, two noises for every point of the picture).
+## What did it
 
-## What helps (tried)
+1. **Dots are points** (`scripts/dots.gd`, `shaders/dot.gdshaderinc`): one corner to work out instead of four. Squares are only what is wide (haze), long (the mother's hair, a streak) or lies slantwise on a surface right in front of you (nearer than 2.2 m).
+2. **What cannot be seen is done with first**: turned away, out of the picture, more dots than it takes from here. In the trance a dot's place is worked out before its colour, so that holds there too.
+3. **Cheaper haze** (`smoke.gdshaderinc`): the four corners of the noise at once, without a sine, and nothing outside the circle of a puff.
+4. **Nothing is made in the middle of a scene.** The trance is made in the black before chapter 7's card. The edges of a shape (`outline.gd`) are found with numbers instead of words and kept for every shape: the first sound of a thing takes 9 ms at most (it was 52), the first time in a hand 8 (it was 74). Balls have 40 corners round instead of 64.
 
-1. Dots that cannot be seen (turned away, out of the picture) are done with before anything is worked out: 1 to 2 ms, the picture is the same to the last point.
-2. Dots as points (one corner) instead of squares (four): 11.9 to 8.0 and 15.8 to 11.1 ms. People look exactly the same. Only the dots right in front of you (`v_grain`, nearer than 2.2 m), which lie slantwise on their surface, must stay squares.
-3. Three corners instead of four: 0.5 ms, not worth it.
+## Tried, and not worth it
 
-## To build
+- Three corners instead of four: 0.5 ms.
+- Telling Godot which boxes are walls, so that what they hide is not worked out (`OccluderInstance3D`): nothing. What is behind a wall is mostly out of the picture already.
 
-- [ ] `scripts/dots.gd` (`point()`, `square()`, `squares(shader)`: the same shader with `#define SQUARES`) and `shaders/dot.gdshaderinc` (`CORNER(size)`, `DOT_UV`, `DOT_SIZE(size, depth)`)
-- [ ] The house: `world_dots.gd` gives every block its dots as an `ArrayMesh` of points (place, normal, CUSTOM0 = material + 0.5 on an edge), and those on a surface once more as a MultiMesh of squares, shown only where the block is nearer than 2.2 m in front of you (always while a room lets go: `trip_on`). `scanner._fixed_mat` becomes two materials set as one; `song.paints` is called for both (`main.gd`). The gate and the neighbour's door (`own_dots`) too: `stage.gd` (twice) and `rain.gd::_turns` look for `MultiMeshInstance3D` among their children
-- [ ] People, things in a hand, your hands: points. Squares stay: the mother (her hair is strands), `stink`, `breath`
-- [ ] `echo_detail`, `sound_blur`, `orchard` (the tree), `trip`: points
-- [ ] Smell, breath: a table of numbers for the noise instead of working it out, or less to paint
-- [ ] Nobody out of the picture is worked out (a box round every figure instead of 400 m), `heard` only while there is something to hear
-- [ ] Measure again: chapters 1, 4, 6, 7, 9, 10. Then `node tools/check.mjs`, and pictures of a few scenes next to the old ones
-- `rendering_device/driver.windows="vulkan"` in `project.godot`: points need it (Direct3D has no size for them)
+## Could still be done
+
+- A box round every figure instead of 400 m, so that nobody behind you is worked out: about a quarter of a millisecond for each of them.
+- Fewer dots for what is far away: changes the look, because dots add up.

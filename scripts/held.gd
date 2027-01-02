@@ -485,55 +485,76 @@ static func _looks_of(what: Node3D, many := 2100) -> Array:
 	if _cache.has(key):
 		return _cache[key]
 	var inv := what.global_transform.affine_inverse()
-	var tris := [] # [a, b, c, normal, area]
+	var corners := PackedVector3Array() # three for every triangle
+	var ways := PackedVector3Array()    # where it faces
+	var areas := PackedFloat32Array()
 	var all := 0.0
 	for c in what.find_children("*", "MeshInstance3D", true, false):
 		var mi := c as MeshInstance3D
 		if mi.mesh == null or mi.layers & 1 == 0: # (only what it is made of, not what hides or shows it)
 			continue
-		var xf := inv * mi.global_transform
-		var f := mi.mesh.get_faces()
-		for i in range(0, f.size(), 3):
-			var a := xf * f[i]
-			var b := xf * f[i + 1]
-			var d := xf * f[i + 2]
-			var n := (d - a).cross(b - a)
-			var area := n.length() * 0.5
-			if area > 1.0e-9:
-				tris.append([a, b, d, n.normalized(), area])
-				all += area
+		var f := inv * mi.global_transform * mi.mesh.get_faces()
+		for i in range(0, f.size() - 2, 3):
+			var n := (f[i + 2] - f[i]).cross(f[i + 1] - f[i])
+			var twice := n.length()
+			if twice > 2.0e-9:
+				corners.append(f[i])
+				corners.append(f[i + 1])
+				corners.append(f[i + 2])
+				ways.append(n / twice)
+				areas.append(twice * 0.5)
+				all += twice * 0.5
 	var gap := clampf(sqrt(all / many), 0.0019 if many <= 2100 else 0.0014, 0.0085 if many <= 2100 else 0.0058)
-	var dots := PackedFloat32Array()
-	var verts := PackedFloat32Array()
-	var ids := PackedInt32Array()
-	var share := gap / 0.012
+	var at := PackedVector3Array() # the dots: where, which way out, how big, how plain
+	var out_of := PackedVector3Array()
+	var big := PackedFloat32Array()
+	var plain := PackedFloat32Array()
 	var due := 0.0
 	var k := 0
-	for t in tris:
-		for i in 3:
-			var p: Vector3 = t[i]
-			verts.append_array([p.x, p.y, p.z, t[3].x, t[3].y, t[3].z, 0, 0, 0, 0, 1, 0, 0, 0])
-			ids.append(ids.size())
-		var flat := smoothstep(0.0009, 0.004, t[4]) # (paper, cardboard: its edges tell you what it is)
-		var plain := lerpf(0.82, 0.3 if many > 2100 else 0.45, flat)
+	for t in areas.size():
+		var flat := smoothstep(0.0009, 0.004, areas[t]) # (paper, cardboard: its edges tell you what it is)
 		var g := gap * (1.0 + 1.1 * flat)
-		due += t[4] / (g * g)
+		due += areas[t] / (g * g)
 		while due >= 1.0:
 			due -= 1.0
 			k += 1
 			var u := sqrt(fposmod(0.5 + k * 0.7548776662, 1.0)) # evenly, not at random: no holes, no clumps
 			var v := fposmod(0.5 + k * 0.5698402910, 1.0)
-			var p: Vector3 = t[0] * (1.0 - u) + t[1] * (u * (1.0 - v)) + t[2] * (u * v)
-			dots.append_array([t[3].x, 0, 1, p.x, t[3].y, 0, 0, p.y, t[3].z, 0, g / 0.012, p.z, randf(), 5.0, plain, 0])
+			at.append(corners[t * 3] * (1.0 - u) + corners[t * 3 + 1] * (u * (1.0 - v)) + corners[t * 3 + 2] * (u * v))
+			out_of.append(ways[t])
+			big.append(g / 0.012)
+			plain.append(lerpf(0.82, 0.3 if many > 2100 else 0.45, flat))
 	for e in Outline.edges(what): # its edges, so that you know at once what it is
 		if e[3] != null and (e[2] as Vector3).dot(e[3]) > 0.8:
 			continue
+		var from: Vector3 = e[0]
+		var to: Vector3 = e[1]
 		var n: Vector3 = e[2] if e[3] == null else ((e[2] as Vector3) + (e[3] as Vector3)).normalized()
-		var long: float = (e[1] - e[0]).length()
-		for i in maxi(int(long / (gap * 0.55)), 1):
-			var p: Vector3 = (e[0] as Vector3).lerp(e[1], (i + 0.5) / maxi(int(long / (gap * 0.55)), 1))
-			dots.append_array([n.x, 0, 1, p.x, n.y, 0, 0, p.y, n.z, 0, share, p.z, randf(), 5.0, 1.0, 0])
-	var out := [Figure._multimesh(dots), Figure._mesh(verts, ids), dots]
+		var steps := maxi(int(from.distance_to(to) / (gap * 0.55)), 1)
+		for i in steps:
+			at.append(from.lerp(to, (i + 0.5) / steps))
+			out_of.append(n)
+			big.append(gap / 0.012)
+			plain.append(1.0)
+	var dots := PackedFloat32Array()
+	dots.resize(at.size() * 16)
+	var o := 0
+	for i in at.size():
+		var p := at[i]
+		var n := out_of[i]
+		dots[o] = n.x
+		dots[o + 2] = 1.0
+		dots[o + 3] = p.x
+		dots[o + 4] = n.y
+		dots[o + 7] = p.y
+		dots[o + 8] = n.z
+		dots[o + 10] = big[i]
+		dots[o + 11] = p.z
+		dots[o + 12] = randf()
+		dots[o + 13] = 5.0
+		dots[o + 14] = plain[i]
+		o += 16
+	var out := [Figure._multimesh(dots), Figure.plain_mesh(corners, ways), dots]
 	_cache[key] = out
 	return out
 

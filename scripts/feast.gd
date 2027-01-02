@@ -68,12 +68,10 @@ static func prepare() -> void:
 		return
 	var n := f.get_32()
 	var raw := f.get_buffer(f.get_length() - 4).decompress(n * 64, FileAccess.COMPRESSION_DEFLATE)
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2, 2)
 	_grown = MultiMesh.new()
 	_grown.transform_format = MultiMesh.TRANSFORM_3D
 	_grown.use_custom_data = true
-	_grown.mesh = quad
+	_grown.mesh = preload("res://scripts/dots.gd").point()
 	_grown.instance_count = n
 	_grown.buffer = raw.to_float32_array()
 

@@ -376,6 +376,7 @@ func _her_records() -> void:
 	ruth.life.act_out([{"t": 0.2, "look": Vector3(-0.35, 0.3, 0.0), "lean": 0.3}, {"t": 60.0, "look": Vector3(-0.35, 0.3, 0.0), "lean": 0.3}])
 	_hush(0.3, 0.1)
 	_prop("WetCloth").global_position = _prop("RuthBowl").global_position + Vector3(0, 0.07, 0)
+	_prepare_the_trip()
 	await cinema.card("TWENTY TO TEN", "HER ROOM", 1.8)
 	cinema.bars(true, 0.1)
 	_look(_head(ruth), 0.1)

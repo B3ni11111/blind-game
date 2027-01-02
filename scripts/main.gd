@@ -85,6 +85,7 @@ var _stalker_test := false
 var _autotest := ""
 var _watcher: Node = null        # (tests: watch_motion.gd)
 var timing: Node = null          # (tests: watch_speed.gd; no pictures meanwhile)
+var fool: Node = null            # (tests: fool.gd, a test player who plays badly)
 var _t := 0.0
 
 
@@ -161,6 +162,11 @@ func _ready() -> void:
 			timing.other = a.trim_prefix("--ab=")
 		if a.begins_with("--at="):
 			timing.only = a.trim_prefix("--at=").split(",")
+		if a.begins_with("--fool="): # a test player who plays badly
+			fool = preload("res://scripts/fool.gd").new()
+			fool.main = self
+			fool.begin(int(a.trim_prefix("--fool=")))
+			add_child(fool)
 		if a == "--through": # arms go through things, as they did (to compare)
 			Clear.on = false
 		if a == "--again": # as if he had caught you in this chapter before
@@ -1227,7 +1233,8 @@ func _build_ui() -> void:
 	scanner.setup(player.camera, excl, house)
 	sound_sight.scanner = scanner
 	weather.scanner = scanner
-	song.paints(scanner._fixed_mat)
+	song.paints(scanner._fixed_mat.far)
+	song.paints(scanner._fixed_mat.near)
 	song.play_in("ruths")
 	fire = Fire.new()
 	fire.name = "Fire"

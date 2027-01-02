@@ -17,11 +17,8 @@ func _process(_d: float) -> bool:
 	var edges := 0
 	var up := 0
 	for part in r.parts:
-		var buf: PackedFloat32Array = r.parts[part]
-		for i in buf.size() / 16:
-			if fmod(buf[i * 16 + 15], 1.0) > 0.25:
-				edges += 1
+		edges += r.parts[part].at.size() - r.parts[part].flat.size() / 4
 		if part.y == 1:
-			up += buf.size() / 16
+			up += r.parts[part].at.size()
 	print("dots: %d in %d blocks (edges %d, upstairs %d)  built in %d ms" % [r.count, r.parts.size(), edges, up, Time.get_ticks_msec() - t0])
 	return true

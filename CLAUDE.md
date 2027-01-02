@@ -7,9 +7,9 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 ## Stack
 
 - Godot 4.5.1, GDScript, Jolt Physics (raycasts ~40% cheaper than Godot Physics)
-- Visuals are shader-driven: dots and sound shapes are MultiMesh billboards on their own visual layers (11 dots, 12 sound / smell / fire, 13 black occluders), rendered only in blind mode. No textures. The house is built in code.
+- Visuals are shader-driven: dots are points (`scripts/dots.gd`; little squares only for what is wide, long, or flat right in front of you), dots and sound shapes lie on their own visual layers (11 dots, 12 sound / smell / fire, 13 black occluders), rendered only in blind mode. No textures. The house is built in code.
 - Sounds are recordings (free libraries, ElevenLabs), listed in `audio/sources.json`. **Never synthesize a sound.** Processing a recording is fine.
-- The integrated GPU is the limit (~1,050,000 fixed dots, of which only the blocks near you are drawn): look at the fps the picture runs print.
+- The integrated GPU is the limit (16.7 ms for a picture; ~1,550,000 fixed dots, of which only the blocks near you are drawn). `--times` says what a moment costs (`docs/temporary/speed.md`). Nothing heavy is made in the middle of a scene: make it in the black before.
 
 ## Rules
 
@@ -32,7 +32,7 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 - Your eyes: `player.gd` (walking, worked out in physics ticks and shown in between) < `head.gd` (the neck: steps, leaning, breath, `jolt`)
 - Nothing through anything: `clear.gd` (arms find a way round things; `flesh.gd`: bodies as something round), `npc.gd::_no_further` / `_room_for` (furniture and people stop a walk, or make room), `doors.gd`, `loose.gd` (a thing nobody holds: weight, bounce, roll; the table at its top says what each is made of). A new thing that can be picked up gets a line there
 - Senses: `scanner.gd` (the echo; 4 slots, depth cube maps; `feel`, `set_whole`, `set_smoke`), `world_dots.gd` (the fixed dots), `sound_sight.gd` (what you hear as light and shapes, smell), `live_layer.gd` (outlines, footprints, scratches), `puff.gd` (a smell or smoke that goes somewhere), `fire.gd` (one light, any number of flames: `small`, `spread`), `weather.gd` (rain, thunder, drips), `chalk.gd`, `blood.gd`, `taste.gd` (taste, at your mouth), `warmth.gd` (heat on your skin and your face), `letters.gd` (the slow moments), `feast.gd` (an orange as big as a sun that bursts into its tree; the cake at supper, `story/cake.gd`; the designer likes it as art, keep it)
-- The mind in the picture: `fear.gd` (`startle`, `wander`) and `shaders/mind.gdshaderinc`. A new shader that draws dots includes it and adds `mind_move(where, TIME)` to the dot's view-space place
+- The mind in the picture: `fear.gd` (`startle`, `wander`) and `shaders/mind.gdshaderinc`. A new shader that draws dots includes it and adds `mind_move(where, TIME)` to the dot's view-space place, and `shaders/dot.gdshaderinc` for its size (a shader that writes `POINT_SIZE` draws everything as points)
 - The song: `song.gd` (the record, paints rooms), `trip.gd` + `shaders/trip.gdshader` (the room lets go, free camera), `trails.gd` + `trails.glsl` (traces, mirrors)
 - Places: `house.gd` (palette, furniture, doors, room graph), `house_upstairs.gd`, `house_outside.gd`, `house_street.gd` (past the gate: the road of the last chapter), `house_school.gd` (x 60 to 76), `house_last.gd` (x 118 to 122), `house_dining.gd` (west of the living room), `wardrobe.gd` (hollow, two leaves; you hide in it), `props.gd`, `outline.gd`
 - `tools/`: `check.mjs` (the one check of a finished piece), `test.mjs` (runs a test quietly), `play.mjs` (what `play.bat` runs first: takes what is new on GitHub and brings `.play` up to the newest version that loads, with `check_load.gd` and `release.mjs`), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `lines.mjs` (which lines still wait for a voice; `story`: all of them in order), `gen_people.mjs`, `loud.mjs` (are the recordings of a kind equally loud), `band.mjs` + `sound.mjs` (what plays behind the record), `gen_face.mjs`, `gen_tree.mjs`, `motion.mjs` / `poses.mjs` (how people move and stand, from a run without a window), the checks below
@@ -56,6 +56,7 @@ Everything below is for hunting a fault that somebody has seen. Always through `
 - `--law` prints a `LAW` line where something jumps or a smell leaves its thing; `--motion=<file>` and `--poses=<file>` write down how people move; `--hands=<folder>` shows what the hands hold. A new flag goes in `menu.gd` `TEST_ARGS` and in `main.gd::_solo`.
 - `--pierce=<file>` writes down what goes through what (with `--poses=<file>` also how they stood then); `node tools/pierce.mjs <files>` puts runs together, the worst first. `BLOCKED <who> by <thing>` in a log: furniture stopped somebody's walk, so that way wants another point. `nan`, `correctly scale` or `must be normalized` in a log is always a fault.
 - `godot --headless --fixed-fps 60 --path . --script res://tools/check_things.gd [-- --part=0/4 --seed=2 | --acts]`: drops, throws and kicks every small thing, and what happens where things, people and doors meet.
+- `--times=58` (`watch_speed.gd`, one window, nothing else running): what a picture costs in every moment, and `JERK` where it stood still; with `--at=<picture>` also `--layers` or `--ab=<folder>` (`speed.md`).
 - `--stalker=<folder>` (`--catch`, `--hide`, `--patrol`): the free hunt. `--menu-shot=`, `--model=`, `--features=`, `--autotest=`, `--tour=`, `--perf`.
 - `godot --headless --path . --script res://tools/check_placement.gd` (the swing hangs, and the orange lies under a desk: those may float), `check_acoustics.gd`, `check_rhythm.gd` (how uneven steps, hands and looks are, how he falls, how still your head is: see its top), `bench_rays.gd`, `bench_dots.gd`, `check_shaders.gd` (every shader compiles: headless is enough).
 - After adding or changing a script, shader or sound: `godot --headless --path . --import`. After new recordings: `node tools/gen_mouths.mjs`. A parse error hides: `godot --headless --path . --check-only --script res://scripts/story/<file>.gd`, in the order of the chain.
@@ -71,6 +72,6 @@ Everything below is for hunting a fault that somebody has seen. Always through `
 - `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1 (done)
 - `docs/temporary/whats-left.md`: where the work stopped, and what is left in pieces of one conversation each. **Start here**
 - `docs/temporary/realism.md`: piece 1, real movement (done): what was built, where, and the number to turn for each
-- `docs/temporary/speed.md`: piece 7, speed: what the picture costs, what helps, what is left to build
+- `docs/temporary/speed.md`: piece 7, speed (done): what the picture costs, how it is measured, what made it faster
 - `docs/temporary/all-the-text.md`: every line in the order it is heard, to go over with the user (written by `node tools/lines.mjs story`)
 - `docs/temporary/taste-at-supper.md`: piece 4, the plan of the taste scene of chapter 4 (built)

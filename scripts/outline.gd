@@ -7,6 +7,8 @@ extends RefCounted
 ## share it, all in the object's own space. n2 is null for a boundary edge.
 
 static var _cache := {}
+static var _of_mesh := {}        # a mesh -> its edges, in its own space
+static var _sharp := {}          # a mesh -> the sharp ones: two ends after two ends
 
 
 ## Every mesh edge of `obj` (all child meshes), cached per object.
@@ -24,25 +26,56 @@ static func edges(obj: Node3D) -> Array:
 
 
 static func _collect(mesh: Mesh, to_obj: Transform3D, out: Array) -> void:
-	var faces := mesh.get_faces()
-	var found := {}
-	for t in range(0, faces.size(), 3):
-		var a: Vector3 = to_obj * faces[t]
-		var b: Vector3 = to_obj * faces[t + 1]
-		var c: Vector3 = to_obj * faces[t + 2]
+	var id := mesh.get_instance_id()
+	if not _of_mesh.has(id):
+		_of_mesh[id] = edges_in(mesh.get_faces())
+	var turn := to_obj.basis.inverse().transposed()
+	if to_obj.basis.determinant() < 0.0:
+		turn = turn * -1.0
+	for e in _of_mesh[id]:
+		out.append([to_obj * (e[0] as Vector3), to_obj * (e[1] as Vector3), (turn * (e[2] as Vector3)).normalized(), null if e[3] == null else (turn * (e[3] as Vector3)).normalized()])
+
+
+## Where this mesh has a corner or a rim: two ends after two ends, in its own space.
+static func sharp_of(mesh: Mesh) -> PackedVector3Array:
+	var id := mesh.get_instance_id()
+	if not _sharp.has(id):
+		if not _of_mesh.has(id):
+			_of_mesh[id] = edges_in(mesh.get_faces())
+		var out := PackedVector3Array()
+		for e in _of_mesh[id]:
+			if e[3] == null or (e[2] as Vector3).dot(e[3]) < 0.8:
+				out.append(e[0])
+				out.append(e[1])
+		_sharp[id] = out
+	return _sharp[id]
+
+
+## The edges of these triangles. What lies half a millimetre apart is one corner.
+static func edges_in(faces: PackedVector3Array) -> Array:
+	var corners := {}            # a place -> its number
+	var found := {}              # two numbers -> the edge between them
+	for t in range(0, faces.size() - 2, 3):
+		var a := faces[t]
+		var b := faces[t + 1]
+		var c := faces[t + 2]
 		var n := (c - a).cross(b - a).normalized() # (front faces are clockwise)
-		var tri := [a, b, c]
-		for k in 3:
-			var p: Vector3 = tri[k]
-			var q: Vector3 = tri[(k + 1) % 3]
-			var kp := "%d,%d,%d" % [roundi(p.x * 2000.0), roundi(p.y * 2000.0), roundi(p.z * 2000.0)]
-			var kq := "%d,%d,%d" % [roundi(q.x * 2000.0), roundi(q.y * 2000.0), roundi(q.z * 2000.0)]
-			var key := kp + "|" + kq if kp < kq else kq + "|" + kp
-			if found.has(key):
-				found[key][3] = n
-			else:
-				found[key] = [p, q, n, null]
-	out.append_array(found.values())
+		var i: int = corners.get_or_add(Vector3i((a * 2000.0).round()), corners.size())
+		var j: int = corners.get_or_add(Vector3i((b * 2000.0).round()), corners.size())
+		var k: int = corners.get_or_add(Vector3i((c * 2000.0).round()), corners.size())
+		_edge(found, i, j, a, b, n)
+		_edge(found, j, k, b, c, n)
+		_edge(found, k, i, c, a, n)
+	return found.values()
+
+
+static func _edge(found: Dictionary, i: int, j: int, p: Vector3, q: Vector3, n: Vector3) -> void:
+	var key := i << 24 | j if i < j else j << 24 | i
+	var was = found.get(key)
+	if was == null:
+		found[key] = [p, q, n, null]
+	else:
+		was[3] = n
 
 
 ## Dots that show the structure of an object: close dots along its sharp edges (corners,

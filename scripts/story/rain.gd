@@ -138,7 +138,7 @@ func _turns(leaf: Node3D, to: float, seconds: float) -> void:
 		leaf.rotation.y = a
 		var b := Basis(Vector3.UP, a)
 		for c in leaf.get_children():
-			if c is MultiMeshInstance3D:
+			if c.has_meta("dots"):
 				c.global_transform = Transform3D(b, hinge - b * hinge)
 	var tw := create_tween()
 	tw.tween_method(turn, 0.0, to, seconds).set_trans(Tween.TRANS_SINE)

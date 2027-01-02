@@ -4,6 +4,7 @@
 //   node tools/check.mjs                all twelve
 //   node tools/check.mjs 4 9            only these
 //   node tools/check.mjs 4 --fps=145    as on a fast screen: hands that tremble there
+//   node tools/check.mjs --fool=1       by somebody who plays badly (scripts/fool.gd): can one get stuck?
 // All that a run said lies in <temp>/echo-check/logs/<chapter>.log.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ const godot = [process.env.GODOT, join(homedir(), 'Downloads/Godot_v4.5.1-stable
 	.find((p) => p && existsSync(p)) ?? 'godot';
 const args = process.argv.slice(2);
 const fps = args.find((a) => a.startsWith('--fps='))?.slice(6) ?? '60';
+const fool = args.find((a) => a.startsWith('--fool='));
 const asked = args.filter((a) => /^\d+$/.test(a)).map(Number);
 const LONGEST = 600; // seconds for one chapter: the song (7) keeps its own time
 const AT_ONCE = 8;
@@ -41,7 +43,7 @@ function play(chapter, from) {
 	return new Promise((done) => {
 		const said = [];
 		const game = spawn(godot, ['--headless', '--fixed-fps', fps, '--path', copy, '--audio-driver', 'Dummy', '--',
-			`--story=${copy}/none`, `--chapter=${chapter}`, ...(from ? [`--from=${from}`] : []), '--speed=3', '--only', '--walk', '--law'], { stdio: ['ignore', 'pipe', 'pipe'] });
+			`--story=${copy}/none`, `--chapter=${chapter}`, ...(from ? [`--from=${from}`] : []), '--speed=3', '--only', '--walk', ...(fool ? [fool] : ['--law'])], { stdio: ['ignore', 'pipe', 'pipe'] });
 		try { setPriority(game.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it is over already */ }
 		for (const pipe of [game.stdout, game.stderr]) {
 			let rest = '';

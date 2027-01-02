@@ -56,6 +56,8 @@ func _build(h: Node3D, label: String, size: Vector3, coats: Array) -> void:
 		var ball := SphereMesh.new()
 		ball.radius = 0.016
 		ball.height = 0.032
+		ball.radial_segments = 40
+		ball.rings = 20
 		knob.mesh = ball
 		knob.material_override = h._mat_for(h.SOLID)
 		knob.position = Vector3(-side * (wide * 0.5 - 0.05), 0.02, t * 0.5 + 0.014)

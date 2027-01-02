@@ -5,6 +5,7 @@ shader_type spatial;
 // faces | when it comes, what it is (0 wood, 1 a leaf, 2 an orange, 3 a flower, 4 a petal, falling),
 // its own number. INSTANCE_CUSTOM: its colour (the oranges' light on it is in there), how big it is.
 render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/dot.gdshaderinc"
 #include "res://shaders/mind.gdshaderinc"
 #include "res://shaders/smoke.gdshaderinc"
 uniform vec3 root = vec3(0.0);     // where it stands
@@ -103,11 +104,12 @@ void vertex() {
 	float size = 0.0036 * c.a;
 	float least = -vc.z * 0.00095;
 	a *= min(1.0, size / least + 0.25);
-	vc.xy += mind_move(p, TIME) + VERTEX.xy * max(size, least);
+	vc.xy += mind_move(p, TIME) + CORNER(max(size, least));
+	DOT_SIZE(max(size, least), -vc.z)
 	v_col = col * a;
 	POSITION = a > 0.004 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 
 void fragment() {
-	ALBEDO = v_col * (1.0 - smoothstep(0.35, 1.0, length(UV - 0.5) * 2.0));
+	ALBEDO = v_col * (1.0 - smoothstep(0.35, 1.0, length(DOT_UV - 0.5) * 2.0));
 }

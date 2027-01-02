@@ -48,18 +48,23 @@ void vertex() {
 float silk(vec2 uv, float seed, float t) {
 	vec2 q = uv - 0.5;
 	float d = length(q) * 2.0;
-	if (d > 1.0) return 0.0;
 	vec2 p = uv * 0.16 + vec2(seed * 31.0, seed * 17.0);
 	vec2 w = texture(noise, p + vec2(t * 0.004, t * 0.007)).rg - 0.5;
+	float mist = texture(noise, p * 0.8 - w * 0.06).b;
+	if (mist < 0.25) return 0.0;
 	float n = texture(noise, p * 1.4 + w * 0.2).r;
 	float m = texture(noise, p * 3.7 + w * 0.32 + vec2(t * 0.005, 0.0)).g;
 	float threads = pow(1.0 - abs(2.0 * n - 1.0), 5.0) * 0.75 + pow(1.0 - abs(2.0 * m - 1.0), 7.0) * 0.45;
-	float mist = texture(noise, p * 0.8 - w * 0.06).b;
 	return (threads * smoothstep(0.25, 0.7, mist) + 0.1 * smoothstep(0.4, 0.8, mist)) * exp(-d * d * 2.2) * (1.0 - smoothstep(0.65, 1.0, d));
 }
 
 void fragment() {
-	float s = v_wisp > 0.5 ? silk(UV, v_seed, TIME) : 1.0 - smoothstep(0.35, 1.0, length(UV - 0.5) * 2.0);
-	vec3 room = smoothstep(vec3(0.0), vec3(0.5, 0.35, 0.5), min(v_at - song_lo[0].xyz, song_hi[0].xyz - v_at));
-	ALBEDO = v_c.rgb * v_c.a * s * room.x * room.y * room.z;
+	vec3 inside = min(v_at - song_lo[0].xyz, song_hi[0].xyz - v_at); // (how far from the walls)
+	float d = length(UV - 0.5) * 2.0;
+	ALBEDO = vec3(0.0);
+	if (d < 0.93 && min(inside.x, min(inside.y, inside.z)) > 0.0) { // (nothing to see outside: and it is a lot of picture, when you stand in the middle of it)
+		float s = v_wisp > 0.5 ? silk(UV, v_seed, TIME) : 1.0 - smoothstep(0.35, 1.0, d);
+		vec3 room = smoothstep(vec3(0.0), vec3(0.5, 0.35, 0.5), inside);
+		ALBEDO = v_c.rgb * v_c.a * s * room.x * room.y * room.z;
+	}
 }

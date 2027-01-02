@@ -5,6 +5,7 @@ shader_type spatial;
 // shivers more.
 // INSTANCE_CUSTOM: x unused, y own strength, z random, w how far it trembles (m).
 render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/dot.gdshaderinc"
 
 #include "res://shaders/mind.gdshaderinc"
 uniform float now = 0.0;
@@ -41,11 +42,12 @@ void vertex() {
 	float size = max(0.0042, cam_d * 0.0021) * (0.7 + 0.6 * fract(r * 3.7));
 	// close up the grains lie far apart: each a little brighter; far off they melt together: dimmer
 	v_light = lv * shows * brightness * (0.45 + 0.75 * fract(r * 13.9)) * mix(1.0, 0.55, smoothstep(1.0, 6.0, cam_d));
-	vc.xy += mind_move(wpos, TIME) + VERTEX.xy * size;
+	vc.xy += mind_move(wpos, TIME) + CORNER(size);
+	DOT_SIZE(size, cam_d)
 	POSITION = v_light < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : PROJECTION_MATRIX * vc;
 }
 
 void fragment() {
-	float d = length(UV - 0.5) * 2.0;
+	float d = length(DOT_UV - 0.5) * 2.0;
 	ALBEDO = v_tint * v_light * exp(-d * d * 2.6) * (1.0 - smoothstep(0.75, 1.0, d));
 }

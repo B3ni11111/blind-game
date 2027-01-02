@@ -2,13 +2,14 @@ extends Node
 ## (Tests, `--times=<seconds>`: after that it says what it found, and ends.) How long a picture takes, moment
 ## by moment: the graphics chip by itself, the processor by itself, and both as they come. A moment is named
 ## after the picture a scene would take there; none is taken, because to save one takes longer than to draw
-## ten. The slowest are said at the end.
+## ten. The slowest are said at the end, and every single jerk where it was.
 ## `--at=<moment>,<moment>`: these stand still, and it says what every layer of the picture costs there.
 ## `--ab=<folder>`: every moment (or only those) stands still and is drawn by turns as it is and with the
 ## shaders in that folder (whole ones, without #include): are they faster, and is it still the same picture?
 ## (Folders in that folder: one after the other. With `--layers` it also says what every layer costs.)
 
 const SHOWN := 14
+const JERK := 70.0               # a picture that stands still for so long is seen (ms)
 var seconds := 55.0
 var other := ""                  # (--ab)
 var only: PackedStringArray = [] # (--at)
@@ -16,6 +17,7 @@ var main: Node3D
 var _all := {}                   # moment -> [chip, processor, whole], a list of milliseconds each
 var _rid: RID
 var _was := 0
+var _was_still := true           # it stood still for a measure (or has only begun)
 var _theirs := {}                # a shader of ours -> theirs
 
 
@@ -37,15 +39,25 @@ func _process(_delta: float) -> void:
 		_say()
 		OS.kill(OS.get_process_id())
 		return
-	if took > 1000.0 or get_tree().paused: # (the first one, or a chapter being built)
+	if get_tree().paused:
 		return
 	var moment: String = main.story.last_shot if main.story else ""
+	if took > JERK and _was_still == false and main.cinema._black.color.a < 0.98:
+		print("JERK %5d ms, %s, at %.1f s" % [took, moment if moment else "(at first)", now / 1000000.0])
+	_was_still = false
+	if took > 1000.0: # (a chapter being built)
+		return
 	if not _all.has(moment):
 		_all[moment] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
 	var l: Array = _all[moment]
 	l[0].append(RenderingServer.viewport_get_measured_render_time_gpu(_rid))
 	l[1].append(RenderingServer.viewport_get_measured_render_time_cpu(_rid) + RenderingServer.get_frame_setup_time_cpu() + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	l[2].append(took)
+
+
+func _exit_tree() -> void:
+	if is_processing(): # (the chapter was shorter)
+		_say()
 
 
 func _say() -> void:
@@ -80,6 +92,7 @@ func at(moment: String) -> void:
 		if several.is_empty():
 			await _with_others(moment, other)
 	Engine.time_scale = speed
+	_was_still = true
 	get_tree().paused = false
 
 
@@ -123,7 +136,7 @@ func _layers(moment: String) -> void:
 		var r := await _by_turns(func(): l.map(func(n): n.layers = 0), func():
 			for i in l.size():
 				l[i].layers = on[i])
-		rows.append([r[0] - r[1], s.resource_path.get_file() if s.resource_path else s.code.get_slice("\n", 0) + " ...", l.size(), l.reduce(func(sum, n): return sum + ((n as MultiMeshInstance3D).multimesh.instance_count if n is MultiMeshInstance3D and n.multimesh else 0), 0)])
+		rows.append([r[0] - r[1], s.resource_path.get_file() if s.resource_path else s.code.get_slice("\n", 0) + " ...", l.size(), l.reduce(func(sum, n): return sum + _dots_of(n), 0)])
 	var were: Array = all.map(func(n): return n.layers)
 	var rest := await _by_turns(func(): all.map(func(n): n.layers = 0), func():
 		for i in all.size():
@@ -133,6 +146,13 @@ func _layers(moment: String) -> void:
 	for r in rows:
 		if absf(r[0]) > 0.08:
 			print("LAYERS %s: %6.2f ms   %s (%d, %d dots)" % [moment, r[0], r[1], r[2], r[3]])
+
+
+static func _dots_of(n: GeometryInstance3D) -> int:
+	if n is MultiMeshInstance3D:
+		return n.multimesh.instance_count if n.multimesh else 0
+	var m := (n as MeshInstance3D).mesh as ArrayMesh if n is MeshInstance3D else null
+	return m.surface_get_array_len(0) if m and m.get_surface_count() and m.surface_get_primitive_type(0) == Mesh.PRIMITIVE_POINTS else 0
 
 
 static func _one() -> ArrayMesh:

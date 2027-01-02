@@ -12,17 +12,18 @@ float vnoise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = p - i;
 	f = f * f * (3.0 - 2.0 * f);
-	float a = h11(i.x + i.y * 57.0);
-	float b = h11(i.x + 1.0 + i.y * 57.0);
-	float c = h11(i.x + (i.y + 1.0) * 57.0);
-	float d = h11(i.x + 1.0 + (i.y + 1.0) * 57.0);
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	vec4 h = fract((i.x + i.y * 57.0 + vec4(0.0, 1.0, 57.0, 58.0)) * 0.1031); // its four corners at once, without a sine: this is asked for every point of every haze
+	h *= h + 33.33;
+	h = fract(h * (h + h));
+	vec2 m = mix(h.xz, h.yw, f.x);
+	return mix(m.x, m.y, f.y);
 }
 
 // How much smoke there is at `uv` of a puff (0..1 across), `seed` its own.
 float wisp(vec2 uv, float seed, float t) {
 	vec2 q = uv - 0.5;
 	float d = length(q) * 2.0;
+	if (d > 1.0) return 0.0;
 	vec2 p = uv * 3.2 + vec2(seed * 31.0, seed * 17.0);
 	float n = vnoise(p + vec2(t * 0.25, -t * 0.4)) * 0.62 + vnoise(p * 2.3 - vec2(t * 0.3, t * 0.2)) * 0.38;
 	return smoothstep(0.32, 0.85, n) * exp(-d * d * 2.6) * (1.0 - smoothstep(0.7, 1.0, d));

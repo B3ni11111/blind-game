@@ -156,6 +156,7 @@ func _wait_event(what: String, hint := "", every := 9.0, nag := Callable(), limi
 	var from := int(_seen.get(what, 0))
 	var t := 0.0
 	var next := every
+	var fooled := false # (a test player who plays badly has something else to do first)
 	if hint != "":
 		cinema.prompt(hint)
 	_asked_for = what
@@ -166,6 +167,10 @@ func _wait_event(what: String, hint := "", every := 9.0, nag := Callable(), limi
 			next = t + every
 			nag.call()
 		if bot and t > 1.6:
+			if main.fool and not fooled:
+				fooled = true
+				await main.fool.about(true)
+				continue
 			_bot_do(what)
 			t = 0.0
 		if limit > 0.0 and t > limit:
@@ -335,7 +340,7 @@ func _reset() -> void:
 		for c in theirs.get_children():
 			if c is StaticBody3D:
 				c.collision_layer = int(c.get_meta("layer", 1))
-			elif c is MultiMeshInstance3D:
+			elif c.has_meta("dots"):
 				c.global_transform = Transform3D.IDENTITY
 	main.release_player()
 	main.scanner.clear()
@@ -597,7 +602,7 @@ func _gate(shut: bool, through := false) -> void: # `through`: the road is open 
 		for c in n.get_children():
 			if c is StaticBody3D:
 				c.collision_layer = int(c.get_meta("layer", 1)) if g[1] else 0
-			elif c is MultiMeshInstance3D:
+			elif c.has_meta("dots"):
 				c.global_transform = Transform3D.IDENTITY
 	var stop := _prop("GateStop")
 	if stop:
@@ -1083,6 +1088,12 @@ func _bot_do(what: String) -> void:
 
 ## The test player goes somewhere: at once, or (--walk) on its own feet, round the furniture, opening doors.
 func _bot_go(to: Vector3) -> void:
+	if main.fool:
+		await main.fool.about(false)
+	await _bot_walks(to)
+
+
+func _bot_walks(to: Vector3) -> void:
 	var pl: Node3D = main.player
 	if "--walk" in OS.get_cmdline_user_args():
 		var here: Vector3 = pl.global_position

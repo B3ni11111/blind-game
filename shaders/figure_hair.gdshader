@@ -14,6 +14,7 @@ void vertex() {
 	v_b = 0.5 + 0.9 * cd.z * max(n.y * 0.5 + 0.5, 0.0);
 	vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
 	vc.xy += mind_move(p, TIME) + VERTEX.xy * vec2(0.0016, 0.0035);
+	POINT_SIZE = 0.0026 * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y / max(-vc.z, 0.01);
 	POSITION = (cd.y > 1.5 && cd.y < 2.5) ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 

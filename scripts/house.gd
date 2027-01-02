@@ -198,6 +198,8 @@ func sph(center: Vector3, radius: float, mat := SOLID, label := "", parent: Node
 	var m := SphereMesh.new()
 	m.radius = radius
 	m.height = radius * 2
+	m.radial_segments = 40 # (9 degrees from one face to the next: none of them is an edge, outline.gd)
+	m.rings = 20
 	_finish(body, s, m, mat)
 	return body
 

@@ -31,6 +31,8 @@ const FixedShader := preload("res://shaders/echo_fixed.gdshader")
 const DetailShader := preload("res://shaders/echo_detail.gdshader")
 const Outline := preload("res://scripts/outline.gd")
 const WorldDots := preload("res://scripts/world_dots.gd")
+const Dots := preload("res://scripts/dots.gd")
+const NEAR := 2.2           # what is nearer than this in front of you lies flat on its surface (m, echo_fixed.gdshader)
 
 const FACE_RES := 60            # rays per cube face side (6 * 60 * 60 = 21,600 rays)
 const BUDGET_USEC := 6000       # raycasting time per physics tick (all rays done in ~0.2 s)
@@ -75,9 +77,9 @@ var exclude: Array[RID] = []
 var _left_out: Array[RID] = []
 var clock := 0.0
 
-var _fixed: Array = []                           # the house's fixed dots, in blocks: [where (Vector3i), instance]
+var _fixed: Array = []                           # the house's fixed dots, in blocks: [where (Vector3i), its points, its squares, its middle, half its size]
 var outdoors := false                            # the rain is drawing the garden (weather.gd)
-var _fixed_mat: ShaderMaterial
+var _fixed_mat: Both
 var _imgs: Array[Image] = []                     # per slot: the depth cube map
 var _texs: Array[ImageTexture] = []
 var _d_clouds: Array[MultiMeshInstance3D] = []   # per slot: detail dots of interactive things
@@ -123,7 +125,16 @@ var _touch_fall := PackedFloat32Array()
 
 
 ## `house` is the root of the level: its static bodies get the fixed dots.
-var _dot_quad: QuadMesh
+
+
+## The house's dots have two materials, for the points and for what lies flat right in front of you.
+class Both:
+	var far := ShaderMaterial.new()
+	var near := ShaderMaterial.new()
+	func set_shader_parameter(what: StringName, value: Variant) -> void:
+		far.set_shader_parameter(what, value)
+		near.set_shader_parameter(what, value)
+
 
 
 func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
@@ -136,9 +147,6 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_touches.append(Vector4.ZERO)
 		_touch_r.append(HAND_RADIUS)
 		_touch_fall.append(1.0)
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2, 2)
-	_dot_quad = quad
 	_dbuf = _identity_buffer(DETAIL_MAX)
 	_sbuf = _identity_buffer(SHADOW_MAX)
 	for k in SLOTS:
@@ -155,11 +163,11 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 		_slot_loud.append(1.0)
 		_slot_used.append(false)
 		var dmat := _detail_mat(k, 1.0, 1.0, true)
-		_d_clouds.append(_instance(_cloud(quad, DETAIL_MAX), dmat))
+		_d_clouds.append(_instance(_cloud(DETAIL_MAX), dmat))
 		_d_mats.append(dmat)
 		_d_ranges.append({})
 		var smat := _detail_mat(k, 0.2, 0.7, false)
-		_s_clouds.append(_instance(_cloud(quad, SHADOW_MAX), smat))
+		_s_clouds.append(_instance(_cloud(SHADOW_MAX), smat))
 		_s_mats.append(smat)
 	# the fixed dots of the house
 	var began := Time.get_ticks_msec()
@@ -167,8 +175,9 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	if DisplayServer.get_name() != "headless": # (nobody will see them: a test)
 		dots = WorldDots.build(house, func(b: Node) -> bool:
 			return b.is_in_group("interactive") or _is_person(b) or b.has_meta("own"))
-	_fixed_mat = ShaderMaterial.new()
-	_fixed_mat.shader = FixedShader
+	_fixed_mat = Both.new()
+	_fixed_mat.far.shader = FixedShader
+	_fixed_mat.near.shader = Dots.squares(FixedShader)
 	for k in SLOTS:
 		_fixed_mat.set_shader_parameter("scan%d" % k, _texs[k])
 	_fixed_mat.set_shader_parameter("face_res", FACE_RES)
@@ -176,15 +185,11 @@ func setup(cam: Camera3D, exclude_rids: Array[RID], house: Node) -> void:
 	_fixed_mat.set_shader_parameter("texel_angle", deg_to_rad(90.0 / FACE_RES))
 	_push_slots()
 	for part: Vector3i in dots.parts:
-		var fmm := MultiMesh.new()
-		fmm.transform_format = MultiMesh.TRANSFORM_3D
-		fmm.use_custom_data = true
-		fmm.mesh = quad
-		fmm.instance_count = dots.parts[part].size() / 16
-		fmm.buffer = dots.parts[part]
-		var block := _instance(fmm, _fixed_mat)
-		block.custom_aabb = AABB(Vector3(part.x * WorldDots.BLOCK, -0.3 if part.y == 0 else 2.5, part.z * WorldDots.BLOCK), Vector3(WorldDots.BLOCK, 3.2, WorldDots.BLOCK)).grow(0.25)
-		_fixed.append([part, block])
+		var both := _block(dots.parts[part])
+		var box := AABB(Vector3(part.x * WorldDots.BLOCK, -0.3 if part.y == 0 else 2.5, part.z * WorldDots.BLOCK), Vector3(WorldDots.BLOCK, 3.2, WorldDots.BLOCK)).grow(0.25)
+		for i: GeometryInstance3D in both:
+			i.custom_aabb = box
+		_fixed.append([part, both[0], both[1], box.get_center(), box.size * 0.5])
 	print("echo: %d fixed dots (%.1f s)" % [dots.count, (Time.get_ticks_msec() - began) / 1000.0])
 	for g in get_tree().get_nodes_in_group("own_dots"):
 		_own_dots(g)
@@ -204,15 +209,30 @@ func _own_dots(root: Node3D) -> void:
 		return
 	var dots := WorldDots.build(root, func(_b: Node) -> bool: return false)
 	for part: Vector3i in dots.parts:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = _dot_quad
-		mm.instance_count = dots.parts[part].size() / 16
-		mm.buffer = dots.parts[part]
-		var inst := _instance(mm, _fixed_mat)
-		inst.reparent(root, false)
-		inst.global_transform = Transform3D.IDENTITY
+		for i: GeometryInstance3D in _block(dots.parts[part]):
+			i.reparent(root, false)
+			i.global_transform = Transform3D.IDENTITY
+			i.set_meta("dots", true) # (they go where it goes: story/stage.gd, story/rain.gd)
+
+
+## The dots of one part of the house: all of them as points, and those on a surface once more as squares.
+func _block(p: WorldDots.Part) -> Array:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p.at
+	a[Mesh.ARRAY_NORMAL] = p.out
+	a[Mesh.ARRAY_CUSTOM0] = p.mat
+	var far := MeshInstance3D.new()
+	far.mesh = ArrayMesh.new()
+	far.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = Dots.square()
+	mm.instance_count = p.flat.size() / 4
+	if mm.instance_count:
+		mm.buffer = p.flat.to_byte_array().to_float32_array()
+	return [_shows(far, _fixed_mat.far), _instance(mm, _fixed_mat.near)]
 
 
 ## The echo goes through these (the wardrobe you are in) until it is told otherwise.
@@ -239,11 +259,11 @@ func _identity_buffer(n: int) -> PackedFloat32Array:
 	return b
 
 
-func _cloud(quad: Mesh, n: int) -> MultiMesh:
+func _cloud(n: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = Dots.point()
 	mm.instance_count = n
 	mm.visible_instance_count = 0
 	return mm
@@ -268,6 +288,10 @@ func _detail_mat(k: int, strength: float, size_mul: float, depth_test: bool) -> 
 func _instance(mm: MultiMesh, mat: ShaderMaterial) -> MultiMeshInstance3D:
 	var inst := MultiMeshInstance3D.new()
 	inst.multimesh = mm
+	return _shows(inst, mat)
+
+
+func _shows(inst: GeometryInstance3D, mat: ShaderMaterial) -> GeometryInstance3D:
 	inst.material_override = mat
 	inst.layers = 1 << (DOT_LAYER - 1)
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -414,6 +438,7 @@ func _build_shadow_origins() -> void:
 ## keeps only the dots the wave actually reached.
 func _build_detail() -> void:
 	var n := 0
+	var t0 := _wave_t0()
 	_d_ranges[_cur].clear()
 	for node in get_tree().get_nodes_in_group("interactive"):
 		var body := node as CollisionObject3D
@@ -422,17 +447,22 @@ func _build_detail() -> void:
 		var xf := body.global_transform
 		if xf.origin.distance_to(_origin) > _far + 1.0:
 			continue
-		var pts := _object_points(body)
 		var mat_id := float(body.get_meta("echo_material", 1))
 		var first := n
-		for p in pts:
-			if n >= DETAIL_MAX:
-				break
-			var w: Vector3 = xf * p
+		for w in xf * _object_points(body):
 			var dist := _origin.distance_to(w)
 			if dist > _far:
 				continue
-			_put(_dbuf, n, w, dist, mat_id)
+			if n >= DETAIL_MAX:
+				break
+			var o := n * 16 # (as in _put: here it is thousands of them, on every click)
+			_dbuf[o + 3] = w.x
+			_dbuf[o + 7] = w.y
+			_dbuf[o + 11] = w.z
+			_dbuf[o + 12] = t0 + dist / WAVE_SPEED
+			_dbuf[o + 13] = mat_id
+			_dbuf[o + 14] = randf()
+			_dbuf[o + 15] = dist
 			n += 1
 		_d_ranges[_cur][body.get_instance_id()] = [first, n - first, xf, []]
 	var mm := _d_clouds[_cur].multimesh
@@ -687,6 +717,18 @@ func let_go(open: float, bare: float, beat: float) -> void:
 ## Only the blocks that could be in view are drawn: another floor only from the stairs (or its
 ## walls from the garden), the garden only when you can be in it.
 func _choose_blocks() -> void:
+	_choose_far()
+	var eye := get_viewport().get_camera_3d()
+	if eye == null:
+		eye = camera
+	var from := eye.global_position
+	var ahead := -eye.global_basis.z.normalized()
+	var wide := ahead.abs()
+	for f in _fixed: # (flat on their surface: only where something of the block is so near. A room that lets go comes near by itself)
+		f[2].visible = f[1].visible and (_trip_box.size.x > 0.0 or ahead.dot(f[3] - from) - wide.dot(f[4]) < NEAR)
+
+
+func _choose_far() -> void:
 	var at := camera.global_position
 	var out := at.z > 3.2
 	var far := roundi(at.x / 60.0) # (the house, the school, and the last room are a long way from each other)

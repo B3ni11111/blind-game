@@ -4,6 +4,7 @@ shader_type spatial;
 // drawn by the tune itself: `sung(ago)` is the note she sang then (or, before it comes, will sing).
 // INSTANCE_CUSTOM: four random numbers.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/dot.gdshaderinc"
 uniform sampler2D tune : filter_linear, repeat_disable; // the whole song: r = note (0 low .. 1 high), g = how loud
 uniform float tune_len = 52.0;                          // how long it is (s)
 uniform vec2 again = vec2(49.5, 17.64);                 // where it goes back
@@ -227,10 +228,11 @@ void vertex() {
 	float size = max(0.0042, -vc.z * 0.0012) * s * (0.7 + 0.7 * r.w * r.w);
 	v_soft = smoothstep(0.5, 1.0, r.z) * 0.6 + 0.2;
 	v_col = c * a;
-	vc.xy += VERTEX.xy * size;
+	vc.xy += CORNER(size);
+	DOT_SIZE(size, -vc.z)
 	POSITION = a > 0.004 ? PROJECTION_MATRIX * vc : vec4(2.0, 2.0, 2.0, 1.0);
 }
 
 void fragment() {
-	ALBEDO = v_col * (1.0 - smoothstep(1.0 - v_soft, 1.0, length(UV - 0.5) * 2.0));
+	ALBEDO = v_col * (1.0 - smoothstep(1.0 - v_soft, 1.0, length(DOT_UV - 0.5) * 2.0));
 }

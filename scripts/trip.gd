@@ -7,7 +7,8 @@ extends Node3D
 ## song_band_N.ogg: tools/gen_song.mjs). A click goes the way of the music: it is smeared, comes back
 ## on every beat, weaker, and is less and less `yours`.
 
-const Dots := preload("res://shaders/trip.gdshader")
+const Look := preload("res://shaders/trip.gdshader")
+const Dots := preload("res://scripts/dots.gd")
 const Trails := preload("res://scripts/trails.gd")
 const Scanner := preload("res://scripts/scanner.gd")
 const SoundSight := preload("res://scripts/sound_sight.gd")
@@ -65,9 +66,7 @@ func setup(m: Node) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2, 2)
-	mm.mesh = quad
+	mm.mesh = Dots.point()
 	mm.instance_count = COUNT
 	var buf := PackedFloat32Array()
 	buf.resize(COUNT * 16)
@@ -80,7 +79,7 @@ func setup(m: Node) -> void:
 			buf[o + 12 + k] = randf()
 	mm.buffer = buf
 	_mat = ShaderMaterial.new()
-	_mat.shader = Dots
+	_mat.shader = Look
 	_mat.set_shader_parameter("tune", main.song.tune)
 	_mat.set_shader_parameter("tune_len", main.song.tune_len)
 	_mat.set_shader_parameter("again", Vector2(Song.AGAIN[0], Song.AGAIN[1]))

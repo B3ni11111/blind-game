@@ -10,8 +10,8 @@ extends RefCounted
 ## Not included: anything interactive (doors, the TV, things you can pick up: the scanner's
 ## detail pass draws them, they move), people, and bodies without collision (lamps).
 ##
-## Each dot: position, outward normal, echo material, edge flag. Packed for a MultiMesh:
-## transform (identity basis + position) and custom data (normal xyz, material + 0.5 if edge).
+## Each dot: position, outward normal, echo material, edge flag. They are drawn as points; those on a
+## surface also lie flat on it when you are right in front of it (scanner.gd).
 
 const BLOCK := 3.6          # m
 const UPPER := 2.655        # higher than this: the upper floor, and the roof
@@ -20,7 +20,14 @@ const FILL_SPACING := 0.082
 const SHARP_DOT := 0.8      # faces meeting at more than ~37 degrees make a sharp edge
 
 
-## Returns {"parts": {where: PackedFloat32Array (16 floats per dot)}, "count": int}. The house is cut
+class Part:
+	var at := PackedVector3Array()
+	var out := PackedVector3Array()    # the way its surface faces
+	var mat := PackedFloat32Array()    # echo material, + 0.5 on an edge
+	var flat := PackedVector4Array()   # those on a surface, as a MultiMesh wants them: three rows of a transform; normal, material
+
+
+## Returns {"parts": {where: Part}, "count": int}. The house is cut
 ## into blocks, so that only those near you are drawn. Every part of the world is worked out by
 ## itself, on whatever processor is free.
 static func build(root: Node, skip: Callable) -> Dictionary:
@@ -60,7 +67,12 @@ static func build(root: Node, skip: Callable) -> Dictionary:
 		all += d[1]
 		for where in d[0]:
 			if parts.has(where):
-				parts[where].append_array(d[0][where])
+				var p: Part = parts[where]
+				var q: Part = d[0][where]
+				p.at.append_array(q.at)
+				p.out.append_array(q.out)
+				p.mat.append_array(q.mat)
+				p.flat.append_array(q.flat)
 			else:
 				parts[where] = d[0][where]
 	return {"parts": parts, "count": all}
@@ -73,9 +85,16 @@ static func _key(p: Vector3) -> int:
 static func _add(buf: Dictionary, p: Vector3, n: Vector3, mat: float, edge: bool) -> void:
 	var part := Vector3i(floori(p.x / BLOCK), 1 if p.y > UPPER else 0, floori(p.z / BLOCK))
 	if not buf.has(part):
-		buf[part] = PackedFloat32Array()
-	buf[part].append_array([1.0, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, 1.0, p.z,
-		n.x, n.y, n.z, mat + (0.5 if edge else 0.0)])
+		buf[part] = Part.new()
+	var to: Part = buf[part]
+	to.at.push_back(p)
+	to.out.push_back(n)
+	to.mat.push_back(mat + (0.5 if edge else 0.0))
+	if not edge:
+		to.flat.push_back(Vector4(1, 0, 0, p.x))
+		to.flat.push_back(Vector4(0, 1, 0, p.y))
+		to.flat.push_back(Vector4(0, 0, 1, p.z))
+		to.flat.push_back(Vector4(n.x, n.y, n.z, mat))
 
 
 ## Dots along the sharp edges of a mesh (and its open borders).

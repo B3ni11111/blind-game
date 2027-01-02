@@ -276,14 +276,20 @@ func your_click() -> Vector2:
 	return Vector2(trip.yours, trip.smear) if trip and trip.on else Vector2(1.0, 0.0)
 
 
+## All that it takes, made in the black at the beginning of the chapter: it is a second in which nothing moves.
+func _prepare_the_trip() -> void:
+	if trip != null:
+		return
+	trip = Trip.new()
+	main.add_child(trip)
+	main.set_meta("trip", trip) # (stage.gd ends it, if the player leaves in the middle)
+	trip.setup(main)
+	main.song.paints(main.me.figure._mat.live)
+
+
 func _begin_the_trip() -> void:
 	_hush(1.0, 4.0) # the house is not there any more: no fire, no clock, no rain. Her, and them
-	if trip == null:
-		trip = Trip.new()
-		main.add_child(trip)
-		main.set_meta("trip", trip) # (stage.gd ends it, if the player leaves in the middle)
-		trip.setup(main)
-		main.song.paints(main.me.figure._mat.live)
+	_prepare_the_trip()
 	cinema.bars(true, 2.5)
 	main.player.seated = true
 	main.scanner.start_fade()

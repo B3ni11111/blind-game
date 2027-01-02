@@ -1,5 +1,6 @@
 // The light of a fire (scripts/fire.gd). Heat is a thing you see without a click: what faces it
 // glows, and whoever stands in front of it throws a shadow. The flames are low, so it goes up the walls.
+#include "res://shaders/cube.gdshaderinc"
 uniform sampler2D fire_map : filter_nearest, repeat_disable; // how far it is to the nearest thing, all round (a depth cube map)
 uniform vec4 fire_at = vec4(0.0);    // where it is, and how strongly it burns
 uniform vec4 fire_men[6];            // whoever is about: x, z, how wide, how high the shoulders are
@@ -9,10 +10,6 @@ uniform vec3 fire_arm_b = vec3(0.0); // to here
 uniform int fire_me = -1;            // which of them this is (nobody stands in his own light)
 uniform float fire_fall = 0.13;      // how fast it falls off (a match: fast)
 uniform float fire_free = 0.0;       // 1: too small for the map
-
-const vec3 FIRE_RIGHT[6] = vec3[](vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(1, 0, 0));
-const vec3 FIRE_UP[6] = vec3[](vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0, 0, -1));
-const vec3 FIRE_FWD[6] = vec3[](vec3(0, 0, -1), vec3(-1, 0, 0), vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0), vec3(0, -1, 0));
 
 // How warm it is at p, on a surface that faces n (round: how much light creeps round corners).
 float fire_on(vec3 p, vec3 n, float round_it) {
@@ -31,17 +28,7 @@ bool fire_reaches(vec3 p, float slack) {
 	if (fire_free > 0.5) return true;
 	vec3 d = p - fire_at.xyz;
 	float l = length(d);
-	vec3 w = d / max(l, 1e-4);
-	int f = 0;
-	float m = -2.0;
-	for (int i = 0; i < 6; i++) {
-		float q = dot(w, FIRE_FWD[i]);
-		if (q > m) { m = q; f = i; }
-	}
-	int R = textureSize(fire_map, 0).y;
-	int ti = clamp(int((atan(dot(w, FIRE_RIGHT[f]) / m) / (PI / 4.0) * 0.5 + 0.5) * float(R)), 0, R - 1);
-	int tj = clamp(int((atan(-dot(w, FIRE_UP[f]) / m) / (PI / 4.0) * 0.5 + 0.5) * float(R)), 0, R - 1);
-	return l <= texelFetch(fire_map, ivec2(f * R + ti, tj), 0).r + slack;
+	return l <= texelFetch(fire_map, cube_texel(d, textureSize(fire_map, 0).y), 0).r + slack;
 }
 
 // And past the people in the room (1: all of it).

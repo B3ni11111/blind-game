@@ -17,6 +17,7 @@ extends Node3D
 
 const BlurShader := preload("res://shaders/sound_blur.gdshader")
 const SmellShader := preload("res://shaders/smell.gdshader")
+const Dots := preload("res://scripts/dots.gd")
 const Outline := preload("res://scripts/outline.gd")
 const LAYER := 12               # visual layer (rendered only in blind mode)
 const ENV_RATE := 40.0          # loudness envelope samples per second
@@ -262,7 +263,7 @@ func _new_source(bodies: Array, kind: int) -> Source:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = _quad
+	mm.mesh = Dots.point()
 	mm.instance_count = pts.size()
 	for i in pts.size():
 		mm.set_instance_transform(i, Transform3D(Basis(), pts[i]))
@@ -315,18 +316,30 @@ func _grains_of(b: Node3D) -> MultiMesh:
 		return _grains[key]
 	var inv := b.global_transform.affine_inverse()
 	var buf := PackedFloat32Array()
+	var o := 0
 	for mi in _meshes(b):
 		var xf: Transform3D = inv * mi.global_transform
 		var far := _tremble_of(mi)
-		for p in _sample(mi, 1):
-			var w: Vector3 = xf * p
-			buf.append_array([1, 0, 0, w.x, 0, 1, 0, w.y, 0, 0, 1, w.z, -1.0, 1.0, randf(), far])
+		var at := xf * _sample(mi, 1)
+		buf.resize(buf.size() + at.size() * 16)
+		for w in at:
+			buf[o] = 1.0
+			buf[o + 5] = 1.0
+			buf[o + 10] = 1.0
+			buf[o + 3] = w.x
+			buf[o + 7] = w.y
+			buf[o + 11] = w.z
+			buf[o + 12] = -1.0
+			buf[o + 13] = 1.0
+			buf[o + 14] = randf()
+			buf[o + 15] = far
+			o += 16
 	var mm: MultiMesh = null
 	if not buf.is_empty():
 		mm = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		mm.mesh = _quad
+		mm.mesh = Dots.point()
 		mm.instance_count = buf.size() / 16
 		mm.buffer = buf
 	_grains[key] = mm
@@ -530,35 +543,37 @@ func _sample(mi: MeshInstance3D, kind: int) -> PackedVector3Array:
 	var faces := mi.mesh.get_faces()
 	var out := PackedVector3Array()
 	if faces.size() >= 3:
-		var areas := PackedFloat32Array()
-		var total := 0.0
 		var sc := mi.global_transform.basis.get_scale()
-		for i in range(0, faces.size(), 3):
-			total += ((faces[i + 1] - faces[i]) * sc).cross((faces[i + 2] - faces[i]) * sc).length() * 0.5
-			areas.append(total)
-		var edges := []
-		Outline._collect(mi.mesh, Transform3D(Basis.from_scale(sc), Vector3.ZERO), edges)
+		var as_big := Transform3D(Basis.from_scale(sc), Vector3.ZERO) * faces
+		var areas := PackedFloat32Array()
+		areas.resize(faces.size() / 3)
+		var total := 0.0
+		for i in areas.size():
+			var a := as_big[i * 3]
+			total += (as_big[i * 3 + 1] - a).cross(as_big[i * 3 + 2] - a).length() * 0.5
+			areas[i] = total
+		var ends := Outline.sharp_of(mi.mesh)
+		var long := PackedFloat32Array()
+		long.resize(ends.size() / 2)
 		var length := 0.0
-		edges = edges.filter(func(e): return e[3] == null or (e[2] as Vector3).dot(e[3]) < 0.8)
-		for e in edges:
-			length += (e[0] as Vector3).distance_to(e[1])
+		for i in long.size():
+			long[i] = ((ends[i * 2 + 1] - ends[i * 2]) * sc).length()
+			length += long[i]
 		var gap := maxf([0.011, 0.02][kind], length / [900.0, 380.0][kind])
-		for e in edges:
-			for n in int((e[0] as Vector3).distance_to(e[1]) / gap + randf()):
-				out.append((e[0] as Vector3).lerp(e[1], randf()) / sc)
+		for i in long.size():
+			for n in int(long[i] / gap + randf()):
+				out.append(ends[i * 2].lerp(ends[i * 2 + 1], randf()))
 		var density: float = [1100.0, 500.0][kind]
 		var count := clampi(int(total * density), 30, [800, 300][kind])
 		for n in count:
-			var tri := mini(areas.bsearch(randf() * total), areas.size() - 1)
-			var a := faces[tri * 3]
-			var b := faces[tri * 3 + 1]
-			var c := faces[tri * 3 + 2]
+			var tri := mini(areas.bsearch(randf() * total), areas.size() - 1) * 3
+			var a := faces[tri]
 			var u := randf()
 			var v := randf()
 			if u + v > 1.0:
 				u = 1.0 - u
 				v = 1.0 - v
-			out.append(a + (b - a) * u + (c - a) * v)
+			out.append(a + (faces[tri + 1] - a) * u + (faces[tri + 2] - a) * v)
 	_samples_cache[key] = out
 	return out
 
