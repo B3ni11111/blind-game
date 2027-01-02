@@ -26,7 +26,7 @@ const STUFF := {
 }
 ## What takes the sound out of a knock, and the bounce.
 const SOFT := {"Couch": 1.0, "Cushion": 1.0, "Blanket": 1.0, "Bed": 1.0, "Mattress": 1.0, "Pillow": 1.0, "Armchair": 1.0, "Coat": 1.0,
-	"Towel": 1.0, "Curtain": 1.0, "Rug": 0.5, "Ground": 0.6, "Lawn": 0.7, "Grass": 0.7, "Leaves": 0.8, "Hedge": 0.8}
+	"Towel": 1.0, "BathTowel": 1.0, "Curtain": 1.0, "Rug": 0.5, "Ground": 0.6, "Lawn": 0.7, "Grass": 0.7, "Leaves": 0.8, "Hedge": 0.8}
 const GRAVITY := 9.8
 const LOOSE := 0b10000           # the layer of what is on its way: only the others on it, and people, meet it there
 const THIN := 0.006              # the engine loses what is thinner than that

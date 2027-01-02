@@ -69,3 +69,4 @@
 - **2027-01-02 The fight is seen from the side.** He kneels behind the crown of her head, not beside her (`knife.gd::HIS_SIDE`): from the yard door one sees his hands, her throat and her hands on his wrists. Seen from behind it could be read as something else, and that must never happen.
 - **Closing the game** goes through `settings.gd::leave`, which ends the program at once. A scene cut off in the middle leaves waiting functions behind, and the engine crashed on them while cleaning up.
 - **Thin round posts carry no dots** (their strips are too narrow), but they do hide what is behind them: close by, such a post is a black wall. Make it square, and keep it away from where one stops.
+- **A name stands for one thing.** `_prop("Towel")` takes the first node of that name in the house: for weeks Ruth rubbed Danny dry with the flat towel from the bathroom wall. A thing that a scene uses needs a name nobody else has (`BathTowel`, `HallPhone`).

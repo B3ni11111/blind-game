@@ -659,7 +659,7 @@ const PHONE_AT := Vector3(4.78, 1.2, 0.555)
 
 func _phone() -> void:
 	paint(C_BLACK)
-	interactive(box(PHONE_AT, Vector3(0.2, 0.26, 0.09), HOLLOW, "Phone"), "phone")
+	interactive(box(PHONE_AT, Vector3(0.2, 0.26, 0.09), HOLLOW, "HallPhone"), "phone")
 	interactive(cyl(PHONE_AT + Vector3(0.025, -0.04, -0.053), 0.055, 0.016, SOLID, "PhoneDial"), "phone").rotation_degrees.x = 90
 	var receiver := interactive(box(PHONE_AT + Vector3(-0.07, 0.03, -0.075), Vector3(0.036, 0.2, 0.03), SOLID, "Receiver"), "phone")
 	for y in [-0.09, 0.09]:
@@ -724,7 +724,7 @@ func _build_bathroom() -> void:
 	for sz in [-1, 1]:
 		box(Vector3(6.775, 1.5, -3.0 + sz * 0.24), Vector3(0.05, 0.03, 0.02), SOLID, "TowelRailBracket")
 	paint(C_FABRIC)
-	box(Vector3(6.73, 1.2, -3.0), Vector3(0.03, 0.6, 0.4), SOLID, "Towel")
+	box(Vector3(6.73, 1.2, -3.0), Vector3(0.03, 0.6, 0.4), SOLID, "BathTowel")
 	box(Vector3(6.765, 1.25, -3.0), Vector3(0.02, 0.5, 0.4), SOLID, "TowelBack")
 	box(Vector3(5.4, 0.014, -2.45), Vector3(0.8, 0.012, 0.5), SOLID, "BathMat")
 	paint(C_METAL)

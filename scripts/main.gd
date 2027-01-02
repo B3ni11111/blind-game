@@ -1364,7 +1364,7 @@ func _toggle_grab() -> void:
 		_use_door(body)
 		return
 	if body is Node and body.has_meta("phone"):
-		live.touch(house.find_child("Phone", true, false), 2.0)
+		live.touch(house.find_child("HallPhone", true, false), 2.0)
 		_tell("phone")
 		if not story:
 			you.touches(hit.position)

@@ -41,7 +41,7 @@ Each one is a conversation of its own: read this page, the note and the code it 
 
 ## Small things, to take along when you are there
 
-- Never seen in a picture: the darker first scene, Danny writing his note, the knocking hand, the end of the trance, and how the dots move with fear and with thought.
+- Pictures of every chapter were looked at on 2027-01-02. Never seen in one: the darker first scene (0), and how the dots move with fear and with thought.
 - From 2026-12-27, not looked at since, so some may be gone: his smell growing from chapter 2 to 9; the fire started from `match`, `logs` or `warm` with him still standing there (tests only); wrong key, no key and Esc while a letter stands; the song when nobody presses E; the sparks of the O (9) at 8 to 11 fps with two windows open.
 - `f_famous` is recorded and not used.
 
