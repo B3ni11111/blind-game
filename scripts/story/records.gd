@@ -122,6 +122,8 @@ func _play_it(record: StaticBody3D) -> void:
 	ruth.hold_at[false] = ruth.with(sleeve, false, before_her)
 	ruth.glance(sleeve, 3.0)
 	await voice.say("r_thatone")
+	await _wait(0.4)
+	await voice.say("r_anna") # (the name he says at night, when he hears this song: story/night.gd)
 	await _wait(0.5)
 	await _look(_head(ruth), 0.8)
 	await voice.say("r_booth")
@@ -231,7 +233,9 @@ func _the_telephone() -> void:
 	smelt = 0.0
 	var his := Vector3(3.93, 0.95, 0.36)
 	_to_the_other_end(his)
-	await _wait(3.2)
+	await _wait(0.4)
+	await voice.say("n_firstring")
+	await _wait(1.3)
 	await voice.say("n_tone")
 	await _wait(0.8)
 	# the cord: down from the telephone, along the wall, and round the corner

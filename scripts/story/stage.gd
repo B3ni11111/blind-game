@@ -85,8 +85,8 @@ func _someone_speaks(who: String, id: String, on: bool) -> void:
 		return
 	var at: Node3D = {"f_plate": ruth.head, "f_room": ruth.head, "f_hear": danny.head, "r_slipped": father.head, "r_leave": father.head,
 		"r_eleven": danny.head, "d_toast": ruth.head, "r_toast": danny.head, "d_voices": ruth.head, "r_oranges": null,
-		"f_water": ruth.head, "f_only": ruth.head, "d_notallowed": ruth.head, "r_onesong": danny.head, "r_dance": danny.head, "d_okay": null, "f_tree": null, "f_fetch": danny.head, "f_give": danny.head, "f_no": ruth.head, "r_no": null, "f_two": danny.head, "f_cold": ruth.head, "d_car": null, "d_dog": null, "r_what": danny.head, "d_shecan": ruth.head, "r_kid": danny.head,
-		"f_shoes": null, "f_weather": null, "f_stairs": null, "d_me": null, "f_glass": null, "f_drop": danny.head, "f_short": danny.head, "f_school": ruth.head, "r_thatone": null,
+		"f_water": ruth.head, "f_only": ruth.head, "d_notallowed": ruth.head, "r_onesong": danny.head, "r_dance": danny.head, "f_tree": null, "f_fetch": danny.head, "f_give": danny.head, "f_no": ruth.head, "r_no": null, "f_two": danny.head, "f_cold": ruth.head, "d_car": null, "d_dog": null, "r_what": danny.head, "d_shecan": ruth.head, "r_kid": danny.head,
+		"f_shoes": null, "f_weather": null, "f_stairs": null, "d_me": null, "f_glass": null, "f_drop": danny.head, "f_short": danny.head, "f_school": ruth.head, "r_thatone": null, "r_anna": null,
 		"d_mom": null, "d_moms": ruth.head, "f_whose": danny.head, "f_pass": null, "f_hurt": ruth.head, "r_dessert": null, "d_count": null, "r_wake": null, "f_pipes": null}.get(id, main.player.camera)
 	if on or p.watch == at: # (whoever has begun to look at someone else goes on doing that)
 		p.watch = at if on else null
@@ -256,7 +256,7 @@ func _finds_it(which: String, key: int) -> void: # (the test player needs a mome
 
 func _shot(name: String) -> void:
 	last_shot = name
-	if shots != "" and DisplayServer.get_name() != "headless":
+	if shots != "" and DisplayServer.get_name() != "headless" and not "--times" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		print("shot %s, %d fps" % [name, Engine.get_frames_per_second()])
 		get_viewport().get_texture().get_image().save_png(shots.path_join(name + ".png"))

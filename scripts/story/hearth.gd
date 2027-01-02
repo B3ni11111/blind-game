@@ -369,15 +369,7 @@ func _the_coin() -> void:
 	may_use = true
 	cinema.prompt("SPACE     CLICK      E     PICK UP THE COIN")
 	if bot:
-		await _wait(0.5)
-		await _bot_go(Vector3(0.9, 0, 0.3))
-		_press(KEY_SPACE)
-		await _wait(0.7)
-		await _shot("28g_where_is_it")
-		await _bot_go(Vector3(coin.global_position.x - 0.5, 0, coin.global_position.z + 0.3))
-		_look(coin.global_position, 0.2)
-		await _wait(0.5)
-		_press(KEY_E)
+		_bot_coin(coin)
 	var t := 0.0
 	var told := false
 	var says := 5.0
@@ -402,7 +394,7 @@ func _the_coin() -> void:
 				id += str(said[id])
 			if id != "":
 				voice.say(id)
-		if t > 75.0 or (bot and t > 13.0): # it is not fair to let somebody look for ever
+		if t > 75.0 or (bot and t > (60.0 if from == "coin" else 25.0)): # it is not fair to let somebody look for ever
 			if bot:
 				print("ERROR: the bot could not pick up the coin")
 			main.take(coin)
@@ -434,6 +426,24 @@ func _the_coin() -> void:
 	create_tween().tween_property(main.player, "eye_height", 0.98, 0.8).set_trans(Tween.TRANS_SINE)
 	await _look(main.house.HEARTH + Vector3(0, 0.25, 0), 1.0)
 	await _wait(1.2)
+
+
+func _bot_coin(coin: Node3D) -> void:
+	await _wait(0.5)
+	await _bot_go(Vector3(0.9, 0, 0.3))
+	_press(KEY_SPACE)
+	await _wait(0.7)
+	await _shot("28g_where_is_it")
+	if from == "coin": # (a test: somebody who does not find it, and goes the wrong way first. He says warm and cold)
+		for p in [Vector3(0.9, 0, 0.3), Vector3(-0.6, 0, 1.6), Vector3(-1.6, 0, 1.9), Vector3(1.2, 0, 1.6)]:
+			await _bot_go(p)
+			await _wait(4.0)
+	var from_it: Vector3 = (main.player.global_position - coin.global_position) * Vector3(1, 0, 1)
+	var beside: Vector3 = coin.global_position + from_it.normalized() * 0.55 # (where one can stand: it may lie by a wall)
+	await _bot_go(NavigationServer3D.map_get_closest_point(main.stalker._map, Vector3(beside.x, 0, beside.z)) * Vector3(1, 0, 1))
+	_look(coin.global_position, 0.2)
+	await _wait(0.5)
+	_press(KEY_E)
 
 
 ## And now that everybody is warm.

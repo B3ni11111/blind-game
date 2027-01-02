@@ -139,6 +139,8 @@ Only if you do something else, or wait:
 - **father**: Who's that on the stairs? `f_stairs`
 - **danny**: Just me, Dad! `d_me`
 - **danny**: It's okay. Everybody wakes them up the first time. `d_everybody`
+- **father**: Danny doesn't make that noise. `f_noise`
+- **narrator**: One click. That was all he needed. `n_heardme`
 
 ## 3. Hide and seek
 
@@ -147,6 +149,7 @@ Only if you do something else, or wait:
 - **danny**: One... two... three... four... five... `d_count`
 - **narrator**: There were scratches on the inside of the door. In rows, like a calendar. Somebody used to count in there. `n_tally`
 - **father**: Found you. ... Supper's ready. `f_found`
+- **narrator**: I hadn't made a sound. He found me all the same. `n_nosound`
 
 ## 4. Supper
 
@@ -227,6 +230,7 @@ Only if you do something else, or wait:
 - **father**: Heads. `f_heads`
 - **danny**: He's always right. I've checked. `d_always`
 - **father**: Now you. Nobody help her. `f_now`
+- **father**: Warm. `f_warm1`
 - **father**: Two steps from the bookcase. Am I right? `f_steps`
 - **father**: Keep it. You earned it. `f_keep`
 - **narrator**: He was as good as I was. I had never met anybody who was as good as I was. `n_same`
@@ -246,6 +250,9 @@ Only if you do something else, or wait:
 Only if you do something else, or wait:
 
 - **father**: That's the table. Go round it. `f_table`
+- **father**: Warmer. `f_warm2`
+- **father**: Cold. `f_far1`
+- **father**: Colder. `f_far2`
 - **father**: There. By your foot. `f_foot`
 - **narrator**: He had asked so nicely. `n_nicely`
 
@@ -269,6 +276,7 @@ Only if you do something else, or wait:
 - **danny**: Ruth. We're not allowed. `d_notallowed`
 - **ruth**: They were our mom's. Go on. Run your hand along them. Pick one. `r_moms`
 - **ruth**: ... That one's her. `r_thatone`
+- **ruth**: Anna. That's all it says on the sleeve. `r_anna`
 - **ruth**: She sang it in a booth at the fair, for fifty cents. It's the only one there is. `r_booth`
 - **ruth**: He's in the bath. One song. `r_onesong`
 - **narrator**: People ask me if I know what colours are. I do. They came out of a needle. `n_colour`
@@ -309,11 +317,12 @@ Only if you do something else, or wait:
 - **father**: The door stays open. `f_open`
 - **danny**: Mom could do it without one. When the power was out. With a pin, and some paper. `d_pin`
 - **danny**: You could hardly hear her. But you could hear her. `d_dark`
-- **ruth**: There's a phone in the hall. Call home. Tell them you're sick. Tell them to come now. `r_phone`
+- **ruth**: There's a phone in the hall. Call your dad. Tell him you're sick. Tell him to come now. `r_phone`
+- **narrator**: My dad picks up at the first ring. He always has. `n_firstring`
 - **narrator**: There should have been a tone. `n_tone`
 - **narrator**: I followed the cord with my hand. `n_cord`
 - **father**: It's late to be wandering. `f_late`
-- **ruth**: What did they say? `r_whatsaid`
+- **ruth**: What did he say? `r_whatsaid`
 - **mara**: It's cut. He's sitting down there with the other end in his hand. `m_cut`
 - **ruth**: Then we go ourselves. `r_ourselves`
 - **danny**: Ruth... `d_ruth`
@@ -352,8 +361,8 @@ Only if you do something else, or wait:
 - **ruth**: I'll stay with Danny until you've got it open. If he stops humming, hide. `r_go`
 - **narrator**: One shoe. One knock. As long as he hums... he doesn't know. `n_hums`
 - **narrator**: Something was jingling, downstairs. Where the washing machine ran. `n_jingle`
-- **narrator**: The keys. Now the front door. `n_keys`
 - **narrator**: The humming stopped. `n_stopped`
+- **narrator**: The keys. Now the front door. `n_keys`
 - **narrator**: He had turned the house off. So that he could hear me. `n_off`
 - **father**: There you are. `f_there`
 - **father**: Mara? `f_mara`
@@ -436,6 +445,7 @@ Only if you do something else, or wait:
 - **neighbor**: Oh, my God. Look at you. Come in. All of you, come in. `w_in`
 - **narrator**: Ruth held my hand the whole way down the road. Neither of us let go until it was light. `n_road`
 - **narrator**: And she hummed it to the end. It was never his song. `n_hum`
+- **narrator**: And then my dad came, in his slippers. I knew him by his steps. `n_slippers`
 - **narrator**: People ask me what I saw that night. I didn't see anything. I heard it. I smelled it. I had it on my hands. `n_saw`
 - **narrator**: I still click when I walk into a room. And I always listen for what doesn't click back. `n_listen`
 - **narrator**: Two knocks. All clear. `n_clear`
@@ -443,12 +453,3 @@ Only if you do something else, or wait:
 Only if you do something else, or wait:
 
 - **ruth**: Mara. Listen first. `r_listen`
-
-## Found by no name in the code (perhaps not used)
-
-- **father**: Warm. `f_warm1`
-- **father**: Warmer. `f_warm2`
-- **father**: Cold. `f_far1`
-- **father**: Colder. `f_far2`
-- **father**: There she is, the famous Mara. `f_famous`
-- **ruth**: Mara! The knife! On the counter! `r_knife`

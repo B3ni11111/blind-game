@@ -491,6 +491,8 @@ func _the_door() -> void:
 	await voice.say("n_road")
 	await _wait(0.6)
 	await voice.say("n_hum")
+	await _wait(0.9)
+	await voice.say("n_slippers")
 	await _wait(1.6)
 	await voice.say("n_saw")
 	await _wait(2.0)

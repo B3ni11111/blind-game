@@ -102,10 +102,12 @@ const LINES := {
 	"n_satchel": ["narrator", "Ruth's school bag. Her books were still in it."],
 	"n_noshoes": ["narrator", "Not without my shoes. It was a long way, and it was raining."],
 	"n_off": ["narrator", "He had turned the house off. So that he could hear me."],
+	"n_slippers": ["narrator", "And then my dad came, in his slippers. I knew him by his steps."],
 	"n_saw": ["narrator", "People ask me what I saw that night. I didn't see anything. I heard it. I smelled it. I had it on my hands."],
 	"n_road": ["narrator", "Ruth held my hand the whole way down the road. Neither of us let go until it was light."],
 	"n_listen": ["narrator", "I still click when I walk into a room. And I always listen for what doesn't click back."],
-	"r_phone": ["ruth", "There's a phone in the hall. Call home. Tell them you're sick. Tell them to come now."],
+	"r_phone": ["ruth", "There's a phone in the hall. Call your dad. Tell him you're sick. Tell him to come now."],
+	"n_firstring": ["narrator", "My dad picks up at the first ring. He always has."],
 	"n_tone": ["narrator", "There should have been a tone."],
 	"n_cord": ["narrator", "I followed the cord with my hand."],
 	"d_bath": ["danny", "He's in the bath. When the water runs, he can't hear."],
@@ -229,6 +231,7 @@ const LINES := {
 	"r_soaked": ["ruth", "Look at the two of you. You're soaked."],
 	"r_moms": ["ruth", "They were our mom's. Go on. Run your hand along them. Pick one."],
 	"r_thatone": ["ruth", "... That one's her."],
+	"r_anna": ["ruth", "Anna. That's all it says on the sleeve."],
 	"r_booth": ["ruth", "She sang it in a booth at the fair, for fifty cents. It's the only one there is."],
 	"d_notallowed": ["danny", "Ruth. We're not allowed."],
 	"r_onesong": ["ruth", "He's in the bath. One song."],
@@ -274,7 +277,7 @@ const LINES := {
 	"f_open": ["father", "The door stays open."],
 	"d_pin": ["danny", "Mom could do it without one. When the power was out. With a pin, and some paper."],
 	"d_dark": ["danny", "You could hardly hear her. But you could hear her."],
-	"r_whatsaid": ["ruth", "What did they say?"],
+	"r_whatsaid": ["ruth", "What did he say?"],
 	"m_cut": ["mara", "It's cut. He's sitting down there with the other end in his hand."],
 	"r_ourselves": ["ruth", "Then we go ourselves."],
 	"d_ruth": ["danny", "Ruth..."],
@@ -283,7 +286,6 @@ const LINES := {
 	"r_dark": ["ruth", "Somebody who can do the dark."],
 	"r_canyou": ["ruth", "Mara? Can you do it?"],
 	"m_always": ["mara", "It's always dark."],
-	"f_famous": ["father", "There she is, the famous Mara."],
 	"d_came": ["danny", "You came! Dad, she's here!"],
 	"d_thing": ["danny", "Do the thing. The clicking thing. Can you tell where I am?"],
 	"d_hide": ["danny", "That is so cool. Okay, hide and seek! You hide, I'll count. There's a big wardrobe by the wall. Nobody ever finds me in there."],
@@ -303,6 +305,9 @@ const LINES := {
 	"f_mara": ["father", "Mara?"],
 	"f_welcome": ["father", "There she is, the famous Mara. Come in, come in. Mind the step."],
 	"f_leg": ["father", "Don't let the leg frighten you. Lost the real one years ago. And my eyes are nearly as bad as yours, so we'll get along fine."],
+	"f_noise": ["father", "Danny doesn't make that noise."],
+	"n_heardme": ["narrator", "One click. That was all he needed."],
+	"n_nosound": ["narrator", "I hadn't made a sound. He found me all the same."],
 	"f_found": ["father", "Found you. ... Supper's ready."],
 	"f_eat": ["father", "Eat up. Nobody leaves this table hungry."],
 	"f_hear": ["father", "When your eyes go, you learn to listen. I hear everything in this house. Every door. Every step. But you'd know all about that."],
@@ -394,7 +399,6 @@ const LINES := {
 	"r_broom": ["ruth", "Mara, help me find the broom. Now."],
 	"r_warn": ["ruth", "Listen to me. Don't ever be alone with him. Do you understand? Tonight, put the chair against your door."],
 	"r_leave": ["ruth", "Leave her alone! You are not doing this to her!"],
-	"r_knife": ["ruth", "Mara! The knife! On the counter!"],
 	"r_over": ["ruth", "It's over. It's over. Give me your hand."],
 }
 
@@ -430,6 +434,9 @@ static func stream_for(id: String) -> AudioStream:
 ## Says a line; await it to go on when it is finished. Long lines show a sentence or two at a time.
 func say(id: String) -> void:
 	if over:
+		return
+	if not LINES.has(id): # (a slip of ours: nobody says anything, and the scene goes on)
+		push_error("no such line: " + id)
 		return
 	var who: String = LINES[id][0]
 	var text: String = LINES[id][1]

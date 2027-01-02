@@ -13,7 +13,7 @@ Each one is a conversation of its own: read this page, the note and the code it 
 2. **A bigger house: first round built** 2027-01-02, not yet felt by the user. Wardrobes one can get into (`wardrobe.gd`), a smell for every room and a sound for nearly every one (the colours: `house.gd`, above `food`; the sounds: `main.gd`, after the washer), a dining room (`house_dining.gd`), his boots, the row of empty bottles, shelves with tins and jars instead of books, washing and a bean bed in the garden, a fountain in the school corridor. Still open: a use for the dining room in a scene (ask). Who the children are: three things nobody sends you to, found by hand on the night round (chapter 8, built 2027-01-02, `night.gd::_what_is_left`, test `--from=left`): the birthday notches by Danny's door, Ruth's school bag with the books in it, a dog's collar still buckled. Their three lines are new.
 3. **The night (8): a small version built** 2027-01-02, not yet felt by the user. Two things to fetch, in any order: his keys (the washing machine) and your shoes (by the tall clock in the dining room; you find them by its ticking and the polish). Without shoes the front door is no way out. When he has heard something and found nothing, he goes once to the nearest wardrobe, or to the big table, and knocks on it: whoever keeps still in there is not found (`night.gd::_looks_where_one_hides`, `stalker.gd::look_into`). Under the tablecloth one can hide. Tests: `--from=shoes`, `--from=knocks`. Still open: more to find, more rooms on his round, whether it is too hard or too easy (only the user can say).
 4. **Taste at supper (4): built** 2027-01-02 (`story/cake.gd`), not yet felt by the user. His potatoes taste of nothing; Ruth's cake is smelled before she is there; the bite is the orange that bursts into its tree, with one letter (M); Danny says whose it is; you pass it, and he eats all of it and hums her tune. Ruth holds the knife a little too long, and puts it back on the kitchen counter when he says so. (It does not come back: since 2026-12-27 chapter 9 is his own axe.) Test: `--from=cake`.
-5. **Story and text (next; needs the user).** Why do we come to kill him? A few short words that tell who each of them is. Does somebody who plays it for the first time understand everything? All lines in the order of the story, to go over with the user: ready in `all-the-text.md`. Not used any more: `f_warm1`, `f_warm2`, `f_far1`, `f_far2`, `f_famous`, `r_knife`.
+5. **Story and text: a first pass done by Claude** 2027-01-02 (the user asked Claude to decide alone; any of it can be turned back in `voice.gd`). Mara's father is at home: "picks up at the first ring", and at the end he comes in his slippers. Ruth reads the name Anna from the sleeve, so that the "Anna?" in the night is understood. Two lines nobody used are out: `f_famous` and `r_knife` (their recordings are still in `audio/voice/`). All lines in order: `all-the-text.md`.
 6. **Sound.** A reason, a level and a direction for each one, nothing at random, the song in surround. `node tools/gen_mouths.mjs` after new sounds. Measured 2027-01-02, without ears (`node tools/loud.mjs`): every recording of a kind is equally loud, begins at once, has a place, and the loops have no seam. What is left needs the user's ears: which sounds are too loud, too often or wrong.
 7. **The end.** The user goes over all of the text, only then the recordings (below), and the release.
 
@@ -35,23 +35,20 @@ Each one is a conversation of its own: read this page, the note and the code it 
 
 ## Waiting for the user
 
-- Mara never knew her mother: the telephone lines now say "Call home" and "What did they say?". Who is at home is for the user to say.
-- The frozen scene in which the father talks to us and Ruth interrupts. He does not touch Mara and does not come close to her in any version of it. Offered instead: he sits across the table and talks calmly; when you don't look, his hand creeps towards the knife, and goes back as soon as you do, until Ruth comes in. Left out until the user decides.
+- The frozen scene in which the father talks to us and Ruth interrupts: decided 2027-01-02, left out. Supper ("come over here a minute") and the wood (his back, the axe) already do what it was for.
 - The father's voice: the user will replace it.
 
 ## Small things, to take along when you are there
 
 - Pictures of every chapter were looked at on 2027-01-02. Never seen in one: the darker first scene (0), and how the dots move with fear and with thought.
 - From 2026-12-27, not looked at since, so some may be gone: his smell growing from chapter 2 to 9; the fire started from `match`, `logs` or `warm` with him still standing there (tests only); wrong key, no key and Esc while a letter stands; the song when nobody presses E; the sparks of the O (9) at 8 to 11 fps with two windows open.
-- `f_famous` is recorded and not used.
-
 ## What could be better
 
 Claude's view after building it; none of this has been asked for.
 
 1. **Let somebody play it.** Two or three people who know nothing about it, watched without help: where they are lost, when they are bored, what frightens them. Claude cannot listen to it.
 2. **More doing with the senses.** Many tasks are one key press. Better: find something by ear, follow a smell, keep still while he listens, choose between seeing the room and keeping quiet.
-3. **Make the click cost something.** To see is to be heard: that is the strongest idea the game has. Let it be felt once before the night, in a small way.
+3. **Make the click cost something.** Built small 2027-01-02: in the wardrobe of chapter 3 a click brings him straight to you ("Danny doesn't make that noise"); without one he looks first. Test: `--from=click`.
 4. **Silence.** Before the bad moments take sounds away, so that the player longs to see anything at all. Fewer words from the narrator where a sound already says it.
 5. **The people up close.** Mara's face reads older than eleven and her hair as a cap. Free motion-capture recordings could make them more human (check the licence, ask before downloading).
 6. **The story files** are one chain of classes. One script per chapter with a shared helper would break less.

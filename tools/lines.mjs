@@ -46,7 +46,7 @@ function story() {
     return said;
   });
   const left = lines.filter(l => !heard.has(l.id));
-  const at = (l) => code.find(([, text]) => text.includes(`"${l.id}"`))?.[0];
+  const at = (l) => (code.find(([, text]) => text.includes(`"${l.id}"`)) ?? code.find(([, text]) => /\d$/.test(l.id) && text.includes(`"${l.id.replace(/\d+$/, '')}"`)))?.[0];
   const out = ['> Purpose: Every line of the game in the order it is heard, to go over together. Written by `node tools/lines.mjs story`; change the lines in `scripts/voice.gd`, not here.', ''];
   names.forEach((name, c) => {
     out.push(`## ${c}. ${name}`, '', ...order[c].map(row), '');
@@ -54,7 +54,8 @@ function story() {
     if (more.length) out.push('Only if you do something else, or wait:', '', ...more.map(row), '');
   });
   const loose = left.filter(l => at(l) === undefined);
-  const used = loose.filter(l => rest.includes(`"${l.id}"`)), never = loose.filter(l => !used.includes(l));
+  const named = (l) => rest.includes(`"${l.id}"`) || [rest, ...code.map(c => c[1])].some(t => t.includes(`"${l.id.replace(/\d+$/, '')}"`)); // ("f_warm" + "1")
+  const used = loose.filter(named), never = loose.filter(l => !used.includes(l));
   if (used.length) out.push('## At any time', '', ...used.map(row), '');
   if (never.length) out.push('## Found by no name in the code (perhaps not used)', '', ...never.map(row), '');
   fs.writeFileSync(path.join(root, 'docs/temporary/all-the-text.md'), out.join('\n'));

@@ -18,6 +18,8 @@ Mara is blind and sees with sound. Her only friend, Danny, sees her find her way
 | **The father**, red steps | a house where he hears everything and nobody leaves | being left. It happened once | kindness first, then silence, then his hands | |
 | **Anna**, their mother | took the children and went, last winter. She got as far as the front door | | | her car is still there. So is her suitcase, and the place by the swing where the rain makes no sound |
 
+**Mara's father** is never seen. He picks up at the first ring, and comes for her in his slippers: what a father can be, in two lines.
+
 What he does to his children is violence and fear, and it is shown: the table through a wall, a burnt hand, a slap in front of the fire, the hand that goes on glowing on her face. Nothing sexual, ever, not even as a hint. He never comes into a child's room at night: he stands outside and counts.
 
 # How it gets worse, and how they push back
@@ -72,7 +74,7 @@ T = tension, 0 to 10.
 | 1b | **Blue steps** | "I know your steps." "What if I limp?" And he stops laughing | turn to the one who is Danny | everybody's steps look alike but his | 1 |
 | 1c | **The storeroom** | why he invites you: you can do the dark | find the bag, learn the knocks | a loud place is a bright place | 3 |
 | 2 | **The guest** (17:20) | wonder, then a door locked twice. The garden tells everything, if you listen | walk through the rain, give up your shoes, climb with the thunder | rain draws, thunder covers | 2 to 4 |
-| 3 | **Hide and seek** (18:10) | play, and then not | find Danny, hide, listen | you are the one listened for | 2 to 6 |
+| 3 | **Hide and seek** (18:10) | play, and then not. What a click costs, once before the night | find Danny, hide, listen. Click in there, and he comes straight to you | you are the one listened for | 2 to 6 |
 | 4 | **Supper** (19:30) | who is afraid of whom | carry a full glass, eat what is there, taste the cake and hand it over, show your trick, go when he calls | the cake is hers and he eats all of it; Ruth and the knife; he clicks too | 4 to 8 |
 | 5 | **The wood** (20:05) | you help him, and he is good company. For one minute you hold an axe behind his back | jump into a puddle, say "clear", carry, hold the axe, give it back | his back "as wide as a door" | 3 to 7 |
 | 6 | **The fire** (20:20) | the first real no, and who pays for it. After this nobody can pretend | light the match, put on a log, win a coin from him, hold the bag. Burn it, or write N-O | heat glows, and stays on what it touched | 3 to 9 |

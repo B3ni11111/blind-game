@@ -6,7 +6,7 @@
 //   node tools/check.mjs 4 --fps=145    as on a fast screen: hands that tremble there
 // All that a run said lies in <temp>/echo-check/logs/<chapter>.log.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { constants, homedir, setPriority, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,7 @@ const SHOWN = 5; // lines for one chapter
 const PARTS = { 8: ['', 'three'] };
 const CAUGHT = { 8: '[narrator] The keys. Now the front door.' };
 
-const WRONG = /^LAW |^BLOCKED |could not|SCRIPT ERROR|SHADER ERROR|Parse Error|\bnan\b|correctly scale|must be normalized/;
+const WRONG = /^LAW |no such line|^BLOCKED |could not|SCRIPT ERROR|SHADER ERROR|Parse Error|\bnan\b|correctly scale|must be normalized/;
 // What they say although all is well: [chapter (null: any), the line, why]
 const FINE = [
 	[null, /^BLOCKED .*near enough/, 'got to where they were going'],
@@ -70,6 +70,20 @@ function faults(chapter, from, said) {
 	return out.map((l) => `  ${chapter}${from && ` from ${from}`}: ${l.slice(0, 200)}`);
 }
 
+// A line that the code names and nobody has written: whoever gets there hears nothing. The test player
+// does not get everywhere, so this is looked up instead.
+function lost() {
+	const written = new Set([...readFileSync(join(root, 'scripts/voice.gd'), 'utf8').matchAll(/^\t"(\w+)": \["/gm)].map((m) => m[1]));
+	const who = new Set([...written].map((id) => id.split('_')[0]));
+	const out = [];
+	for (const f of readdirSync(join(root, 'scripts/story')).filter((n) => n.endsWith('.gd'))) {
+		for (const [, id] of readFileSync(join(root, 'scripts/story', f), 'utf8').matchAll(/"([a-z]{1,3}_[a-z0-9]+)"/g)) {
+			if (who.has(id.split('_')[0]) && !written.has(id) && !written.has(`${id}1`)) out.push(`  ${f}: there is no line "${id}" in voice.gd`);
+		}
+	}
+	return [...new Set(out)];
+}
+
 const began = Date.now();
 spawnSync(process.execPath, [join(root, 'tools/release.mjs'), copy]);
 spawnSync(godot, ['--headless', '--path', copy, '--import'], { stdio: 'ignore' });
@@ -78,7 +92,7 @@ mkdirSync(logs, { recursive: true });
 const chapters = asked.length ? asked : [7, 1, 6, 2, 4, 8, 9, 10, 5, 11, 3, 0];
 const waiting = chapters.flatMap((c) => (PARTS[c] ?? ['']).map((from) => [c, from]));
 const count = chapters.length;
-const wrong = [];
+const wrong = lost();
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
 	while (waiting.length) {
 		const [chapter, from] = waiting.shift();
