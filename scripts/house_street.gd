@@ -105,8 +105,8 @@ func _their_door(x: float) -> void:
 
 func _things() -> void:
 	h.paint(House.C_METAL)
-	for x in [-1.0, 10.4, 22.5]: # lamps, all of them out
-		h.cyl(Vector3(x, 1.7, NEAR + 0.3), 0.055, 3.4, House.SOLID, "LampPost")
+	for x in [-1.0, 17.0]: # lamps, all of them out (none where you stop and listen: a post before your face is a black wall)
+		h.box(Vector3(x, 1.7, NEAR + 0.3), Vector3(0.1, 3.4, 0.1), House.SOLID, "LampPost")
 		h.box(Vector3(x, 3.42, NEAR + 0.5), Vector3(0.14, 0.1, 0.55), House.HOLLOW, "Lamp")
 	for p in [Vector3(12.6, 0, 13.8), Vector3(13.2, 0, 13.82), Vector3(14.9, 0, 23.2), Vector3(23.4, 0, 23.15)]:
 		h.cyl(p + Vector3(0, 0.5, 0), 0.26, 1.0, House.HOLLOW, "Bin")

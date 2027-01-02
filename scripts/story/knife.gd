@@ -171,7 +171,16 @@ func _they_grapple() -> void:
 
 
 func _where_he_kneels() -> Vector3:
-	return FIGHT_HEAD + Vector3.UP.cross(FIGHT_ALONG) * 0.62
+	return FIGHT_HEAD + _from_her() * 0.62
+
+
+## Which way he is from her head: more behind the crown of it than beside her, so that whoever comes in
+## from the yard sees all of it: both his hands, her throat, and hers on his wrists.
+func _from_her() -> Vector3:
+	return Vector3.UP.cross(FIGHT_ALONG).rotated(Vector3.UP, deg_to_rad(HIS_SIDE))
+
+
+const HIS_SIDE := 55.0
 
 
 ## The front door, with its own noise.
@@ -182,7 +191,7 @@ func _front(open: bool) -> void:
 
 
 ## Where they fight when he has thrown her down: her head is here, her feet are that way, and he
-## kneels on the floor beside her head, between her and the door, with his back to it.
+## kneels on the floor behind her head, and bends over it.
 const FIGHT_HEAD := Vector3(0.12, 0, 0.5) # (on the open floor: her heels just miss the low table)
 
 
@@ -192,7 +201,7 @@ const FIGHT_ALONG := Vector3(-0.96, 0, -0.29)
 func _on_the_floor(seconds: float) -> void:
 	if _round:
 		_round.kill() # (else it has them on their feet again)
-	var side := Vector3.UP.cross(FIGHT_ALONG)
+	var side := _from_her()
 	var at := [[ruth, FIGHT_HEAD + FIGHT_ALONG * 0.64, FIGHT_ALONG, "down"], [father, _where_he_kneels(), -side, "pin"]]
 	ruth.foe = father
 	father.foe = ruth
@@ -457,7 +466,7 @@ const BLOOD := [Color(1.0, 0.97, 0.95), Color(1.0, 0.25, 0.14), Color(1.0, 0.08,
 func _this_time() -> void:
 	var way := func(): return (main.player.global_position - father.global_position) * Vector3(1, 0, 1)
 	while true:
-		await _until(func(): return way.call().length() < 1.95, 1.0e9)
+		await _until(func(): return way.call().length() < 2.1, 1.0e9)
 		cinema.prompt("")
 		main.player.seated = true # (your feet have stopped)
 		_look(father.chest.global_position + Vector3(0, 0.12, 0), 0.35)
@@ -637,4 +646,4 @@ func _bot_axe() -> void:
 		await _wait(1.4)
 	await _bot_go(Vector3(-2.0, 0, 3.6))
 	await _bot_go(Vector3(-1.7, 0, 2.4))
-	await _bot_go(Vector3(-1.35, 0, 2.05))
+	await _bot_go(Vector3(-1.0, 0, 1.85))

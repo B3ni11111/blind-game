@@ -606,7 +606,7 @@ func _the_hollow_board() -> void:
 			await _look(at.lerp(BOARD, 0.6) if knocks < 2 else BOARD, 0.3)
 			_press(KEY_E)
 			if knocks == 1:
-				_shot("72b_knocking")
+				get_tree().create_timer(0.75, false).timeout.connect(func(): _shot("72b_knocking"))
 	cinema.prompt("")
 	may_use = false
 	cinema.bars(true, 1.0)
