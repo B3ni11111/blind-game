@@ -22,6 +22,7 @@ const STAIR_X1 := 17.2
 const STAIR_Z_BOTTOM := 4.3
 const STAIR_Z_TOP := 0.8
 const STEPS := 16
+const FREEZER := Vector3(16.85, 0.43, -4.35)
 const TALKING := [4, 9] # hollow: these two talk when you step on them, unless it thunders (story/guest.gd)
 
 var h: House
@@ -166,6 +167,8 @@ func _back_hall() -> void:
 	h.paint(House.C_BLUEGREY)
 	h.box(Vector3(11.7, 1.3, 4.9), Vector3(0.4, 0.7, 0.1), House.SOLID, "Jacket")
 	h.plant(Vector3(10.4, 0, 4.7), 0.9)
+	h.paint(House.C_BLACK)
+	h.food(h.cyl(Vector3(12.5, 0.27, 4.84), 0.045, 0.04, House.SOLID, "ShoePolish"), House.POLISH)
 
 
 func _stairs() -> void:
@@ -231,6 +234,11 @@ func _workshop() -> void:
 	h.paint(House.C_RED)
 	h.box(Vector3(16.9, 1.03, -1.6), Vector3(0.4, 0.2, 0.22), House.HOLLOW, "Toolbox")
 	Props.hammer(h, "Hammer", Vector3(16.85, 0.946, -2.5))
+	# An old chest freezer: it is never quite still
+	h.paint(House.C_WHITE)
+	h.box(FREEZER, Vector3(1.0, 0.86, 0.6), House.HOLLOW, "Freezer")
+	h.paint(House.C_BEIGE)
+	h.food(h.cyl(Vector3(15.6, 0.015, -1.2), 0.28, 0.03, House.SOLID, "Sawdust"), House.SAWDUST)
 	# Shelf with paint cans, sawhorse, an old bicycle shape
 	h.shelf(Vector3(14.4, 0, -3.0), -90, 1.6, 1.8, 0.35, 4, House.C_WOOD)
 	h.paint(House.C_BLUEGREY)
@@ -276,7 +284,9 @@ func _guest_room() -> void:
 	h.paint(House.C_WOOD)
 	h.box(Vector3(4.65, F + 0.3, -2.3), Vector3(0.4, 0.6, 0.4), House.HOLLOW, "Nightstand")
 	h.lamp_table(Vector3(4.65, F + 0.6, -2.3))
-	h.box(Vector3(8.1, F + 1.0, -2.6), Vector3(0.6, 2.0, 1.1), House.HOLLOW, "GuestWardrobe")
+	House.Wardrobe.put(h, "GuestWardrobe", Vector3(8.1, F + 1.0, -2.6), Vector3(1.1, 2.0, 0.6), -90, [House.C_BEIGE])
+	h.paint(House.C_FABRIC) # somebody put it there for you
+	h.food(h.box(Vector3(4.51, F + 0.615, -2.43), Vector3(0.09, 0.03, 0.07), House.SOLID, "LavenderBag"), House.LAVENDER)
 	h.rug(Vector3(6.4, F, -2.2), 1.6, 1.0, House.C_BEIGE)
 	h.door_chair = Props.chair(h, "GuestChair", Vector3(7.45, F, -1.45), House.C_WOOD)
 	h.door_chair.set_meta("home", h.door_chair.transform)
@@ -296,6 +306,7 @@ func _upstairs_bath() -> void:
 	h.box(Vector3(8.88, F + 0.4, -2.0), Vector3(0.5, 0.8, 0.6), House.HOLLOW, "SinkCabinet")
 	h.paint(House.C_WHITE)
 	h.box(Vector3(8.88, F + 0.85, -2.0), Vector3(0.5, 0.1, 0.6), House.SOLID, "Basin")
+	h.food(h.box(Vector3(8.95, F + 0.915, -1.8), Vector3(0.08, 0.03, 0.055), House.SOLID, "SoapBar"), House.SOAP)
 	h.box(Vector3(8.62, F + 1.5, -2.0), Vector3(0.02, 0.7, 0.6), House.GLASS, "Mirror")
 
 
@@ -307,6 +318,7 @@ func _kids_room() -> void:
 	h.table(Vector3(14.6, F + 0.6, -2.0), Vector3(0.9, 0.04, 0.55), House.C_WHITE)
 	h.chair(Vector3(14.6, F, -1.45), 0, House.C_WHITE)
 	h.paint(House.C_RED)
+	h.food(h.box(Vector3(14.92, F + 0.635, -2.14), Vector3(0.12, 0.03, 0.09), House.HOLLOW, "Crayons"), House.CRAYONS)
 	Props.ball(h, "Ball", Vector3(13.0, F, -2.0))
 	h.rug(Vector3(13.2, F, -2.5), 2.0, 1.5, House.C_GREEN)
 	h.paint(House.C_BEIGE)
@@ -322,6 +334,8 @@ func _storage() -> void:
 	h.box(Vector3(17.0, F + 0.3, -2.5), Vector3(0.6, 0.6, 0.6), House.HOLLOW, "Box")
 	h.paint(House.C_BLUEGREY)
 	h.box(Vector3(17.05, F + 0.7, -3.4), Vector3(0.55, 1.4, 0.25), House.HOLLOW, "Suitcase")
+	h.paint(House.C_WHITE)
+	h.food(h.box(Vector3(17.05, F + 1.44, -3.4), Vector3(0.12, 0.08, 0.09), House.HOLLOW, "Mothballs"), House.MOTHBALLS)
 
 
 func _master_bedroom() -> void:
@@ -331,8 +345,11 @@ func _master_bedroom() -> void:
 	for z in [2.15, 4.25]:
 		h.box(Vector3(4.65, F + 0.3, z), Vector3(0.4, 0.6, 0.4), House.HOLLOW, "Nightstand")
 		h.lamp_table(Vector3(4.65, F + 0.6, z))
-	h.box(Vector3(9.7, F + 1.0, 3.0), Vector3(0.6, 2.0, 1.6), House.HOLLOW, "MasterWardrobe")
+	House.Wardrobe.put(h, "MasterWardrobe", Vector3(9.7, F + 1.0, 3.0), Vector3(1.6, 2.0, 0.6), -90, [House.C_BLACK, House.C_BLUEGREY, House.C_DARKWOOD, House.C_BLACK, House.C_BEIGE])
+	h.paint(House.C_WOOD)
 	h.box(Vector3(7.5, F + 0.45, 4.78), Vector3(1.2, 0.9, 0.45), House.HOLLOW, "Dresser")
+	h.paint(House.C_BLUEGREY) # a shirt he has worn
+	h.food(h.box(Vector3(7.25, F + 0.92, 4.74), Vector3(0.36, 0.04, 0.28), House.SOLID, "HisShirt"), Color(0.35, 0.8, 0.2))
 	h.paint(House.C_WHITE)
 	h.box(Vector3(7.5, F + 1.45, 4.98), Vector3(0.7, 0.9, 0.02), House.GLASS, "DresserMirror")
 	h.rug(Vector3(6.8, F, 3.2), 2.0, 2.0, House.C_BEIGE)
@@ -365,6 +382,8 @@ func _ruths_room() -> void:
 	h.box(Vector3(13.0, F + 1.5, 4.985), Vector3(1.1, 1.0, 0.03), House.GLASS, "RuthWindow")
 	h.table(Vector3(13.0, F + 0.74, 4.66), Vector3(1.2, 0.04, 0.55), House.C_WOOD, F)
 	h.chair(Vector3(13.0, F, 4.1), 180, House.C_WOOD)
+	h.paint(House.C_RED) # a rose she has dried
+	h.food(h.cyl(Vector3(12.5, F + 0.775, 4.84), 0.03, 0.03, House.SOLID, "DriedRose"), House.ROSE)
 	h.paint(House.C_WHITE)
 	h.cyl(Vector3(13.42, F + 0.83, 4.72), 0.05, 0.14, House.GLASS, "CoinJar")
 	h.box(Vector3(12.75, F + 0.775, 4.62), Vector3(0.22, 0.03, 0.3), House.SOLID, "RuthBook")

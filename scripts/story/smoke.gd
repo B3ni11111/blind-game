@@ -131,6 +131,9 @@ func _found() -> void:
 	await main.you.touches(Vector3(3.5, 1.08, -2.338), 0.7, {"grip": "flat", "tip": main.you.arms.palm(true), "palm": Vector3.FORWARD, "aim": Vector3(-0.2, 1, 0)})
 	_sfx("wardrobe", IN_THERE + Vector3(0, 1.1, 0), _parts(["Wardrobe"]), 6.0)
 	live_touch(_prop("Wardrobe"), 5.0)
+	_prop("Wardrobe").get_parent().swing(true, 0.6)
+	for leaf in _prop("Wardrobe").get_parent().leaves:
+		live_touch(leaf, 4.0)
 	_you_go(Vector3(3.4, 0.05, -1.12), IN_THERE)
 	await _wait(0.5)
 	_look(_head(danny) + Vector3(0, 0.1, 0), 0.6)

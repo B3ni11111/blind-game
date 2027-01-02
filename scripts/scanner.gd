@@ -72,6 +72,7 @@ var loud := 1.0                  # how much of it there is (0..1)
 var _far := MAX_RANGE            # how far the one that is being cast carries
 var _far_of := PackedFloat32Array([4.0, 4.0, 4.0, 4.0])
 var exclude: Array[RID] = []
+var _left_out: Array[RID] = []
 var clock := 0.0
 
 var _fixed: Array = []                           # the house's fixed dots, in blocks: [where (Vector3i), instance]
@@ -212,6 +213,13 @@ func _own_dots(root: Node3D) -> void:
 		var inst := _instance(mm, _fixed_mat)
 		inst.reparent(root, false)
 		inst.global_transform = Transform3D.IDENTITY
+
+
+## The echo goes through these (the wardrobe you are in) until it is told otherwise.
+func leave_out(more: Array[RID]) -> void:
+	_left_out = more
+	_query.exclude = exclude + more
+	_live.exclude = exclude + more
 
 
 func _is_person(n: Node) -> bool:
@@ -502,7 +510,7 @@ func feel(person: Node3D, touch_at: Vector3, seconds: float, at_once := false, f
 func _freeze() -> void:
 	_thaw()
 	var space_rid := get_world_3d().space
-	var ex: Array[RID] = exclude.duplicate()
+	var ex: Array[RID] = exclude + _left_out
 	var movers: Array = []
 	for person in get_tree().get_nodes_in_group("people"):
 		movers.append_array((person as Node).find_children("*", "StaticBody3D", true, false))
@@ -536,7 +544,7 @@ func _thaw() -> void:
 	for b in _frozen:
 		PhysicsServer3D.free_rid(b)
 	_frozen.clear()
-	_query.exclude = exclude
+	_query.exclude = exclude + _left_out
 
 
 

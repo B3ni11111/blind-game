@@ -290,6 +290,9 @@ func release_player() -> void:
 func force_out_of_hiding() -> void:
 	if _hide == null:
 		return
+	if _hide.get_meta("hide", "") == "closet":
+		_hide.get_parent().look_out(false)
+		scanner.leave_out([] as Array[RID])
 	_hide = null
 	_hide_busy = false
 	player.hidden = false
@@ -363,7 +366,7 @@ func _setup_hiding() -> void:
 	var frames: Array[Node3D] = []
 	for n in house.find_children("*", "StaticBody3D", true, false):
 		var nm := String(n.name)
-		if nm.contains("Wardrobe"):
+		if nm.contains("Wardrobe") and not n.has_meta("leaf"):
 			n.set_meta("hide", "closet")
 			n.add_to_group("interactive")
 		elif nm.begins_with("BedFrame"):
@@ -401,6 +404,8 @@ func _enter_hide(spot: Node3D) -> void:
 	tw.tween_method(func(v: float): _hide_mask.set_shader_parameter("amount", v), 0.0, 1.0, 0.5)
 	tw.chain().tween_callback(func(): _hide_busy = false)
 	_hide_sound(bed)
+	if not bed:
+		_wardrobe(spot, true)
 	if stalker:
 		stalker.player_hidden = true
 	_noise(c, 2.0 if bed else 4.0) # if he hears you get in, hiding will not save you
@@ -429,6 +434,8 @@ func _leave_hide() -> void:
 	var bed: bool = _hide.get_meta("hide") == "bed"
 	_hide_busy = true
 	_hide_sound(bed)
+	if not bed:
+		_wardrobe(_hide, false)
 	_noise(_hide.global_position, 2.0 if bed else 4.0)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	player.steps_to(_hide_back, 0.5, true)
@@ -442,6 +449,18 @@ func _leave_hide() -> void:
 		if stalker:
 			stalker.player_hidden = false
 			stalker.knows_hide = false)
+
+
+## You get in, or out: its two leaves open, and shut behind you. From inside you look out between the slats.
+func _wardrobe(spot: Node3D, get_in: bool) -> void:
+	var w := spot.get_parent()
+	w.swing(true, 0.3)
+	await get_tree().create_timer(0.5, false).timeout
+	w.swing(false, 0.4)
+	if get_in and _hide != spot: # (fetched out of it already)
+		return
+	w.look_out(get_in)
+	scanner.leave_out(w.rids() if get_in else ([] as Array[RID]))
 
 
 func _hide_sound(bed: bool) -> void:
@@ -918,7 +937,17 @@ func _build_audio() -> void:
 	var fan := _ambient("res://audio/fan_loop.wav", House.FAN_POS, -14.0, 1.5, true)
 	var drip := _ambient("res://audio/drip_loop.wav", House.DRIP_POS, -11.0, 1.0, true)
 	var washer := _ambient("res://audio/washer_loop.wav", House.WASHER_POS, -7.0, 2.5, true)
-	_electric = [fridge, fan, washer]
+	# The rooms further off have one each as well, much softer. (Yours upstairs and Ruth's are the silent ones.)
+	var freezer := _ambient("res://audio/fridge_loop.wav", House.Upstairs.FREEZER, -15.0, 1.2, true)
+	freezer.pitch_scale = 0.72
+	var computer := _ambient("res://audio/fan_loop.wav", Vector3(7.85, 0.95, -3.3), -22.0, 1.0, true)
+	computer.pitch_scale = 1.45
+	var shower := _ambient("res://audio/drip_loop.wav", Vector3(9.8, House.FLOOR2 + 0.1, -4.2), -15.0, 1.0, true)
+	shower.pitch_scale = 0.78
+	sound_sight.add_source(_parts(["Freezer"]), freezer, 1.0)
+	sound_sight.add_source(_parts(["ComputerCase"]), computer, 1.0)
+	sound_sight.add_source(_parts(["ShowerTray"]), shower, 1.0)
+	_electric = [fridge, fan, washer, freezer, computer]
 	house.door_toggled.connect(_on_door)
 	house.doors.shut.connect(_on_door_shut)
 	house.doors.meets.connect(_gives_way)

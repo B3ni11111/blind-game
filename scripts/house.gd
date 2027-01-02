@@ -27,6 +27,7 @@ signal door_toggled(door: StaticBody3D, open: bool)
 const Upstairs := preload("res://scripts/house_upstairs.gd")
 const School := preload("res://scripts/house_school.gd")
 const Props := preload("res://scripts/props.gd")
+const Wardrobe := preload("res://scripts/wardrobe.gd")
 
 const SOLID := 1
 const HOLLOW := 2
@@ -466,7 +467,7 @@ func _build_living_room() -> void:
 
 	# Wardrobe, entry corner
 	paint(C_WOOD)
-	box(Vector3(3.45, 1.0, -2.65), Vector3(1.0, 2.0, 0.6), HOLLOW, "Wardrobe")
+	Wardrobe.put(self, "Wardrobe", Vector3(3.45, 1.0, -2.65), Vector3(1.0, 2.0, 0.6), 0, [C_BEIGE, C_BLUEGREY, C_RED])
 	# Coat rack: pole with pegs at the top, a coat hanging from one peg
 	paint(C_DARKWOOD)
 	cyl(Vector3(-3.4, 0.9, 2.65), 0.025, 1.8, SOLID, "CoatRack")
@@ -685,7 +686,7 @@ func _build_bathroom() -> void:
 	box(Vector3(4.42, 1.5, -2.0), Vector3(0.02, 0.7, 0.6), GLASS, "Mirror")
 	paint(C_WHITE)
 	Props.toothbrush_cup(self, "Toothbrushes", Vector3(4.75, 0.9, -2.2))
-	Props.soap(self, "Soap", Vector3(4.75, 0.9, -1.8))
+	food(Props.soap(self, "Soap", Vector3(4.75, 0.9, -1.8)), SOAP)
 	# Towel, bath mat, bin
 	paint(C_FABRIC)
 	# Towel draped over a rail on the divider wall
@@ -717,6 +718,11 @@ func _build_study() -> void:
 	Props.mug(self, "StudyMug", Vector3(8.95, 0.76, -3.0), Color(0.3, 0.45, 0.7))
 	paint(C_BEIGE)
 	box(Vector3(8.0, 0.77, -2.95), Vector3(0.22, 0.02, 0.3), SOLID, "Papers")
+	# An ashtray, and a pipe gone cold in it
+	paint(C_METAL)
+	cyl(Vector3(8.78, 0.775, -3.25), 0.07, 0.03, HOLLOW, "Ashtray")
+	paint(C_DARKWOOD)
+	food(cyl(Vector3(8.78, 0.81, -3.25), 0.02, 0.04, HOLLOW, "PipeBowl"), TOBACCO)
 	# Office chair
 	paint(C_BLACK)
 	cyl(Vector3(8.4, 0.48, -2.5), 0.24, 0.07, SOLID, "ChairSeat")
@@ -777,23 +783,24 @@ func _build_bedroom() -> void:
 	box(Vector3(9.6, 0.3, 2.95), Vector3(0.4, 0.6, 0.4), HOLLOW, "Nightstand")
 	lamp_table(Vector3(9.65, 0.6, 3.05))
 	Props.drinking_glass(self, "WaterGlass", Vector3(9.5, 0.6, 2.85))
+	food(cyl(Vector3(9.46, 0.635, 3.08), 0.025, 0.07, SOLID, "Candle"), WAX)
 	paint(C_BLACK)
 	Props.phone(self, "Phone", Vector3(9.55, 0.6, 2.8))
 
 	# Desk + chair against the west wall, laptop, books
-	table(Vector3(4.75, 0.74, 2.2), Vector3(0.6, 0.04, 1.2))
-	chair(Vector3(5.35, 0, 2.2), 90)
+	table(Vector3(4.75, 0.74, 2.75), Vector3(0.6, 0.04, 1.2))
+	chair(Vector3(5.35, 0, 2.75), 90)
 	paint(C_METAL)
-	box(Vector3(4.75, 0.77, 2.25), Vector3(0.24, 0.02, 0.33), SOLID, "Laptop")
-	box(Vector3(4.6, 0.88, 2.25), Vector3(0.02, 0.22, 0.33), GLASS, "LaptopScreen")
+	box(Vector3(4.75, 0.77, 2.8), Vector3(0.24, 0.02, 0.33), SOLID, "Laptop")
+	box(Vector3(4.6, 0.88, 2.8), Vector3(0.02, 0.22, 0.33), GLASS, "LaptopScreen")
 	paint(C_RED)
-	box(Vector3(4.75, 0.79, 1.75), Vector3(0.2, 0.06, 0.28), SOLID, "Books")
+	box(Vector3(4.75, 0.79, 2.3), Vector3(0.2, 0.06, 0.28), SOLID, "Books")
 	paint(C_BLUEGREY)
-	box(Vector3(4.75, 0.85, 1.75), Vector3(0.18, 0.05, 0.25), SOLID, "Books")
+	box(Vector3(4.75, 0.85, 2.3), Vector3(0.18, 0.05, 0.25), SOLID, "Books")
 
 	# Wardrobe next to the door, laundry basket, mirror
 	paint(C_WOOD)
-	box(Vector3(5.0, 1.0, 1.2), Vector3(1.2, 2.0, 0.6), HOLLOW, "BedroomWardrobe")
+	Wardrobe.put(self, "BedroomWardrobe", Vector3(5.0, 1.0, 1.2), Vector3(1.2, 2.0, 0.6), 0, [C_FABRIC, C_WHITE, C_RED, C_BEIGE])
 	paint(C_BEIGE)
 	cyl(Vector3(9.5, 0.25, 1.3), 0.2, 0.5, HOLLOW, "LaundryBasket")
 	box(Vector3(9.78, 1.2, 1.9), Vector3(0.02, 1.2, 0.5), GLASS, "WallMirror")
@@ -856,6 +863,9 @@ func _build_kitchen() -> void:
 	paint(C_METAL)
 	Props.knife(self, "Knife", Vector3(13.45, 0.92, 0.05)).rotation_degrees.y = 90
 
+	paint(C_RED)
+	food(cyl(Vector3(13.72, 0.98, 0.95), 0.05, 0.16, HOLLOW, "CoffeeTin"), COFFEE)
+
 	# Round table and chairs
 	paint(C_WOOD)
 	cyl(Vector3(11.8, 0.75, 1.1), 0.5, 0.04, SOLID, "KitchenTable")
@@ -907,10 +917,23 @@ func _build_laundry() -> void:
 	var broom := cyl(Vector3(13.85, 0.7, -3.0), 0.015, 1.4, SOLID, "Broom")
 	broom.rotation_degrees.z = 12
 	paint(C_BLUEGREY)
-	cyl(Vector3(13.4, 0.2, -2.95), 0.14, 0.4, HOLLOW, "Detergent")
+	food(cyl(Vector3(13.4, 0.2, -2.95), 0.14, 0.4, HOLLOW, "Detergent"), POWDER)
 
 
-# --- Food (smelled, so it shows in colour) --------------------------------------
+# --- What smells (so it shows in colour) ------------------------------------------
+
+## Every room has a smell of its own, by which you know where you are. None of them is green: that is his.
+const SOAP := Color(0.78, 0.6, 1.0)
+const POWDER := Color(0.8, 0.88, 1.0)
+const COFFEE := Color(0.62, 0.3, 0.14)
+const TOBACCO := Color(0.55, 0.42, 0.34)
+const WAX := Color(1.0, 0.86, 0.62)
+const POLISH := Color(0.8, 0.34, 0.12)
+const SAWDUST := Color(1.0, 0.7, 0.3)
+const LAVENDER := Color(0.62, 0.42, 1.0)
+const CRAYONS := Color(1.0, 0.55, 0.4)
+const MOTHBALLS := Color(0.86, 0.86, 0.95)
+const ROSE := Color(1.0, 0.5, 0.66)
 
 ## Food is tagged with the colour of its smell (`smell` group, meta "smell_color").
 func food(body: StaticBody3D, smell: Color) -> StaticBody3D:
