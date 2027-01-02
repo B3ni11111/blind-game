@@ -60,6 +60,7 @@ var held: StaticBody3D = null   # what you have in your hand, or are just taking
 static var level := "story"
 static var chapter := 0          # the story's chapter to start from (also where you go when caught)
 static var again := false        # you were caught here: this time without the chapter's opening
+static var had_shoes := false    # ...and your shoes
 static var had_keys := false     # ...and you already had his keys
 const SAVE := "user://story_3.cfg"
 static var testing := false    # a test run (menu.gd): it leaves the mouse and the player's saved chapter alone
@@ -256,6 +257,7 @@ func checkpoint(c: int) -> void:
 	if c != chapter: # you got further
 		again = false
 		had_keys = false
+		had_shoes = false
 	chapter = c
 	if _story_shots == "":
 		var f := ConfigFile.new()
@@ -394,7 +396,7 @@ func _enter_hide(spot: Node3D) -> void:
 	player.hidden = true
 	player.collision_mask = 0
 	var c := spot.global_position
-	var to := Vector3(c.x, c.y - (0.35 if bed else 1.0) + 0.02, c.z)
+	var to := Vector3(c.x, c.y - float(spot.get_meta("hide_down", 0.35 if bed else 1.0)) + 0.02, c.z)
 	var out := _hide_back - to
 	_turns_to(Vector2(atan2(-out.x, -out.z), 0.0), 0.55) # face the way you came: the way out
 	_hide_mask.set_shader_parameter("mode", 1 if bed else 0)

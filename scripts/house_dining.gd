@@ -1,7 +1,7 @@
 extends RefCounted
 ## The dining room, west of the living room: the big table of a family that no longer eats here. They eat
 ## at the small one. A cloth over the table, chairs pushed in, a tall clock that somebody still winds,
-## and along the wall what he has emptied. In no scene: you find it, or you don't.
+## and along the wall what he has emptied. At night your shoes stand by the clock (story/night.gd).
 
 const House := preload("res://scripts/house.gd")
 const X0 := -8.6
@@ -43,10 +43,13 @@ func build(house: Node3D) -> void:
 	h.rug(Vector3(-6.3, 0, 0.2), 2.6, 3.6, House.C_RED)
 	h.table(Vector3(-6.3, 0.75, 0.2), Vector3(1.1, 0.05, 2.5), House.C_DARKWOOD)
 	h.paint(House.C_WHITE) # the cloth, and how it hangs
-	h.box(Vector3(-6.3, 0.781, 0.2), Vector3(1.16, 0.012, 2.56), House.SOLID, "TableCloth")
+	var cloth: StaticBody3D = h.interactive(h.box(Vector3(-6.3, 0.781, 0.2), Vector3(1.16, 0.012, 2.56), House.SOLID, "TableCloth"))
+	cloth.set_meta("hide", "bed") # (under it there is room for a child)
+	cloth.set_meta("hide_down", 0.78)
 	for side in [-1, 1]:
-		h.box(Vector3(-6.3 + side * 0.576, 0.66, 0.2), Vector3(0.008, 0.24, 2.56), House.SOLID, "TableCloth")
-		h.box(Vector3(-6.3, 0.66, 0.2 + side * 1.276), Vector3(1.16, 0.24, 0.008), House.SOLID, "TableCloth")
+		for b: StaticBody3D in [h.box(Vector3(-6.3 + side * 0.576, 0.66, 0.2), Vector3(0.008, 0.24, 2.56), House.SOLID, "ClothSide"),
+				h.box(Vector3(-6.3, 0.66, 0.2 + side * 1.276), Vector3(1.16, 0.24, 0.008), House.SOLID, "ClothSide")]:
+			b.set_meta("hide_ref", cloth)
 	for z in [-0.6, 0.2, 1.0]:
 		h.chair(Vector3(-5.5, 0, z), 90, House.C_DARKWOOD)
 		h.chair(Vector3(-7.1, 0, z), -90, House.C_DARKWOOD)

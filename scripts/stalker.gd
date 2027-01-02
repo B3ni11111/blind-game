@@ -46,6 +46,7 @@ var state := PATROL
 var patrol: Array = []
 var first_wait := 0.0           # how long he stays at the first place before the first round
 var _patrol_i := 0
+var _there := Callable()          # what he does when he gets to a place he only wants to look at
 var _wait := 0.0
 
 var _map: RID
@@ -99,9 +100,20 @@ func hear(pos: Vector3, radius: float) -> bool:
 	# close by, on his own storey: he hurries
 	var close := at.distance_to(pos) < HUNT_DIST and absf(at.y - pos.y) < 1.5
 	npc.pace = PACE_HUNT if close else maxf(npc.pace, PACE_INVESTIGATE)
+	_there = Callable()
 	if _go_to(pos):
 		state = INVESTIGATE
 	heard.emit()
+	return true
+
+
+## Nothing there. But he knows this house: he goes and looks at `pos`, and does `there` when he gets to it.
+func look_into(pos: Vector3, there: Callable) -> bool:
+	if not enabled or not _go_to(pos):
+		return false
+	npc.pace = 1.0
+	state = INVESTIGATE
+	_there = there
 	return true
 
 
@@ -118,6 +130,7 @@ func can_hear(pos: Vector3, radius: float) -> bool:
 ## Start (or start again) walking this round, from place `first`, after `wait` seconds.
 func start_round(round: Array, wait: float, first := 0) -> void:
 	patrol = round
+	_there = Callable()
 	_patrol_i = first
 	_wait = wait
 	state = PATROL
@@ -158,6 +171,10 @@ func _on_arrived() -> void:
 			state = LISTEN
 			_listen = LISTEN_TIME
 			npc._pause = LISTEN_TIME + 0.2
+			if _there.is_valid():
+				var there := _there
+				_there = Callable()
+				there.call()
 		PATROL:
 			if not patrol.is_empty():
 				_wait = patrol[_patrol_i][1]

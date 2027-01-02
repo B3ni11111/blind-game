@@ -208,6 +208,8 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **E on a wardrobe gets you inside it; E on a bed gets you under it.** E again and you are out, where you stood before. (Four wardrobes, and every bed.)
 - Hidden, you can look and click, not move. You see only through the crack: an upright slit from a wardrobe, a low flat slit from under a bed.
 - **Hidden, he cannot find you**, even standing right next to you... **unless he hears a sound come from your hiding place.** Getting into a wardrobe is heard from 4 m, sliding under a bed from 2 m, and a click from inside from 5 m (muffled). If he heard it, he knows: he comes, opens it, and has you.
+- **He searches, once.** When he has heard something and found nothing, he goes to the nearest wardrobe (or the big table) and knocks on it, and listens. Keep still in there, and he goes.
+- **To get out you need two things:** his keys, which jingle, and your shoes, which stand by the tall clock. In any order.
 - So hide before he is close, and then be silent. Your heart will tell you how near he is.
 
 ## 12. The keys and the front door

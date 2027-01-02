@@ -22,6 +22,7 @@ func _at_night() -> void:
 		main.keys.reparent(main.house, true)
 	main.keys.global_position = KEYS_AT
 	main.keys.rotation = Vector3.ZERO
+	_his_shelf()
 	danny.foot_sound = "step_soft" # (he is dry, and in his socks)
 	ruth.foot_sound = "step_soft"
 	_click_t = 9.0
@@ -37,7 +38,7 @@ func _at_night() -> void:
 		return
 	if from == "dark":
 		main.had_keys = true
-	if not main.again and not from in ["keys", "dark"]:
+	if not main.again and not from in ["keys", "dark", "shoes", "knocks"]:
 		_under_the_board()
 		if not from in ["two", "board"]:
 			await _the_count()
@@ -50,6 +51,8 @@ func _at_night() -> void:
 		if main.had_keys: # (caught on the way out: from the moment you had them)
 			main.place_player(Vector3(13.2, 0.05, -3.5), Vector3(12.05, 0, -2.6), true)
 			main.house.toggle_door(main.house._doors["LaundryDoor"])
+	if from in ["shoes", "knocks"]: # (a test: you are down there already)
+		main.place_player(Vector3(-1.9, 0.05, 1.6), Vector3(-3.5, 0, -2.3), true)
 	main.release_player()
 	cinema.bars(false)
 	may_use = true
@@ -66,7 +69,7 @@ func _at_night() -> void:
 			voice.say("n_hums")
 			await _wait(6.0)
 			voice.say("n_jingle")
-		_goal("HIS KEYS     DOWNSTAIRS, ON THE WASHING MACHINE", func(): return _seen.has("keys"), 9.0)
+		_goal("HIS KEYS     ON THE WASHING MACHINE" + ("" if main.had_shoes else "          YOUR SHOES     BY THE TALL CLOCK"), func(): return _seen.has("keys"), 9.0)
 		if bot:
 			_bot_night()
 		await _until(func(): return _seen.has("keys"), 1.0e9)
@@ -76,9 +79,36 @@ func _at_night() -> void:
 	elif bot:
 		_bot_dark()
 	await _lights_out()
-	await _until(func(): return _seen.has("exit"), 1.0e9)
+	while true:
+		await _until(func(): return _seen.has("exit"), 1.0e9)
+		if main.had_shoes:
+			break
+		_seen.erase("exit")
+		voice.say("n_noshoes")
 	await _three_o_clock()
 	_night = ""
+
+
+## Your shoes, which he keeps "till morning": by the tall clock, in the room nobody eats in. He has cleaned
+## them. You find them by the slow ticking, and then by the polish. The keys or these first: as you like.
+const SHOES_AT := Vector3(-7.95, 0.0, 0.6)
+
+func _his_shelf() -> void:
+	if main.had_shoes or from == "three":
+		main.had_shoes = true
+		return
+	var shoes := _prop("YourShoes")
+	shoes.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), SHOES_AT)
+	shoes.set_meta("tell", "shoes")
+	main.sound_sight.add_smell([shoes], main.house.POLISH)
+	await _until(func(): return _seen.has("shoes"), 1.0e9)
+	main.had_shoes = true
+	shoes.remove_meta("tell")
+	main.sound_sight.stop_smelling([shoes])
+	_sfx("cloth", SHOES_AT, [shoes], 2.0)
+	await _shot("73b_your_shoes")
+	_put_away("YourShoes") # (on your feet: you are quiet in them all the same)
+	await voice.say("n_myshoes")
 
 
 ## She goes along the corridor to his room, and stays there with him until the front door opens.
@@ -122,6 +152,7 @@ func _lights_out() -> void:
 	main.stalker.enabled = false
 	father.nav_path = PackedVector3Array()
 	hum.stop()
+	_has_looked = false
 	_hush(0.6, 3.0)
 	_dread(-16.0, 7.0)
 	if main.again and main.stalker.state != 0 or father.global_position.y < -5.0:
@@ -166,7 +197,7 @@ func _lights_out() -> void:
 	await voice.say("n_off")
 	await _shot("32_dark")
 	if _night == "dark":
-		_goal("THE FRONT DOOR, IN THE LIVING ROOM" + ("     RIGHT CLICK: THROW HIS COIN" if main.coin else ""), func(): return _seen.has("exit"), 7.0)
+		_goal(("" if main.had_shoes else "YOUR SHOES, BY THE TALL CLOCK.     THEN ") + "THE FRONT DOOR" + ("     RIGHT CLICK: THROW HIS COIN" if main.coin else ""), func(): return _seen.has("exit"), 7.0)
 
 
 ## You clicked in the dark. If he is where the echo reached, there he is.
@@ -202,7 +233,7 @@ func _how_he_is() -> void:
 			"hum", "hunt":
 				warn = true
 				if main._hide:
-					text = "HIDDEN. WAIT UNTIL HE HAS GONE BY"
+					text = "HIDDEN. WAIT UNTIL HE HAS GONE BY" if not _has_looked else "HE IS LISTENING FOR YOU. DON'T MOVE"
 				elif main.stalker.enabled and main.stalker.state != 0:
 					text = "HE HEARD %s. STAND STILL" % _heard_what
 				elif _night == "hunt":
@@ -248,6 +279,7 @@ func he_heard() -> void:
 	if not _night in ["hum", "hunt"]:
 		return
 	hum.stop()
+	_has_looked = false
 	if not _stopped_once and _night == "hum":
 		_stopped_once = true
 		voice.say("n_stopped")
@@ -260,10 +292,50 @@ func he_heard() -> void:
 func he_gave_up() -> void:
 	if not _night in ["hum", "hunt"]:
 		return
+	if not _has_looked and _looks_where_one_hides():
+		return
 	if randf() < 0.6:
 		await voice.say("f_pipes")
 	if _night in ["hum", "hunt"] and main.stalker.state == 0 and main._ending == "":
 		hum.play()
+
+
+var _has_looked := false
+
+## Before he goes back to his round he tries the nearest place where a child would hide, and knocks on it.
+## Whoever is in there and keeps still is not found. Whoever moves, is.
+func _looks_where_one_hides() -> bool:
+	var at: Vector3 = father.global_position
+	var best: Node3D = null
+	var near := 5.5
+	for n: Node3D in get_tree().get_nodes_in_group("interactive"):
+		if not (String(n.name).contains("Wardrobe") or n.name == "TableCloth") or not n.has_meta("hide"):
+			continue
+		var d := Vector2(n.global_position.x - at.x, n.global_position.z - at.z).length()
+		if absf(n.global_position.y - at.y) < 1.5 and d < near and main.house.room_at(n.global_position) == main.house.room_at(at + Vector3(0, 0.3, 0)):
+			near = d
+			best = n
+	if best == null:
+		return false
+	var table := best.name == "TableCloth"
+	var front := best.global_position + (Vector3(0, 0, 1.28) if table else best.global_basis.z * 0.3)
+	var out := (front - best.global_position).normalized()
+	var stands := front + out * 0.42
+	stands.y = at.y
+	_has_looked = main.stalker.look_into(stands, _knocks_on.bind(best, front + Vector3(0, 0.0 if table else 0.2, 0)))
+	return _has_looked
+
+
+func _knocks_on(what: Node3D, at: Vector3) -> void:
+	_face(father, what.global_position)
+	await _wait(0.6)
+	if not _night in ["hum", "hunt"] or main._ending != "" or main.stalker.state != main.stalker.LISTEN:
+		return
+	await _raps(father, 2, at, "knock", [what], 2.0)
+	_shot("75c_he_knocks_on_it")
+	if main._hide == what: # (you are in it. He has his ear on the wood)
+		main._shock = maxf(main._shock, 0.6)
+		_sting("sting_soft", -2.0)
 
 
 ## The keys lie on the running washing machine and jingle: that is how you find them.
@@ -277,6 +349,21 @@ func _keys_jingle(delta: float) -> void:
 
 
 func _bot_night() -> void:
+	if from == "knocks": # (a test: you are in the wardrobe, and he has heard something in that room)
+		await _bot_go(Vector3(3.45, 0, -1.6))
+		await _look(Vector3(3.45, 1.1, -2.35), 0.3)
+		_press(KEY_E)
+		await _wait(1.5)
+		_put(father, Vector3(2.4, 0, 0.6), Vector3(0, 0, 0))
+		main.stalker.start_round(NIGHT_ROUND, 30.0)
+		main.stalker.hear(Vector3(1.0, 0, 1.0), 60.0)
+		for i in 9:
+			await _wait(1.5)
+			print("bot: hidden ", main._hide != null, ", he is at ", father.global_position.snappedf(0.01), " state ", main.stalker.state, " looked ", _has_looked, " ending [", main._ending, "]")
+		return
+	if from == "shoes":
+		await _bot_shoes()
+		print("bot: shoes ", main.had_shoes)
 	await _bot_go(Vector3(13.6, 0, -3.3))
 	await _look(KEYS_AT, 0.4)
 	_press(KEY_E)
@@ -608,6 +695,7 @@ func _the_hollow_board() -> void:
 	await voice.say("r_eyes")
 	await voice.say("r_walk")
 	await voice.say("r_clicks")
+	await voice.say("r_yours")
 	await voice.say("r_go")
 	_ruth_fetches_danny()
 
@@ -898,6 +986,21 @@ func _bot_dark() -> void:
 	print("bot: hunted, state=%d, %.1f m away" % [main.stalker.state, father.global_position.distance_to(main.player.global_position)])
 	_click_t = 0.6
 	await _wait(2.25)
+	await _bot_shoes()
 	await _bot_go(Vector3(-2.0, 0, 2.3))
 	await _look(Vector3(-2.0, 1.1, 3.1), 0.3)
 	_press(KEY_E)
+
+
+func _bot_shoes() -> void:
+	if main.had_shoes:
+		return
+	await _bot_go(Vector3(-3.5, 0, -2.3))
+	if not main.house._doors["DiningDoor"].get_meta("open"):
+		await _look(main.house._doors["DiningDoor"].global_position, 0.3)
+		_press(KEY_E)
+		await _wait(1.0)
+	await _bot_go(Vector3(-7.6, 0, 1.35))
+	await _look(SHOES_AT + Vector3(0, 0.05, 0), 0.3)
+	_press(KEY_E)
+	await _wait(1.0)
