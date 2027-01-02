@@ -28,6 +28,7 @@ const Voice := preload("res://scripts/voice.gd")
 const Story := preload("res://scripts/story.gd")
 const Caught := preload("res://scripts/caught.gd")
 const Settings := preload("res://scripts/settings.gd")
+const Rhythm := preload("res://scripts/rhythm.gd")
 const Pause := preload("res://scripts/pause.gd")
 
 const GRAB_RANGE := 2.0
@@ -392,11 +393,10 @@ func _enter_hide(spot: Node3D) -> void:
 	var c := spot.global_position
 	var to := Vector3(c.x, c.y - (0.35 if bed else 1.0) + 0.02, c.z)
 	var out := _hide_back - to
-	player.rotation.y = atan2(-out.x, -out.z) # face the way you came: the way out
-	player.camera.rotation.x = 0.0
+	_turns_to(Vector2(atan2(-out.x, -out.z), 0.0), 0.55) # face the way you came: the way out
 	_hide_mask.set_shader_parameter("mode", 1 if bed else 0)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	tw.tween_property(player, "global_position", to, 0.5)
+	player.steps_to(to, 0.5, true)
 	tw.tween_property(player, "eye_height", 0.17 if bed else Player.EYE_HEIGHT, 0.5)
 	tw.tween_method(func(v: float): _hide_mask.set_shader_parameter("amount", v), 0.0, 1.0, 0.5)
 	tw.chain().tween_callback(func(): _hide_busy = false)
@@ -410,6 +410,19 @@ func _enter_hide(spot: Node3D) -> void:
 		print("hidden in ", spot.name)
 
 
+## Your head, and you with it, turn there (yaw, pitch). What your mouse does meanwhile comes on top.
+func _turns_to(to: Vector2, seconds: float) -> void:
+	var by := Vector2(angle_difference(player.rotation.y, to.x), to.y - player.camera.rotation.x)
+	var done := [0.0]
+	var cut: int = player.cuts
+	create_tween().tween_method(func(k: float):
+		var now := Rhythm.head_turn(k, by.x * float(Settings.now.shake))
+		if player.cuts == cut:
+			player.rotation.y += by.x * (now - done[0])
+			player.camera.rotation.x = clampf(player.camera.rotation.x + by.y * (now - done[0]), deg_to_rad(-85), deg_to_rad(85))
+		done[0] = now, 0.0, 1.0, seconds)
+
+
 func _leave_hide() -> void:
 	if _hide_busy or _ending != "" or (story and not story.may_leave_hide):
 		return
@@ -418,7 +431,7 @@ func _leave_hide() -> void:
 	_hide_sound(bed)
 	_noise(_hide.global_position, 2.0 if bed else 4.0)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	tw.tween_property(player, "global_position", _hide_back, 0.5)
+	player.steps_to(_hide_back, 0.5, true)
 	tw.tween_property(player, "eye_height", Player.EYE_HEIGHT, 0.5)
 	tw.tween_method(func(v: float): _hide_mask.set_shader_parameter("amount", v), 1.0, 0.0, 0.5)
 	tw.chain().tween_callback(func():
@@ -849,6 +862,8 @@ func _on_step(pos: Vector3, right: bool, who: Npc) -> void:
 	var seen := law.happen(who.peg_sound if peg else who.foot_sound, pos + Vector3(0, 0.03, 0), {"floor": true, "tint": tint,
 		"ring": "hard" if peg else "soft", "db": (who.peg_db if peg else who.foot_db) + linear_to_db(who.step_scale * who.soft)})
 	who.figure.flash_leg(right, seen, tint)
+	if peg and who.drags: # (he did not lift it, this time)
+		law.happen("step_drag", pos + Vector3(0, 0.03, 0), {"floor": true, "tint": tint, "db": 2.0 + linear_to_db(who.step_scale * who.soft)})
 	for n: Node3D in get_tree().get_nodes_in_group("grabbable"): # (what lies there gets a kick)
 		if n.is_visible_in_tree() and absf(n.global_position.y - pos.y) < 0.1 and Vector2(n.global_position.x - pos.x, n.global_position.z - pos.z).length() < 0.14:
 			_gives_way(n, pos, -who.global_basis.z.normalized(), 1.3 * who.speed * who.pace, false)
@@ -887,6 +902,7 @@ func _build_audio() -> void:
 	player.bumped.connect(_on_bump)
 	player.pushed.connect(_on_pushed)
 	law.hit_somebody.connect(_on_hit_somebody)
+	law.startled.connect(func(at: Vector3, how: float): player.head.starts(player.global_basis.inverse() * (at - player.camera.global_position), how))
 
 	click_player = AudioStreamPlayer.new()
 	click_player.stream = load("res://audio/tongue_click.wav")

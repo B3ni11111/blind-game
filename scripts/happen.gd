@@ -42,6 +42,9 @@ const KINDS := {
 	"drop": [-19.0, 1.0, 0.6],
 }
 
+## Something loud, and not you: your head starts towards it (head.gd).
+signal startled(at: Vector3, how: float)
+
 var sound_sight: SoundSight
 var live: Control
 var his_ears := Callable()       # (where, how far it carries): stalker.gd
@@ -96,6 +99,8 @@ func happen(kind: String, at: Vector3, how := {}) -> float:
 	var tint: Color = how.get("tint", Color.WHITE)
 	if how.has("ring"):
 		live.add_ripple(at, how.ring == "hard", tint, maxf(seen, 0.3 if on_floor and occ > 0.01 else 0.0))
+	if db >= 2.0 and k[2] >= 2.2 and seen > 0.4 and not how.has("noise") and not kind.begins_with("step"):
+		startled.emit(at, seen * clampf(0.5 + db * 0.07, 0.5, 1.0))
 	if seen > 0.02:
 		var light := [0.0, at, k[2]]
 		sound_sight.events.append(light)

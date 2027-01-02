@@ -59,10 +59,10 @@ func _draw_prints() -> void:
 			_draw_world_dot(f.pos + turn * Vector3(q[0] * 1.15 * f.side, 0, q[1] * 1.15), clampf(5.2 / maxf(far, 0.8), 1.1, 3.4), a, f.tint)
 
 
-## A drop of water falling from `from` to `to` (it lands after `time` seconds): the drop on its
-## way down, then a small crown and one thin ring where it meets the floor.
-func add_drop(from: Vector3, to: Vector3, time: float) -> void:
-	_drops.append({"from": from, "to": to, "time": time, "t": -0.35})
+## A drop of water that falls from `from` to `to`, as long as that takes: the drop on its way down,
+## then a small crown and one thin ring where it meets the floor. `hangs`: so long before it lets go (s).
+func add_drop(from: Vector3, to: Vector3, hangs := 0.35) -> void:
+	_drops.append({"from": from, "to": to, "time": sqrt(maxf(from.y - to.y, 0.02) / 4.9), "t": -hangs})
 
 
 ## One of the many that are a stream: from a bottle, into a glass.

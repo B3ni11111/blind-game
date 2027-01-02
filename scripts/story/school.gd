@@ -362,12 +362,16 @@ func _rolls() -> void:
 	off.tween_property(ball, "global_position", a, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	off.tween_property(ball, "rotation:z", -0.34 / 0.12, 0.7).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await off.finished
-	for hop in [[Vector3(70.95, 0, -4.2), 0.42, 0.0], [Vector3(71.15, 0, -4.1), 0.34, 0.22], [Vector3(71.25, 0, -4.05), 0.22, 0.08]]:
+	for hop in [[Vector3(70.95, 0, -4.2), 3.0, 0.0], [Vector3(71.15, 0, -4.1), 1.5, 0.22], [Vector3(71.25, 0, -4.05), -1.0, 0.08]]:
 		var from_: Vector3 = a
+		var high: float = hop[2]
 		var tw := create_tween()
-		tw.tween_method(func(k: float): ball.global_position = from_.lerp(hop[0], k) + Vector3(0, float(hop[2]) * 4.0 * k * (1.0 - k), 0), 0.0, 1.0, hop[1]).set_ease(Tween.EASE_IN)
+		tw.tween_method(func(k: float):
+			var on := from_.lerp(hop[0], k)
+			on.y = on.y + high * 4.0 * k * (1.0 - k) if high > 0.0 else lerpf(from_.y, hop[0].y, k * k)
+			ball.global_position = on, 0.0, 1.0, Rhythm.leaps(high) if high > 0.0 else Rhythm.falls(from_.y - hop[0].y))
 		await tw.finished
-		_sfx("land_ball", ball.global_position, [ball], 3.0 - 12.0 * (0.42 - float(hop[1])))
+		_sfx("land_ball", ball.global_position, [ball], hop[1])
 		a = hop[0]
 	_look(a, 0.7)
 	var roll := create_tween().set_parallel()
@@ -656,7 +660,7 @@ func _they_take_his_bag(store: StaticBody3D, bag: Node3D) -> void:
 	_after(tom, func(): return tom.nav_path.is_empty(), 5.0)
 	main.house.toggle_door(store)
 	get_tree().create_timer(0.7, false).timeout.connect(func(): voice.say("d_giveit"))
-	await _walk(tom, [Vector3(69.5, 0, -0.35), Vector3(71.4, 0, -0.75)], 2.3)
+	await _walk(tom, [Vector3(69.5, 0, -0.3), Vector3(70.9, 0, -0.25), Vector3(71.4, 0, -0.7)], 2.3) # (round the open door)
 	_face(tom, Vector3(72.0, 0, -5.0))
 	_walk(danny, [Vector3(69.0, 0, -0.1), Vector3(70.5, 0, -0.4)], 2.0)
 	tom.hold_at[true] = [tom.global_position + Vector3(-0.35, 0.75, 0.3), {"t": 0.3}] # he swings it back, and lets go
@@ -665,9 +669,9 @@ func _they_take_his_bag(store: StaticBody3D, bag: Node3D) -> void:
 	await _wait(0.2)
 	tom.let_go(bag)
 	tom.hold_at = {}
-	await _flies(bag, School.BAG + Vector3(-0.7, 0.12, 0.6), 0.55, 0.35, Vector3(1.2, 2.2, 0.0))
+	await _flies(bag, School.BAG + Vector3(-0.7, 0.12, 0.6), 0.35, Vector3(1.2, 2.2, 0.0))
 	_sfx("land_soft", bag.global_position, [bag], 8.0)
-	await _flies(bag, School.BAG, 0.28, 0.06, Vector3(0, deg_to_rad(24.0), 0))
+	await _flies(bag, School.BAG, 0.06, Vector3(0, deg_to_rad(24.0), 0))
 	_sfx("bump", School.BAG + Vector3(0, 0.2, 0), [bag], 8.0)
 	await _shot("01i_fetch")
 	_bag_to(School.BAG)

@@ -208,8 +208,8 @@ func _let_go(d: Dictionary) -> void:
 	if hit.is_empty():
 		return
 	var time := sqrt(2.0 * maxf(from.y - hit.position.y, 0.02) / GRAVITY)
-	_falling.append({"from": from, "floor": hit.position, "t": 0.0, "time": time, "db": d.db})
-	live.add_drop(from, hit.position, time)
+	_falling.append({"from": from, "floor": hit.position, "t": -0.35, "time": time, "db": d.db})
+	live.add_drop(from, hit.position)
 	var seen := clampf(1.2 - dist / 5.0, 0.0, 1.0)
 	sound_sight.flash(d.parts, 2.4 * seen, Color(0.7, 0.82, 1.0)) # the small bit it hangs from
 	var toward := (player.global_position + Vector3(0, 1.2, 0) - from).normalized()

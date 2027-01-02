@@ -1,7 +1,8 @@
 extends RefCounted
 ## How arms move: everybody's, always the same way, because it is how people do it.
 ## Whoever wants a hand somewhere says so, every frame (`want`). Nobody says how it gets there:
-##  - It starts slowly, is fastest halfway and arrives slowly (the least jerk there can be). If the
+##  - It is a throw and a correction: most of the way in one go, fastest before the middle of it, then
+##    almost nothing for a moment, and the last bit slowly. No two of them take the same time. If the
 ##    place moves, or something else is wanted in the middle of it, the way bends from where the hand
 ##    is, as fast as it is going: it never jumps and never stops dead.
 ##  - Far takes longer than near, but not by much. The way is never quite straight.
@@ -26,6 +27,7 @@ const GRIPS := {
 	"pinch": [0.85, 0.75, 1.05, 1.0, 1.15, 0.35, 0.25, 0.3, 0.0],
 	"edge": [0.95, -0.05, 1.0, -0.05, 1.2, 0.05, 0.15, 0.3, 0.0], # a flat thing, by its edge
 }
+const Rhythm := preload("res://scripts/rhythm.gd")
 const NOTHING := {}
 const FAR := 0.93                # how much of its length an arm uses before the back helps
 
@@ -56,6 +58,9 @@ class Arm:
 	var goal_v := Vector3.ZERO
 	var left := 0.0                # seconds of this movement that are left, and all of it
 	var whole := 1.0
+	var after := 0.0               # so much of it is for the correction; until then it goes...
+	var miss := Vector3.ZERO       # ...to here, beside the place
+	var turn := 1.0                # (at this part of the time the correction begins)
 	var bow := Vector3.ZERO        # how far round it goes
 	var off := Vector3.ZERO
 	var off_v := Vector3.ZERO
@@ -81,6 +86,8 @@ var size := 1.0                  # of the hand
 var r := Arm.new()
 var l := Arm.new()
 var _cut := true                 # a cut: whatever is wanted, it is there already
+var rhythm: Rhythm
+var _lean_to := Vector3.ZERO     # (the chest is the last to go)
 var _lean := Vector3.ZERO        # what the back adds: forward, turned, sideways
 var _low := 0.0                  # ...and the knees
 var _t := randf() * 100.0
@@ -89,6 +96,7 @@ var _t := randf() * 100.0
 func setup(person: Node3D, hand_size: float) -> void:
 	who = person
 	size = hand_size
+	rhythm = Rhythm.new("hands %s %s" % [person.who, person.look])
 	for m: Arm in [r, l]:
 		m.right = m == r
 		m.s = 1.0 if m.right else -1.0
@@ -204,8 +212,10 @@ func brace(delta: float) -> void:
 				add.x = maxf(add.x, -way.y * k)
 				add.y += m.s * k * 0.55 * maxf(-way.y, 0.0)
 				add.z -= way.x * k * 0.7
-	var e := 1.0 if _cut else 1.0 - exp(-delta * 6.5)
-	_lean = _lean.lerp(add, e)
+	var e := 1.0 if _cut else 1.0 - exp(-delta * 11.0)
+	_lean_to = _lean_to.lerp(add, e)
+	_lean = _lean.lerp(_lean_to, e)
+	e = 1.0 if _cut else 1.0 - exp(-delta * 6.5)
 	_low = lerpf(_low, low, e)
 	who.spine.rotation += Vector3(-_lean.x, _lean.y, _lean.z)
 	if _low > 0.004:
@@ -298,9 +308,14 @@ func _set_out(m: Arm, goal: Vector3, how: Dictionary, led: bool, inv: Transform3
 	var far := way.length()
 	var t: float = (0.24 + 0.6 * sqrt(far)) * tempo / maxf(who.quick, 0.1) * (1.0 if led else 1.2)
 	if how.has("t"):
-		t = maxf(float(how.t), t * 0.4) # (nobody is faster than that)
+		var given := float(how.t) # (a scene counts on it: it may be a little early, but never late)
+		if given >= 0.25:
+			given *= clampf(0.95 + 0.04 * rhythm.next("reach", 0.3), 0.88, 1.0)
+		t = maxf(given, t * 0.4) # (nobody is faster than that)
 	elif m.left > 0.0:
 		t = maxf(m.left, t * 0.8)
+	else:
+		t *= 1.0 + 0.08 * rhythm.next("reach", 0.3)
 	var edge := Vector3.ZERO # (there is a table in between: over its edge)
 	if not _cut:
 		edge = inv.basis * who.clear.way_round(m, space() * m.p, space() * goal)
@@ -309,6 +324,13 @@ func _set_out(m: Arm, goal: Vector3, how: Dictionary, led: bool, inv: Transform3
 	m.left = t
 	m.whole = t
 	m.blow = way.normalized() * float(how.get("hard", 0.0))
+	m.after = 0.0
+	m.miss = Vector3.ZERO
+	if led and not _cut and far > 0.07 and t >= 0.28 and m.blow == Vector3.ZERO and not how.get("glue", false):
+		m.after = t * clampf(0.36 + 0.03 * rhythm.next("correct", 0.3), 0.3, 0.42)
+		m.turn = 1.0 - m.after / t
+		var beside := way.cross(Vector3.UP).limit_length(1.0) * 0.022 * rhythm.next("beside", 0.3) * minf(far * 3.0, 1.0)
+		m.miss = beside - way * clampf(0.125 + 0.015 * rhythm.next("short", 0.3), 0.1, 0.15)
 	# round the body, not through it
 	var mid: Vector3 = (m.p + goal) * 0.5 - inv * who.chest.global_position
 	mid -= way * (mid.dot(way) / maxf(way.length_squared(), 1.0e-5))
@@ -326,8 +348,15 @@ func _go_on(m: Arm, dt: float) -> void:
 		m.off_v = Vector3.ZERO
 		return
 	var t := m.left
-	var ahead := m.goal + m.goal_v * minf(t, 0.35) - m.p # (where it will be by then)
+	var goal := m.goal
 	var vf := m.goal_v + m.blow
+	if m.left - m.after <= dt: # (as good as there: now the last bit)
+		m.after = 0.0
+	if m.after > 0.0:
+		t = m.left - m.after
+		goal += m.miss
+		vf -= m.miss * (0.35 / m.after) # (it never stops quite dead)
+	var ahead := goal + m.goal_v * minf(t, 0.35) - m.p # (where it will be by then)
 	var t2 := t * t
 	var c3 := (20.0 * ahead - (8.0 * vf + 12.0 * m.v) * t - 3.0 * m.acc * t2) / (2.0 * t2 * t)
 	var c4 := (-30.0 * ahead + (14.0 * vf + 16.0 * m.v) * t + 3.0 * m.acc * t2) / (2.0 * t2 * t2)
@@ -338,7 +367,14 @@ func _go_on(m: Arm, dt: float) -> void:
 	m.acc += c3 * (6.0 * dt) + c4 * (12.0 * d2) + c5 * (20.0 * d2 * dt)
 	m.left -= dt
 	var was := m.off
-	var k := sin(PI * (1.0 - m.left / m.whole))
+	var done := 1.0 - m.left / m.whole
+	if m.miss != Vector3.ZERO: # (the top of the bow belongs in the middle of the way, and not of the time)
+		if done < m.turn:
+			done /= m.turn
+			done -= 0.28 * done * done * done
+		else:
+			done = 0.72 + 0.28 * pow((done - m.turn) / (1.0 - m.turn), 1.25)
+	var k := sin(PI * done)
 	m.off = m.bow * (k * k)
 	m.off_v = (m.off - was) / dt
 

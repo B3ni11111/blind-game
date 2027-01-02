@@ -198,12 +198,12 @@ func _shift(delta: float, sitting: bool) -> void:
 		_sway_from = _sway
 		_sway_to = far * (1.0 if _sway <= 0.0 else -1.0)
 		_sway_t = 0.0
-		_sway_time = randf_range(1.0, 1.7)
+		_sway_time = randf_range(0.8, 1.7)
 		if p.look == "father":
 			_sound(["chair_creak", randf_range(-8.0, -2.0), "seat"] if sitting else ["creak", randf_range(-8.0, -2.0), "floor"])
 	if _sway_t < 1.0:
 		_sway_t = minf(1.0, _sway_t + delta / _sway_time)
-		_sway = lerpf(_sway_from, _sway_to, smoothstep(0.0, 1.0, _sway_t))
+		_sway = lerpf(_sway_from, _sway_to, p.Rhythm.quick(_sway_t))
 
 
 ## How far the jaw is open by itself (npc.gd adds the talking).
@@ -260,6 +260,10 @@ func _begin(s: Dictionary) -> void:
 	_mouth_from = mouth
 	_mouth_to = float(s.get("mouth", 0.0))
 	_lean_from = lean
+	# the eyes go first and the hand after them; and two hands never set out at the same moment
+	var late: float = p.rhythm.between(0.05, 0.13) if s.has("look") and float(s.t) >= 0.5 else 0.0
+	var second: float = p.rhythm.between(0.02, 0.08) if s.has("r") and s.has("l") and float(s.t) >= 0.4 else 0.0
+	var after_it: bool = p.rhythm.between(0.0, 1.0) < 0.5 # (the right one)
 	for right in [true, false]:
 		var key := "r" if right else "l"
 		if not s.has(key):
@@ -268,8 +272,13 @@ func _begin(s: Dictionary) -> void:
 		var first := {"new": true, "arc": float(s.get("arc", 0.0))}
 		if not s.get("easy", false):
 			first["t"] = float(s.t)
+		var wait: float = late + (second if right == after_it else 0.0)
 		if not right and s.has("lag"):
 			_soon[right] = [float(s.lag), there, first]
+		elif wait > 0.0:
+			if first.has("t"):
+				first.t -= wait
+			_soon[right] = [wait, there, first]
 		else:
 			_soon.erase(right)
 			_to[right] = there

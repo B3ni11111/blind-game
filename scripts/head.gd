@@ -5,7 +5,9 @@ extends RefCounted
 ##    as eyes do: the picture sways around it instead of jumping.
 ##  - running: lowest in the middle of a step, highest in the air, and every heel goes right through you.
 ##  - it takes a moment until all of you is on its way, and you swing on when you stop.
-##  - standing, you breathe, and nobody stands quite still. After running you breathe hard.
+##  - standing, you breathe, and nobody holds a head quite still: it drifts, never twice the same way
+##    (less than 0.6 degrees). After running you breathe hard.
+##  - a loud noise: a small start towards it (`starts`), and back.
 ##  - on the stairs every step lifts you, or lets you down.
 ## It is worked out in the same small steps of time as your body (player.gd), and shown somewhere between
 ## the last two of them: the same walk on every screen. All of it goes with "Shaking" in the settings.
@@ -13,6 +15,8 @@ extends RefCounted
 
 const NECK := Vector3(0, 0.07, -0.065)  # your eyes, from what your head turns on
 const FOCUS := 2.4                      # m
+const Rhythm := preload("res://scripts/rhythm.gd")
+const HELD := 0.0065                    # rad: how far it drifts while you hold it still
 const MOST := 0.05                      # how far you swing (m): your eyes never leave your body
 
 var at := Vector3.ZERO                  # where your eyes are, from where a statue has them (your space)
@@ -28,14 +32,17 @@ var _jolt_v := 0.0
 var _lean := 0.0
 var _climb := 0.0
 var _air := 0.0
-var _t := 0.0
+var _start := Vector2.ZERO              # (pitch, yaw) a noise, and your head is half way there
+var _start_v := Vector2.ZERO
 var _uneven := 1.0                      # this step
 var _aside := 1.0
-var _dice := RandomNumberGenerator.new()
+var rhythm := Rhythm.new("you")
+var _drift := []                        # pitch, yaw, roll; and where you stand: aside, ahead
 
 
 func _init() -> void:
-	_dice.seed = 7
+	for slow in [1.25, 1.5, 1.9, 1.6, 1.8]:
+		_drift.append(Rhythm.Drift.new(rhythm, slow))
 
 
 ## Somewhere else from one moment to the next: you stand there.
@@ -45,18 +52,29 @@ func rests() -> void:
 	_jolt = 0.0
 	_jolt_v = 0.0
 	_lean = 0.0
+	_start = Vector2.ZERO
+	_start_v = Vector2.ZERO
 
 
 ## A heel comes down.
 func heel(running: bool, how := 1.0) -> void:
 	_jolt_v -= (0.27 if running else 0.085) * how * _uneven
-	_uneven = _dice.randf_range(0.8, 1.15)
-	_aside = _dice.randf_range(0.75, 1.2)
+	_uneven = 0.97 + 0.11 * rhythm.next("heel")
+	_aside = 0.98 + 0.16 * rhythm.next("aside", 0.6)
 
 
 ## Something goes through the floor, or through you (1: as bad as it gets).
 func jolt(how: float) -> void:
 	_jolt_v = minf(_jolt_v, -0.55 * how)
+
+
+## Something loud, over there (your space): `how` 0..1.
+func starts(way: Vector3, how: float) -> void:
+	if _start.length() + _start_v.length() * 0.05 > 0.012: # (one at a time)
+		return
+	var yaw := clampf(atan2(-way.x, -way.z), -1.0, 1.0)
+	var pitch := clampf(atan2(way.y, Vector2(way.x, way.z).length()), -0.6, 0.6)
+	_start_v = Vector2(pitch * 0.6 + 0.12, yaw) * 1.1 * how
 
 
 ## `v`: how you go, `was`: how you went a moment ago (your space). `phase`: the steps you have taken.
@@ -65,7 +83,6 @@ func jolt(how: float) -> void:
 func step(dt: float, v: Vector3, was: Vector3, phase: float, w: float, turn: float, climb: float, stride: float, calm: float) -> void:
 	_at_was = at
 	_tilt_was = tilt
-	_t += dt
 	w = smoothstep(0.0, 1.0, w)
 	var fast := Vector2(v.x, v.z).length()
 	var run := smoothstep(1.75, 2.9, fast)
@@ -90,6 +107,8 @@ func step(dt: float, v: Vector3, was: Vector3, phase: float, w: float, turn: flo
 		_sag = (_sag + _sag_v * h).limit_length(MOST)
 		_jolt_v += (-_jolt * 980.0 - _jolt_v * 21.0) * h
 		_jolt += _jolt_v * h
+		_start_v += (-_start * 90.0 - _start_v * 15.0) * h
+		_start += _start_v * h
 	_lean = lerpf(_lean, clampf(turn * (0.004 + 0.0055 * fast), -0.04, 0.04), 1.0 - exp(-dt * 6.0))
 
 	# your breath, and that nobody stands quite still
@@ -98,13 +117,14 @@ func step(dt: float, v: Vector3, was: Vector3, phase: float, w: float, turn: flo
 	var breath := sin(_air + 0.45 * sin(_air)) * calm
 	var deep := lerpf(0.0018, 0.0085, puff)
 	var idle := (1.0 - w) * calm
-	var stands := Vector3(0.0028 * sin(_t * 0.71) + 0.0015 * sin(_t * 1.93 + 1.0), 0.0, 0.0022 * sin(_t * 0.53 + 2.0) + 0.0013 * sin(_t * 1.61)) * idle
+	var held := _drift.map(func(d): return d.step(dt))
+	var stands := Vector3(0.0042 * held[3], 0.0, 0.0035 * held[4]) * idle
 
 	at = gait + _sag + stands + Vector3(0.0, _jolt + breath * deep, breath * deep * 0.35)
 	tilt = Vector3(
-		-(gait.y + 0.017 * w) / FOCUS + _sag.z * 0.2 + _jolt * 1.3 + breath * lerpf(0.0007, 0.0045, puff),
-		gait.x / FOCUS,
-		_lean - gait.x * 0.25 - _sag.x * 0.3 + 0.0013 * sin(_t * 0.62 + 0.5) * idle)
+		-(gait.y + 0.017 * w) / FOCUS + _sag.z * 0.2 + _jolt * 1.3 + breath * lerpf(0.0007, 0.0045, puff) + HELD * held[0] * idle + _start.x,
+		gait.x / FOCUS + HELD * held[1] * idle + _start.y,
+		_lean - gait.x * 0.25 - _sag.x * 0.3 + HELD * 0.6 * held[2] * idle - _start.y * 0.3)
 
 
 ## The same, `f` of the way from the last but one of those steps to the last.

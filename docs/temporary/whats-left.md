@@ -3,14 +3,14 @@
 ## Where it stands
 
 - Everything is on `main`. All twelve chapters can be played from beginning to end. `play.bat` always brings the newest version that loads; the menu shows which, bottom right.
-- Just finished: "make it feel real", round one (`realism.md`, second part). Before that: the song and the trance, the letters, the axe and the fire, the road, the smoke, the state of mind in the picture.
+- Just finished: "make it feel real", round two: gravity, an uneven rhythm, a camera that is a head (`realism.md`, first part). Not yet felt by the user: what is too much or too little is one number each (the table there). Before that: round one. Before that: the song and the trance, the letters, the axe and the fire, the road, the smoke, the state of mind in the picture.
 
 ## The pieces, in this order
 
 Each one is a conversation of its own: read this page, the note and the code it names, and no more. Finished means: built, `node tools/check.mjs` once, this page up to date, pushed, and the user told in a few words where in the game to look.
 
-1. **Movement, round two (next).** Gravity, an uneven rhythm, a camera that is somebody's head. The plan: `realism.md`, first part. Nothing of it is in the code yet.
-2. **A bigger house.** It feels cheap. More rooms and more space, a real wardrobe with doors, a better garden and school; the scenes keep their places. A sound and a smell of its own for every room, so that you know where you are; things that say who lives there. (`house*.gd`, `props.gd`; afterwards `check_placement.gd`, `check_acoustics.gd` and the fps.)
+1. **Movement, round two: done** 2027-01-02, but for what the user says after playing.
+2. **A bigger house (next).** It feels cheap. More rooms and more space, a real wardrobe with doors, a better garden and school; the scenes keep their places. A sound and a smell of its own for every room, so that you know where you are; things that say who lives there. (`house*.gd`, `props.gd`; afterwards `check_placement.gd`, `check_acoustics.gd` and the fps.)
 3. **The night (8).** Longer, and it answers to you: one clear task in a house that is strange to us, a few things to find to get out (his keys, your shoes, which he keeps "till morning"), places to hide, and he acts on what he heard. Like "Granny", but much simpler: begin with a small version that works. The father of the free hunt (`stalker.gd`) already listens and searches.
 4. **Taste at supper (4).** Half built: `taste-at-supper.md`. The designer likes the orange that bursts into its tree (`docs/art`); it need not be tied to the bite.
 5. **Story and text.** Why do we come to kill him? A few short words that tell who each of them is. Does somebody who plays it for the first time understand everything? All lines in the order of the story, to go over with the user.

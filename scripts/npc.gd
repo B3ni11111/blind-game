@@ -26,6 +26,7 @@ const Held := preload("res://scripts/held.gd")
 const Skirt := preload("res://scripts/skirt.gd")
 const Clear := preload("res://scripts/clear.gd")
 const Weight := preload("res://scripts/weight.gd")
+const Rhythm := preload("res://scripts/rhythm.gd")
 
 # --- who this is (set with setup() before adding to the tree) ---
 var who := "person"
@@ -65,9 +66,19 @@ var backwards := false       # away from somebody, without taking your eyes off 
 var quick := 1.0             # how fast the hands get to where `hold_at` wants them
 var _glance: Node3D = null    # ...and who made a noise just now: that comes first, for a moment
 var _glance_t := 0.0
+var rhythm: Rhythm       # no two steps, and no two looks, are alike
+var step_long := 1.0     # this step: how long it takes (and so how far it goes)
+var step_short := 1.0    # ...shorter ones, before they turn a sharp corner
+var _faster := 1.0       # how fast they go, for these few steps
+var _swing_to := Vector2.ONE # how far the arms swing (left, right)
+var _swing_k := Vector2.ONE
+var _bob_to := 1.0
+var _bob_k := 1.0
+var drags := false       # the peg is not lifted, this time
 var _gaze := Vector2.ZERO # where the face is turned (pitch, yaw), and how much of it is on
 var _gaze_k := 0.0
 var _lively := 0.0       # the head moves with the words
+var _nods := []
 
 ## A route to follow instead of the patrol waypoints (the stalker sets it). Empty: patrol.
 var nav_path := PackedVector3Array()
@@ -134,6 +145,8 @@ func setup(cfg: Dictionary) -> void:
 
 
 func _ready() -> void:
+	rhythm = Rhythm.new(String(name) + look)
+	_nods = [Rhythm.Drift.new(rhythm, 0.42), Rhythm.Drift.new(rhythm, 0.6), Rhythm.Drift.new(rhythm, 0.75)]
 	if not waypoints.is_empty():
 		position = waypoints[0]
 	_build_skeleton()
@@ -286,9 +299,11 @@ var _was: Array[Transform3D] = []
 var _gap := []                   # what every joint had still to turn and to go, then: [Quaternion, Vector3]
 var _mix := 1.0
 var _mix_time := 0.4
-func become(what: String, seconds: float) -> void:
+var _drops := false               # ...their own weight does it: faster and faster, and the floor stops it
+func become(what: String, seconds: float, drops := false) -> void:
 	act = what
 	_remember(seconds)
+	_drops = drops
 
 
 func _remember(seconds: float) -> void:
@@ -297,6 +312,7 @@ func _remember(seconds: float) -> void:
 	for j in figure.joints:
 		_was.append(j.transform)
 	_mix = 0.0
+	_drops = false
 	_mix_time = maxf(seconds, 0.01)
 
 
@@ -325,13 +341,14 @@ func sit_down(seat: Vector3, seconds: float) -> void:
 var _dip := 0.0
 func hop(to: Vector3, high: float) -> void:
 	var tw := create_tween()
+	var secs := Rhythm.leaps(high)
 	tw.tween_property(self, "_dip", 0.13, 0.15).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(self, "_dip", 0.0, 0.05)
-	tw.tween_method(func(k: float): legs.air = high * 4.0 * k * (1.0 - k), 0.0, 1.0, 0.34)
-	tw.parallel().tween_property(self, "position", to, 0.34)
+	tw.tween_method(func(k: float): legs.air = high * 4.0 * k * (1.0 - k), 0.0, 1.0, secs)
+	tw.parallel().tween_property(self, "position", to, secs)
 	tw.tween_property(self, "_dip", 0.14, 0.07)
 	tw.tween_property(self, "_dip", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
-	await get_tree().create_timer(0.55, false).timeout
+	await get_tree().create_timer(0.2 + secs, false).timeout
 
 
 ## How far in front of the seat the feet of somebody who sits are.
@@ -339,23 +356,55 @@ func lap() -> float:
 	return knee_l.position.length() * scale.x * 0.96
 
 
-## He goes down: the knees first, then backwards, all of him, and he does not get up. From his
-## knees he tips over sideways.
-var _fall := 0.0
+## He goes down, backwards, all of him, and he does not get up: a pole that tips. Slowly at first, then
+## faster and faster, and the floor stops him. He comes up a little from it, and down, and lies still. The
+## knees give on the way; his arms and his head are there a moment after him. From his knees he tips over sideways.
+signal hits_floor(hard: float)   # (1: all of him. Then once more, less)
+var _tips := {}                  # while he falls: how far he has tipped (rad), how fast, how long he is
+var _flop := 0.0                 # how far his arms and his head have fallen
+var _flop_v := 0.0
+var _fall := 0.0:
+	set(v):
+		_fall = v
+		if _tips.is_empty():
+			_flop = v
+			_flop_v = 0.0
+
 func fall() -> void:
 	nav_path = PackedVector3Array()
 	waypoints.clear()
-	var tw := create_tween().set_parallel()
-	if act in ["pin", "hit"]:
+	var kneels := act in ["pin", "hit"]
+	_tips = {"a": 0.03, "v": 0.25, "long": (1.0 if kneels else 1.8) * scale.y, "round": "z" if kneels else "x", "y": position.y, "up": 0.27 if kneels else 0.24, "knocks": 0}
+	if kneels:
 		become("slump", 0.7)
-		tw.tween_property(self, "_fall", 1.0, 1.3)
-		tw.tween_property(self, "rotation:z", PI * 0.5, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.45)
-		tw.tween_property(self, "position:y", position.y + 0.27, 0.75).set_delay(0.45)
-		return
-	act = "dead"
-	tw.tween_property(self, "_fall", 1.0, 1.15)
-	tw.tween_property(self, "rotation:x", PI * 0.5, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.5)
-	tw.tween_property(self, "position:y", position.y + 0.24, 0.6).set_delay(0.5)
+	else:
+		act = "dead"
+
+
+func _falls(delta: float) -> void:
+	var left := minf(delta, 0.1)
+	while left > 0.0 and not _tips.is_empty(): # (the same at any frame rate)
+		var h := minf(left, 0.004)
+		left -= h
+		if _tips.knocks < 3:
+			_tips.v += 1.5 * 9.8 / _tips.long * sin(_tips.a) * h
+			_tips.a += _tips.v * h
+			if _tips.a >= PI * 0.5:
+				_tips.a = PI * 0.5
+				_tips.knocks += 1
+				_tips.v *= -0.15
+				hits_floor.emit([1.0, 0.25, 0.0][_tips.knocks - 1])
+		_fall = _tips.a / (PI * 0.5)
+		_flop_v += ((_fall - _flop) * 150.0 - _flop_v * 11.0) * h
+		_flop = _flop + _flop_v * h
+		if _flop > 1.0: # (the floor is there for them, too)
+			_flop = 1.0
+			_flop_v *= -0.25
+		rotation[_tips.round] = _tips.a
+		position.y = _tips.y + _tips.up * (1.0 - cos(_tips.a))
+		if _tips.knocks >= 3 and _flop > 0.997 and absf(_flop_v) < 0.05:
+			_tips = {}
+			_fall = 1.0
 
 
 # --- Movement ---------------------------------------------------------------
@@ -365,6 +414,8 @@ func _process(delta: float) -> void:
 	_t_cut += delta
 	_bump_wait -= delta
 	_crowd -= delta
+	if not _tips.is_empty():
+		_falls(delta)
 	var moving := false
 	var left := 100.0 # how far it is to where they stop
 	var most := (3.0 if look == "father" else 4.4) * clampf(pace, 0.7, 1.35) # how fast a body turns (rad/s)
@@ -403,7 +454,11 @@ func _process(delta: float) -> void:
 				_advance()
 		else:
 			moving = true
-			go *= clampf(0.35 + left / 0.4, 0.5, 1.0)
+			go *= clampf(0.35 + left / 0.4, 0.5, 1.0) * _faster
+			# a sharp corner: slower, and with shorter steps
+			var bend := absf(angle_difference(rotation.y, further(0.5).basis.get_euler().y)) if _walk > 0.5 and not backwards else 0.0
+			step_short = lerpf(step_short, 1.0 - 0.28 * smoothstep(0.35, 0.8, bend), 1.0 - exp(-delta * 7.0))
+			go *= lerpf(1.0, step_short, 0.7)
 			# they turn to where they are going, and only then do they really go
 			var flat := Vector2(to.x, to.z).length()
 			if flat > 0.0001:
@@ -445,12 +500,13 @@ func _process(delta: float) -> void:
 	if moving:
 		# Limp: the half of the stride spent on the right leg (sin < 0) goes a little faster.
 		var hurry := 1.0 + limp * maxf(0.0, -sin(_phase))
-		_phase += delta * PI / step_interval * hurry * maxf(_go_v.length() / speed, 0.3 * pace) * (-1.0 if backwards else 1.0)
+		_phase += delta * PI / step_interval * hurry / (step_long * lerpf(1.0, step_short, 0.6)) * maxf(_go_v.length() / speed, 0.3 * pace) * (-1.0 if backwards else 1.0)
 		# a footfall at each peak of the stride
 		var strike := int(floor((_phase - PI * 0.5) / PI))
 		if strike != _last_strike:
 			_last_strike = strike
 			var right := sin(_phase) < 0.0
+			_next_step(right)
 			var foot: Vector3 = (legs.r if right else legs.l).at
 			var at := Vector3(foot.x, global_position.y, foot.z)
 			if step_scale > 0.02:
@@ -459,6 +515,21 @@ func _process(delta: float) -> void:
 	_feels(delta)
 	_tread(delta, moving, left)
 	_pose()
+
+
+## Every step is a little different from the last one, and more like it than like any other.
+func _next_step(right: bool) -> void:
+	var uneven := 0.062 if look in ["danny", "mara"] else (0.045 if look == "father" else 0.037)
+	if pace < 0.7 or pace > 1.6: # (who is careful, or in a hurry)
+		uneven *= 1.15
+	step_long = 1.0 + uneven * rhythm.next("step")
+	_faster = 1.0 + uneven * 0.35 * rhythm.next("speed", 0.8)
+	_swing_to = Vector2(1.0 + 0.14 * rhythm.next("left arm"), 1.0 + 0.14 * rhythm.next("right arm"))
+	_bob_to = 1.0 + 0.16 * rhythm.next("bob")
+	if peg_leg and not right: # (the next one is the peg)
+		drags = rhythm.between(0.0, 1.0) < 0.12
+		if drags:
+			step_long += 0.07
 
 
 ## They are there; the last bit of it their own weight does.
@@ -516,6 +587,8 @@ func turn_to(yaw: float) -> void:
 	if act not in SEATED:
 		_keep_facing(by)
 		hips.rotation.y -= by # (they have their pose for this frame already)
+		if absf(by) > 0.25 and _walk < 0.1 and _lag_v == 0.0:
+			_answers = rhythm.between(0.1, 0.24) # (the face goes first)
 
 
 ## What is above the feet has not turned yet: not the body, not the arms, not the pose they come from.
@@ -530,14 +603,16 @@ func _keep_facing(by: float) -> void:
 			_gap[i] = [(back * (_gap[i][0] as Quaternion) * back.inverse()).normalized(), back * (_gap[i][1] as Vector3)]
 
 
+var _answers := 0.0
 func _turn_after(delta: float) -> void:
+	_answers -= delta
 	var by := angle_difference(_yaw_was, rotation.y)
 	_yaw_was = rotation.y
 	if absf(by) > maxf(0.06, 11.0 * delta) and act not in SEATED:
 		_keep_facing(by)
 	var most := 3.4 if look == "father" else 4.6
 	var dt := minf(delta, 0.05)
-	_lag_v = move_toward(_lag_v, clampf(-_lag * 4.5, -most, most), 24.0 * dt)
+	_lag_v = move_toward(_lag_v, clampf(-_lag * 4.5, -most, most) if _answers <= 0.0 or _walk > 0.1 else 0.0, 24.0 * dt)
 	_lag += _lag_v * dt
 	if absf(_lag) < 0.002 and absf(_lag_v) < 0.02:
 		_lag = 0.0
@@ -565,7 +640,8 @@ func _pose() -> void:
 	# little, and what the hips turn the shoulders turn back. Over the peg all of him lurches.
 	var on_peg := maxf(0.0, c) if peg_leg else 0.0
 	hips.position = Vector3(w * c * (0.045 if fat else 0.02), _hip_y * (0.992 - 0.022 * w) - 0.02 * w * on_peg, 0.0)
-	hips.position.y -= w * legs.dip() * (0.5 - 0.5 * cos(2.0 * _phase - 0.25)) # (lowest when a heel comes down)
+	_bob_k = lerpf(_bob_k, _bob_to, 1.0 - exp(-delta * 7.0))
+	hips.position.y -= w * _bob_k * legs.dip() * (0.5 - 0.5 * cos(2.0 * _phase - 0.25)) # (lowest when a heel comes down)
 	hips.rotation = Vector3(0.0, _lag - 0.09 * w * s, 0.065 * w * c)
 	var on: Vector2 = weight.lean
 	hips.position.z += on.x * 0.09 * _hip_y
@@ -582,15 +658,17 @@ func _pose() -> void:
 	var run := clampf((pace * speed - 1.9) / 1.2, 0.0, 1.0) * w
 	var out := 0.42 if fat else 0.17 # his belly is in the way of his arms
 	var bend := 0.34 + 0.12 * w + 0.85 * run
-	shoulder_l.rotation = Vector3(-_arm_a - 0.06 - 0.25 * run + weight.arms, 0.0, -out)
-	shoulder_r.rotation = Vector3(_arm_a - 0.06 - 0.25 * run + weight.arms, 0.0, out)
+	_swing_k = _swing_k.lerp(_swing_to, 1.0 - exp(-delta * 5.0))
+	shoulder_l.rotation = Vector3(-_arm_a * _swing_k.x - 0.06 - 0.25 * run + weight.arms, 0.0, -out)
+	shoulder_r.rotation = Vector3(_arm_a * _swing_k.y - 0.06 - 0.25 * run + weight.arms, 0.0, out)
 	elbow_l.rotation = Vector3(bend + maxf(-0.18, -_arm_e * 0.85), 0.0, out - 0.1)
 	elbow_r.rotation = Vector3(bend + maxf(-0.18, _arm_e * 0.85), 0.0, 0.1 - out)
 	hand_l.rotation = Vector3(0.0, -0.25, 0.0)
 	hand_r.rotation = Vector3(0.0, 0.25, 0.0)
 
-	# head: steady while walking, slowly turns to look around while standing
-	var face := Vector3(0.02 * w + stoop * 0.35 + on.x * 0.7, (1.0 - w) * (1.0 - minf(absf(_ahead) * 3.0, 1.0)) * 0.7 * sin(_t * 0.35) + _ahead, on.y * 0.7)
+	# head: steady while walking; standing, it looks here, rests, and looks there
+	_looks_about(delta)
+	var face := Vector3(0.02 * w + stoop * 0.35 + on.x * 0.7 + (1.0 - w) * _roam.x, (1.0 - w) * (1.0 - minf(absf(_ahead) * 3.0, 1.0)) * _roam.y + _ahead, on.y * 0.7)
 	var mouth := talking * 0.38
 	var rate := 1.5 if fat else 2.0 # (he wheezes)
 	figure.breath = sin(_t * rate) * (1.0 if act != "still" or fat else 0.0)
@@ -609,7 +687,7 @@ func _pose() -> void:
 			elbow_l.rotation = Vector3(1.0, 0, 0.35)
 			elbow_r.rotation = Vector3(1.0, 0, -0.35)
 			spine.rotation.x = -0.08
-			face = Vector3(-0.26, 0.1 * sin(_t * 0.3), 0) # looking down at the plate
+			face = Vector3(-0.26 + 0.3 * _roam.x, 0.22 * _roam.y, 0) # looking down at the plate
 		"swing":
 			hips.position.y = 0.55
 			var kick := sin(_t * 2.15 + 0.6)
@@ -637,9 +715,9 @@ func _pose() -> void:
 			knee_l.rotation.x = -1.5 * k
 			knee_r.rotation.x = -0.9 * k
 			spine.rotation.x = -0.35 * k * (1.0 - _fall)
-			shoulder_l.rotation = Vector3(0.5 * k, 0, -out - 0.9 * _fall)
-			shoulder_r.rotation = Vector3(0.9 * k * (1.0 - _fall), 0, out + 0.6 * _fall)
-			face = Vector3(0.25 * _fall, 0.0, 0.45 * k)
+			shoulder_l.rotation = Vector3(0.5 * k, 0, -out - 0.9 * _flop)
+			shoulder_r.rotation = Vector3(0.9 * k * (1.0 - _flop), 0, out + 0.6 * _flop)
+			face = Vector3(-0.45 * k * (1.0 - _flop) + 0.25 * _flop, 0.0, 0.45 * k * _flop)
 			mouth = 0.3
 			figure.breath = 0.0
 			if writhe > 0.0:
@@ -712,7 +790,11 @@ func _pose() -> void:
 		mouth = maxf(mouth, f.w)
 	if is_instance_valid(hand_to): # they have you by the hand
 		var arm := hand_to.global_position + Vector3(0, 0.74, 0)
-		arms.want(true, arm + (shoulder_r.global_position - arm).normalized() * 0.1, {"out": 0.2, "grip": 0.022, "tip": arms.fist(true, 0.02), "stay": true})
+		var behind := smoothstep(-0.05, 0.25, to_local(arm).z) # (then the elbow goes out, and not into their back)
+		var at := to_local(arm + (shoulder_r.global_position - arm).normalized() * 0.1)
+		at.x = lerpf(at.x, maxf(at.x, 0.3), behind) # (beside them: your hand comes to theirs)
+		at.z = minf(at.z, 0.26)
+		arms.want(true, to_global(at), {"out": lerpf(0.2, 1.1, behind), "grip": 0.022, "tip": arms.fist(true, 0.02), "stay": true})
 	if life:
 		life.pose(delta)
 		face += life.face
@@ -744,7 +826,7 @@ func _pose() -> void:
 	arms.solve(delta)
 	if _mix < 1.0:
 		_mix = minf(1.0, _mix + delta / _mix_time)
-		var k := smoothstep(0.0, 1.0, _mix)
+		var k := _mix * _mix if _drops else smoothstep(0.0, 1.0, _mix)
 		_goes_over(1.0 - k)
 		if legs.rooted > 0.0:
 			var over := sin(PI * minf(_mix * 1.15, 1.0))
@@ -942,7 +1024,7 @@ func _floor_pose(delta: float) -> Vector4:
 			elbow_l.rotation = Vector3(0.5, 0, 0)
 			elbow_r.rotation = Vector3(0.6, 0, 0)
 			figure.breath = 0.0
-			return Vector4(-0.25 * _fall, 0, 0.35 * _fall, 0.3)
+			return Vector4(-0.25 * _flop, 0, 0.35 * _flop, 0.3)
 		"lying":
 			_lie(0.0)
 			spine.rotation = Vector3(-0.04, 0, 0)
@@ -992,27 +1074,115 @@ func _face_at(at: Vector3) -> Vector3:
 ## They heard something there: they look, for a moment.
 func glance(at: Node3D, seconds: float) -> void:
 	_glance = at
-	_glance_t = seconds
+	_glance_t = seconds + 0.25 # (it takes them a moment: `_turned`)
+
+
+## Whoever begins to say something looks away for a moment: then the words come, and then the eyes.
+func looks_away() -> void:
+	if is_instance_valid(watch) and _gaze_k > 0.5:
+		_avert = rhythm.between(0.5, 1.1)
+		_avert_to = Vector3(rhythm.between(0.35, 0.65) * (1.0 if rhythm.between(-1.0, 1.0) > 0.0 else -1.0), rhythm.between(-0.3, 0.05), 0.0)
+
+
+## Nobody's head sweeps to and fro: it looks at something, rests there, and looks at something else.
+var _roam := Vector2.ZERO
+var _roam_from := Vector2.ZERO
+var _roam_to := Vector2.ZERO
+var _roam_k := 1.0
+var _roam_rest := 0.0
+
+func _looks_about(delta: float) -> void:
+	if _roam_k < 1.0:
+		_roam_k = minf(1.0, _roam_k + delta / (0.2 + 0.45 * absf(_roam_to.y - _roam_from.y)))
+		_roam = _roam_from.lerp(_roam_to, Rhythm.quick(_roam_k))
+		return
+	_roam_rest -= delta
+	if _roam_rest > 0.0:
+		return
+	_roam_rest = rhythm.between(0.7, 3.5) if rhythm.between(0.0, 1.0) < 0.75 else rhythm.between(4.0, 9.0) # (now and then they just stand there)
+	_roam_from = _roam
+	_roam_to = Vector2(0.05 * rhythm.next("up", 0.2), clampf(0.34 * rhythm.next("about", 0.1), -0.7, 0.7))
+	_roam_k = 0.0
+
+
+## Which way their neck turns to look at this (pitch, yaw), as they stand now.
+func _way_to(at: Vector3) -> Vector2:
+	var inv := global_transform.affine_inverse()
+	var to := inv * at - inv * head.global_position
+	var yaw := atan2(-to.x, -to.z)
+	if absf(yaw) > 2.4 and yaw * _gaze.y < 0.0: # (right behind them: not over the one shoulder and then the other)
+		yaw = -yaw
+	var want := Vector2(atan2(to.y, Vector2(to.x, to.z).length()) - spine.rotation.x - chest.rotation.x, yaw)
+	want.y -= _lag * 0.76 # (the body has not turned there yet: the face has)
+	return want.clamp(Vector2(-0.95, -1.1), Vector2(0.9, 1.1))
+
+
+var _sees: Node3D                # who they look at, now that they have noticed
+var _notices: Node3D             # ...and who they are only just about to look at
+var _notice_t := 0.0
+var _avert := 0.0
+var _avert_to := Vector3.ZERO
+var _look_from := Vector3.ZERO   # a look goes from this place to that one,
+var _look_to := Vector3.ZERO
+var _look_k := 1.0               # so much of it is done
+var _look_t := 0.3
+var _look_rest := 0.0            # ...and then the head is still for so long
+
+## It takes people a moment until they look.
+func _who_they_see(now: Node3D, delta: float) -> Node3D:
+	if act == "lunge" or _t_cut < 0.06:
+		_sees = now
+		_notices = now
+		return now
+	if not is_instance_valid(_sees):
+		_sees = null
+	if now != _notices:
+		_notices = now
+		_notice_t = rhythm.between(0.15, 0.4)
+	_notice_t -= delta
+	if _notice_t <= 0.0:
+		_sees = now
+	return _sees
 
 
 ## The face turns to `watch`, as far as a neck goes, and nods along with what they say.
 func _turned(face: Vector3) -> Vector3:
 	var delta := get_process_delta_time()
 	_glance_t -= delta
-	var watch := _glance if _glance_t > 0.0 and is_instance_valid(_glance) and act != "lunge" else self.watch
-	_gaze_k = move_toward(_gaze_k, 1.0 if is_instance_valid(watch) else 0.0, delta * 1.8)
+	var watch := _who_they_see(_glance if _glance_t > 0.0 and is_instance_valid(_glance) and act != "lunge" else (self.watch if is_instance_valid(self.watch) else null), delta)
+	_gaze_k = move_toward(_gaze_k, 1.0 if is_instance_valid(watch) else 0.0, delta * 2.2)
 	_lively = move_toward(_lively, 1.0 if talking > 0.12 else 0.0, delta * (4.0 if talking > 0.12 else 1.2))
 	if is_instance_valid(watch) and act == "lunge":
 		_gaze_k = 1.0
 	if is_instance_valid(watch):
-		var to := global_transform.affine_inverse() * watch.global_position - global_transform.affine_inverse() * head.global_position
-		var want := Vector2(atan2(to.y, Vector2(to.x, to.z).length()) - spine.rotation.x - chest.rotation.x, atan2(-to.x, -to.z))
-		want.y -= _lag * 0.76 # (the body has not turned there yet: the face has)
-		want = want.clamp(Vector2(-0.95, -1.1), Vector2(0.9, 1.1))
-		_gaze = _gaze.lerp(want, minf(1.0, delta * 4.0)) if _gaze_k > 0.05 and act != "lunge" else want
+		var at := watch.global_position
+		_avert -= delta
+		if _avert > 0.0:
+			var off := at - head.global_position
+			at += (off.cross(Vector3.UP).normalized() * _avert_to.x + Vector3(0, _avert_to.y, 0)) * off.length()
+		if _gaze_k <= 0.05 or act == "lunge":
+			_look_from = at
+			_look_to = at
+			_look_k = 1.0
+			_look_rest = 0.25
+			_gaze = _way_to(at)
+		else: # in quick moves with rests between them: also after somebody who walks
+			if _look_k < 1.0:
+				_look_k = minf(1.0, _look_k + delta / _look_t)
+				if _look_k >= 1.0:
+					_look_rest = rhythm.between(0.27, 0.5)
+			else:
+				_look_rest -= delta
+				var far := _way_to(_look_to).distance_to(_way_to(at))
+				if _look_rest <= 0.0 and far > 0.1:
+					_look_from = _look_to
+					_look_to = at
+					_look_k = 0.0
+					_look_t = 0.17 + 0.24 * far
+			_gaze = _gaze.lerp(_way_to(_look_from).lerp(_way_to(_look_to), Rhythm.quick(_look_k)), 1.0 - exp(-delta * 22.0))
 	var k := smoothstep(0.0, 1.0, _gaze_k)
 	face = face.lerp(Vector3(_gaze.x, _gaze.y, face.z), k)
-	return face + Vector3(0.05 * sin(_t * 3.1) - 0.07 * talking, 0.06 * sin(_t * 1.9), 0.05 * sin(_t * 1.4)) * _lively
+	return face + Vector3(0.075 * _nods[0].step(delta) - 0.07 * talking, 0.085 * _nods[1].step(delta), 0.07 * _nods[2].step(delta)) * _lively
 
 
 ## Walk this route now (world points), instead of the patrol.

@@ -168,9 +168,10 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 
 - **You are a child: your eyes are 1.2 m above the floor**, as high as Danny's. Everybody else looks down at you.
 - **You walk slowly and carefully** (about 1.5 m/s). **Shift runs** (3.3 m/s): fast, but loud.
-- The view is a head on a neck, on a body that has weight: it **dips and sways with each step** while your eyes stay on what is ahead, it leans into a turn, takes a moment to get going and swings on when you stop. Every stair lifts you, and after running you breathe hard. Backwards and sideways you are slower. ("Shaking" in the settings takes all of it away.)
+- The view is a head on a neck, on a body that has weight: it **dips and sways with each step** while your eyes stay on what is ahead, it leans into a turn, takes a moment to get going and swings on when you stop. Every stair lifts you, and after running you breathe hard. Backwards and sideways you are slower. Held still, it drifts a little; something loud makes it start; when the story turns it, it turns as a head does, and your own mouse is never held back. ("Shaking" in the settings takes all of it away.)
 - **Everybody has weight.** They lean into setting off, swing on after stopping, go round corners in a curve, look where they are about to turn, and turn on the spot in small steps. Their feet stand on what is under them, and do not slide.
 - **People make room.** You are not solid to them and they are not solid to you, but nobody stands in anybody: they step aside, and whoever you run into sways, and looks at you.
+- **Nothing is ever done twice in the same way.** No two steps, reaches or looks are alike. People notice a moment late, look in quick moves and rest in between. **What falls gets faster until the floor stops it**, and that is when you hear it.
 - **Your own footsteps are heard and seen**: a soft bump and a faint ripple at your feet when you walk, louder and stronger when you run.
 - **Fear follows how close the bad person is.** Nothing beyond about 9 m; most of it comes in the last few metres; full when he is a step away. A wall, a closed door or a floor between you takes some of it off. It is worse while he is coming for a sound. It rises quickly and settles slowly.
 - **Your heartbeat** starts when he is near and speeds up as he closes in (about 62 to 150 beats a minute).

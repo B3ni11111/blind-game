@@ -1,6 +1,6 @@
 extends "res://scripts/story/her_song.gd"
 
-const Settings := preload("res://scripts/settings.gd")
+
 const AT_YOUR_BACK := Vector3(15.12, UP, 1.45) # where he stands while you dance: at your back, by the records
 
 # --- 7. Her room ----------------------------------------------------------------
@@ -186,7 +186,7 @@ func _the_telephone() -> void:
 	main.place_player(Vector3(5.45, 0.05, -0.15), Vector3(6.3, 0, -0.1), true)
 	main.fire.burn = 0.16
 	_put(ruth, Vector3(6.25, 0, -0.1), Vector3(5.4, 0, -0.15))
-	_put(father, Vector3(0.75, 0, -0.5), Vector3(1.5, 0, -1.4))
+	_put(father, Vector3(0.5, 0, -0.02), Vector3(1.5, 0, -1.4))
 	ruth.life.hold = false
 	hum.play()
 	_hush(0.0, 0.5)
@@ -945,7 +945,7 @@ func _jolt(seconds: float, by: float) -> void:
 func _then_we_go_ourselves() -> void:
 	main.scanner.clear()
 	main.player.camera.fov = 75.0
-	_put(father, Vector3(0.75, 0, -0.5), Vector3(1.5, 0, -1.4))
+	_put(father, Vector3(0.5, 0, -0.02), Vector3(1.5, 0, -1.4))
 	main.place_player(Vector3(12.6, UP + 0.05, 3.1), Vector3(11.7, UP, 3.1), true, 0.92)
 	ruth.watch = main.player.camera
 	_put(ruth, Vector3(11.72, UP, 3.05), Vector3(12.6, UP, 3.1), "kneel")

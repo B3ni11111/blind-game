@@ -31,6 +31,8 @@ class Leg:
 	var from := Vector3.ZERO
 	var from_yaw := 0.0
 	var k := 1.0                   # how much of its step is done (1: it stands)
+	var astray := Vector3.ZERO     # how far beside the place where it should be it comes down (their space)
+	var lifts := 1.0               # how high it goes, this time
 	var begin := 0.0               # the first step from where they stood is a short one: it begins here
 	var secs := 0.3                # how long a step that is not a stride takes
 	var high := 0.0                # off the ground
@@ -170,20 +172,25 @@ func _stride(delta: float, me: Transform3D, yaw: float, left: float) -> void:
 			var rolls := smoothstep(0.42, LIFT, at) if not back else 0.0
 			g.pitch = 0.0 if g.wood else lerpf(0.3 * (1.0 - smoothstep(0.0, 0.1, at)), -0.75, rolls)
 			continue
-		if g.k >= 1.0:
+		if g.k >= 1.0: # (no two steps are alike: a little further, a little to the side)
 			g.from = g.at
 			g.from_yaw = g.yaw
+			var tell := "right" if g.right else "left"
+			g.astray = Vector3(0.018 * who.rhythm.next(tell + " side", 0.4), 0.0, -0.035 * length * who.rhythm.next(tell + " far", 0.6))
+			g.lifts = 1.0 + 0.16 * who.rhythm.next(tell + " up", 0.5)
+			if g.wood and who.drags:
+				g.lifts = 0.12
 		g.k = clampf(u, 0.0, 0.999)
-		var ahead := minf(_vel.length() * (1.0 - u) * (1.0 - g.begin) * (1.0 - LIFT) * cycle + length * (0.54 if g.begin == 0.0 else 0.4), left + 0.02)
+		var ahead := minf(_vel.length() * (1.0 - u) * (1.0 - g.begin) * (1.0 - LIFT) * cycle + length * lerpf(1.0, who.step_short, 0.6) * (0.54 if g.begin == 0.0 else 0.4), left + 0.02)
 		var there: Transform3D = who.further(ahead) # (round the corner, if there is one)
-		var to := _on_the_ground(there * g.under, me.basis.get_scale().x)
+		var to := _on_the_ground(there * (g.under + g.astray * smoothstep(0.0, 0.5, left)), me.basis.get_scale().x)
 		var e := smoothstep(0.0, 1.0, u)
 		g.at = g.from.lerp(to, lerpf(u, e, 0.7))
 		g.at.y = _over_the_edge(g.from.y, to.y, u)
 		_past_the_other(g, me)
 		g.yaw = lerp_angle(g.from_yaw, there.basis.get_euler().y, e)
 		var arc := sin(PI * u)
-		g.high = maxf((0.022 if g.wood else 0.05 * who._hip_y) * arc, g.high - delta * 0.3)
+		g.high = maxf((0.022 if g.wood else 0.05 * who._hip_y) * arc * g.lifts, g.high - delta * 0.3)
 		g.out = (0.09 if g.wood else 0.0) * arc
 		g.pitch = 0.0 if g.wood else (lerpf(-0.75, 0.3, smoothstep(0.0, 0.75, u)) if not back else -0.3 * arc)
 

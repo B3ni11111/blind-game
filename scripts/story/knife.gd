@@ -204,7 +204,7 @@ func _on_the_floor(seconds: float) -> void:
 			p.foe = ruth if p == father else father
 			continue
 		var slow: float = seconds * (1.5 if p == father else 1.0)
-		p.become(a[3], slow)
+		p.become(a[3], slow, true)
 		var tw := create_tween().set_parallel()
 		tw.tween_property(p, "global_position", a[1], slow).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		tw.tween_property(p, "rotation:y", p.rotation.y + wrapf(turn - p.rotation.y, -PI, PI), slow * 0.8)
@@ -217,12 +217,12 @@ func _the_struggle() -> void:
 		await _wait(1.15)
 		await _shot("82_struggle")
 		await _wait(0.85)
-		_on_the_floor(0.42)
+		_on_the_floor(0.39)
 		_look(FIGHT_HEAD + Vector3(0.15, 0.45, 0), 0.6)
-		await _wait(0.38)
+		await _wait(0.39)
 		_sfx("body_fall", ruth.global_position + Vector3(0, 0.05, 0))
 		main._shock = 1.0
-		await _wait(0.26)
+		await _wait(0.2)
 		_sfx("body_fall", father.global_position + Vector3(0, 0.05, 0), [], -5.0) # and his knees
 	await _wait(0.5)
 	await _until(func(): return father._fist(father._fight_t) > 0.95, 4.0)
@@ -502,7 +502,7 @@ func _into_the_fire() -> void:
 	father.hold_at = {}
 	_look(HE_FALLS + HIS_HEAD_WAY * 0.6 + Vector3(0, 0.3, 0), 0.8)
 	father.fall()
-	await _wait(0.85)
+	await father.hits_floor
 	_sfx("body_fall", HE_FALLS + HIS_HEAD_WAY * 0.6, [father], 8.0)
 	main._shock = 0.8
 	_drip(HE_FALLS + Vector3(0.1, 0, 0.3))
@@ -525,7 +525,7 @@ func _it_has_him() -> void:
 	var bottle := _prop("Bottle")
 	var lies := Vector3(-1.38, 0.034, -2.2)
 	var to: Vector3 = hearth - lies
-	await _flies(bottle, lies, 0.4, 0.1, Vector3(PI / 2, atan2(to.x, to.z), 0))
+	await _flies(bottle, lies, 0.1, Vector3(PI / 2, atan2(to.x, to.z), 0))
 	_sfx("land_glass", lies, [bottle], 4.0)
 	var neck: Vector3 = bottle.global_transform * Vector3(0, 0.29, 0)
 	_sfx("pour", neck, [], 6.0)
@@ -540,7 +540,7 @@ func _it_has_him() -> void:
 	var one := _a_log()
 	one.global_position = hearth + Vector3(0.15, 0.03, 0.15)
 	_sfx("log", one.global_position, [one], 8.0)
-	await _flies(one, HE_FALLS + HIS_HEAD_WAY * 0.72 + Vector3(0.12, 0.4, 0.08), 0.8, 0.3, Vector3(2.6, 0.9, 0.3))
+	await _flies(one, HE_FALLS + HIS_HEAD_WAY * 0.72 + Vector3(0.12, 0.4, 0.08), 0.3, Vector3(2.6, 0.9, 0.3))
 	_sfx("log", one.global_position, [one], 4.0)
 	_his_fires(1.2)
 	main.fire.throw_in(1.8)

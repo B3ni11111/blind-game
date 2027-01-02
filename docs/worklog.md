@@ -29,9 +29,12 @@
 
 - **2027-01-02 One piece of work, one conversation, one check.** In the long conversation every step carried 274,000 tokens along; about half of the usage went on reading code again, a third on tests. So: `whats-left.md` is cut into pieces, `tools/check.mjs` runs once at the end of each, and the user plays the game.
 
+- **2027-01-02 Nothing twice the same.** Unevenness is not noise: each number leans on the one before (`rhythm.gd`). A scene gives a hand or a look its time, and that stays a promise: it may be a little early, never late. What flies is given a height, and the height says how long it takes.
+
 ## Gotchas
 
 - **A joint is a turn and nothing else.** Setting `global_basis` from products of other bases, or `quaternion` / `rotation` on a node that already has a little scale, keeps the error, and next frame it is bigger: after a minute a hand was 700 times too long, then not a number. Write `basis` from a quaternion, or orthonormalized (`clear.gd::_bend`, `arms.gd::_bend`).
+- **`_look` adds to where you look and never sets it** (so the mouse is always yours); the last one called wins, and `player.cuts` ends it when you are suddenly somewhere else.
 - **Two tweens on one body.** A tween of the last act that still runs pulls somebody away in the next (Ruth jumped 0.65 m as the fight went down): kill it where the next act begins (`knife.gd::_round`).
 - A hand that works out its way from its own last answer swings up by itself on a fast screen (145 frames) and looks calm at 60: work it out from where the body is. `--fps=145` shows it.
 - One pose goes over into the next by doing the new one at once and letting the missing difference fade (`npc.gd::_goes_over`), not by standing halfway between two: halfway, a hand crosses the body.

@@ -24,6 +24,8 @@ extends Node
 
 const Blood := preload("res://scripts/blood.gd")
 const Letters := preload("res://scripts/letters.gd")
+const Rhythm := preload("res://scripts/rhythm.gd")
+const Settings := preload("res://scripts/settings.gd")
 
 
 const F := 2.7
@@ -88,6 +90,8 @@ func _someone_speaks(who: String, id: String, on: bool) -> void:
 	if on or p.watch == at: # (whoever has begun to look at someone else goes on doing that)
 		p.watch = at if on else null
 	p.life.speaking = on
+	if on and (temper < 0.5 and randf() < 0.4 if who == "father" else randf() < 0.75): # (he looks at you, mostly)
+		p.looks_away()
 	if on and who == "father":
 		temper = maxf(temper, float(ANGRY.get(id, 0.0)))
 
@@ -371,7 +375,9 @@ func _face(p: Node3D, at: Vector3) -> void:
 	var to: Vector3 = at - p.global_position
 	var yaw := atan2(-to.x, -to.z)
 	if p.act in ["sit", "swing"]:
-		create_tween().tween_property(p, "rotation:y", p.rotation.y + angle_difference(p.rotation.y, yaw), 0.9).set_trans(Tween.TRANS_SINE)
+		var was: float = p.rotation.y
+		var by := angle_difference(was, yaw)
+		create_tween().tween_method(func(k: float): p.rotation.y = was + by * Rhythm.quick(k), 0.0, 1.0, 0.75).set_delay(0.15)
 	else:
 		p.turn_to(yaw)
 
@@ -504,18 +510,48 @@ func _you_go(at: Vector3, face: Vector3, pace := 1.1) -> void:
 		await _until(func(): return main.player.led.is_empty(), 5.0)
 
 
-## Turns your head toward something, gently: you heard it.
+## Turns your head toward something: you heard it. It goes as heads go (rhythm.gd, `head_turn`): off quickly,
+## on a big turn a little too far, and back. While you are on your way somewhere it stays on the thing, a moment
+## late. What your mouse does meanwhile comes on top: this never holds it. A new look begins as fast as the
+## last one was going.
+var _looks := 0                  # only the last one counts
+var _look_v := Vector2.ZERO      # how fast it goes (yaw, pitch)
+var _look_cut := -1
+
 func _look(at: Vector3, seconds := 0.9) -> void:
 	var pl: Node3D = main.player
+	_looks += 1
+	var mine := _looks
+	var cut: int = pl.cuts
+	if cut != _look_cut:
+		_look_v = Vector2.ZERO
+	_look_cut = cut
+	var from_ := Vector2(pl.rotation.y, pl.camera.rotation.x)
+	var flying := _look_v
 	var way: Vector2 = pl.towards(at)
-	var yaw := way.x
-	var pitch := way.y
-	var y0: float = pl.rotation.y
-	var p0: float = pl.camera.rotation.x
+	var s := {"k": 0.0, "was": from_, "to": Vector2(from_.x + angle_difference(from_.x, way.x), way.y)}
 	var tw := create_tween()
 	tw.tween_method(func(k: float):
-		pl.rotation.y = lerp_angle(y0, yaw, k)
-		pl.camera.rotation.x = lerpf(p0, pitch, k), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE)
+		if mine != _looks or pl.cuts != cut:
+			return
+		var dt: float = (k - s.k) * seconds
+		s.k = k
+		if (at - pl.camera.global_position).length() > 0.5:
+			var now: Vector2 = pl.towards(at)
+			now.x = s.to.x + angle_difference(s.to.x, now.x)
+			s.to = (s.to as Vector2).lerp(now, 1.0 - exp(-dt * 6.0))
+		var by: Vector2 = s.to - from_
+		var much := float(Settings.now.shake)
+		var even := 0.5 - 0.5 * cos(PI * k)
+		var aim := from_ + Vector2(by.x * lerpf(even, Rhythm.head_turn(k, by.length()), much),
+			by.y * lerpf(even, Rhythm.head_turn(k * 1.07 - 0.07, 0.0), much)) # (up and down a little later)
+		var t := k * seconds
+		aim += flying * t * exp(-t / 0.09) * (1.0 - k) * (1.0 - k)
+		var go: Vector2 = aim - s.was
+		s.was = aim
+		pl.rotation.y += go.x
+		pl.camera.rotation.x = clampf(pl.camera.rotation.x + go.y, deg_to_rad(-85), deg_to_rad(85))
+		_look_v = go / dt if dt > 0.0 and k < 1.0 else Vector2.ZERO, 0.0, 1.0, seconds)
 	await tw.finished
 
 
@@ -1064,7 +1100,9 @@ func _bot_go(to: Vector3) -> void:
 						await _wait(0.35)
 						_press(KEY_E)
 			pl.autopilot = Vector3.ZERO
-			if Vector2(to.x - pl.global_position.x, to.z - pl.global_position.z).length() > 0.45:
+			if main._ending != "":
+				print("NOTE: the bot was caught on its way to ", to.snappedf(0.01))
+			elif Vector2(to.x - pl.global_position.x, to.z - pl.global_position.z).length() > 0.45:
 				print("ERROR: the bot could not walk from ", here.snappedf(0.01), " to ", to.snappedf(0.01), ": it stopped at ", pl.global_position.snappedf(0.01), " by ", by.name if by else &"nothing")
 			else:
 				await _wait(0.3)
@@ -1234,12 +1272,12 @@ func _you_eat(what: String, chews := 6, shots := [], strong := 1.0) -> void:
 	await _wait(long - t)
 
 
-## Through the air to there, in a curve.
-func _flies(thing: Node3D, to: Vector3, seconds: float, high := 0.4, turn := Vector3.ZERO) -> void:
+## Through the air to there, in a curve, `high` over the straight way: that says how long it takes.
+func _flies(thing: Node3D, to: Vector3, high := 0.4, turn := Vector3.ZERO) -> void:
 	var from_at: Vector3 = thing.global_position
 	var was: Vector3 = thing.rotation
 	var tw := create_tween()
 	tw.tween_method(func(k: float):
 		thing.global_position = from_at.lerp(to, k) + Vector3(0, high * 4.0 * k * (1.0 - k), 0)
-		thing.rotation = was.lerp(turn, k), 0.0, 1.0, seconds)
+		thing.rotation = was.lerp(turn, k), 0.0, 1.0, Rhythm.leaps(high))
 	await tw.finished

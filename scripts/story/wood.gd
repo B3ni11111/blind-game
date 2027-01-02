@@ -137,20 +137,20 @@ func _axe_down(which: int, whole: Node3D) -> void:
 		get_tree().create_timer(0.12, false).timeout.connect(_shot.bind("26ab_and_down"))
 	whole.global_position = Vector3(0, -30, 0)
 	# two halves: his falls at his feet, and yours flies
-	_falls("WoodPiece%d" % (which + 4), Vector3(1.86, 0.005, 6.62), 0.36, 0.1)
+	_falls("WoodPiece%d" % (which + 4), Vector3(1.86, 0.005, 6.62), 0.1)
 	if which >= 0: # (not under the car: nobody reaches it there)
-		_falls("WoodPiece%d" % which, [Vector3(0.3, 0.005, 9.05), Vector3(1.22, 0.005, 8.5), Vector3(1.12, 0.005, 6.5)][which], 0.5, 0.35)
+		_falls("WoodPiece%d" % which, [Vector3(0.3, 0.005, 9.05), Vector3(1.22, 0.005, 8.5), Vector3(1.12, 0.005, 6.5)][which], 0.35)
 	get_tree().create_timer(0.8, false).timeout.connect(_axe_rests)
 
 
 ## Half a log: through the air, and down. It rocks on its round side until it lies still.
-func _falls(name: String, to: Vector3, seconds: float, high: float) -> void:
+func _falls(name: String, to: Vector3, high: float) -> void:
 	var piece := _prop(name)
 	var from_here: Vector3 = BLOCK + Vector3(0, 0.5, 0)
 	piece.global_position = from_here
 	piece.rotation = Vector3(PI / 2, 0, 0)
 	var yaw := atan2(to.x - from_here.x, to.z - from_here.z) + 0.9
-	await _flies(piece, to, seconds, high, Vector3(0, yaw, 0))
+	await _flies(piece, to, high, Vector3(0, yaw, 0))
 	_sfx("log", to + Vector3(0, 0.05, 0), [piece], 2.0)
 	var tw := create_tween()
 	for k in 5:
@@ -221,7 +221,7 @@ func _his_half(n: int) -> void:
 	father.let_go(piece)
 	father.hold_at.erase(false)
 	var to := _in_the_basket(n)
-	await _flies(piece, to.origin, 0.55, 0.45, to.basis.get_euler())
+	await _flies(piece, to.origin, 0.45, to.basis.get_euler())
 	_sfx("log", piece.global_position, [piece, _prop("WoodBasket")], 0.0)
 	_face(father, BLOCK)
 	await _wait(0.3)

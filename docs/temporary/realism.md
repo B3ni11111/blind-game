@@ -1,44 +1,33 @@
-> Purpose: the request "make it feel real" turned into things that can be built and measured: round two (next, not built yet) and round one (done).
+> Purpose: the request "make it feel real" turned into things that can be built and measured: round two and round one (both done).
 
-# Round two: gravity, an uneven rhythm, a camera that is somebody's head
+# Round two: gravity, an uneven rhythm, a camera that is somebody's head (done 2027-01-02)
 
-## What was asked (2027-01-02)
+Asked: "Very realistic in movement, physics and gravity. A natural, cinematic camera, natural people. And a rhythm that is not even: more like the real thing, not smooth and flowing."
 
-"Very realistic in movement, physics and gravity. A natural, cinematic camera, natural people. And a rhythm that is not even: more like the real thing, not smooth and flowing."
+| In plain words | What was built | Where, and the number to turn |
+|---|---|---|
+| Uneven | Numbers that wander, each leaning on the one before; drifts; the shapes of a look and of a head's turn | `rhythm.gd` |
+| Steps | Every step its own length of time, place, height and swing of the arms; shorter and slower round a sharp corner; now and then he does not lift the peg | `npc.gd::_next_step` (`uneven`), `legs.gd` (`astray`), yours: `player.gd` (`_even`) |
+| Hands | A throw of about 88 % of the way, then a slow correction; the eyes first, two hands never together, the chest last | `arms.gd::_set_out` (`after`, `miss`), `alive.gd::_begin` |
+| Looks | They notice after 0.15 to 0.4 s, look in quick moves and rest in between; who begins to speak looks away for a moment (he rarely does) | `npc.gd`: `_who_they_see`, `_turned`, `_looks_about`, `looks_away` |
+| The camera | `_look` turns like a head; your mouse comes on top of it, always. Held, it drifts. It starts towards something loud. Short ways are steps and not a glide (`player.steps_to`) | `stage.gd::_look`, `rhythm.gd::head_turn`, `head.gd` (`HELD`, `starts`) |
+| Gravity | He falls like a pole that tips, and the sound comes when he lands (`hits_floor`); whatever flies takes as long as its height says (`_flies`); jumps, drops, the ball, the coin, the bag, whoever is thrown down | `npc.gd::_falls`, `become(.., drops)`, `stage.gd::_flies` |
 
-## What that means here
+Measured with `tools/check_rhythm.gd`:
 
-| In plain words | In game terms |
-|---|---|
-| Gravity | Whatever falls gets faster all the way down (9.8 m/s²) and stops hard; nothing falls by an eased tween. A body goes down like a pole that tips: slow, then fast, a knock, a smaller one, still |
-| Uneven rhythm | No two steps alike: how long a step takes, how long and how wide it is, how far the arm swings, all wander (each step leans on the one before). Children more than grown-ups, the limp most |
-| Hands | A reach is a throw and a correction: fast at first, most of the way, a tiny wait, then the last bit slowly. Parts of the body do not start or stop together |
-| People | They answer a moment later (0.15 to 0.4 s), look in jumps and rest in between, and hold still now and then |
-| The camera | A head: it turns fast at first, goes a little too far on a big turn, and settles. Held, it drifts. It follows somebody who moves a moment late. Your own mouse is never touched by any of it |
+| | Wanted | Is |
+|---|---|---|
+| The time of a step varies by | 3 to 5 %, children 5 to 8 % | Ruth 3.8, he 4.7 (without his limp), Danny 6.1 |
+| A step is like the one before | more than like any other | 0.45 to 0.71; the fifth before: 0.1 at most |
+| Feet slide | not | 0.00 cm |
+| A hand is fastest after | less than 45 % of its way | 44 to 46 % |
+| A head rests between two looks | 0.25 s | 0.28 s and more |
+| He falls | about 1.2 s | 1.17 s, two thirds of it in the last 0.4; lands 5 % slower than a pole would |
+| Your head, held still, drifts | less than 0.6 degrees | 0.33; with "Shaking" at 0: nothing |
 
-## How, and where in the code
+Left out: a half step before a doorway (only before a sharp turn).
 
-Build it in this order; each line can stand alone.
-
-1. **`scripts/rhythm.gd`, new and small.** Numbers that wander: each leans on the one before (0.6 to 0.8 of it stays), never a loop, never a sine, a seed for every person. Everything below takes its unevenness from there.
-2. **Steps.** `npc.gd`, `_phase += delta * PI / step_interval * hurry * ...`: this clock is perfectly even now. Draw a new length of time at every footfall (grown-ups 3 to 5 %, children 5 to 8 %, more when slow or afraid), and with it the length of the step, 1.5 to 2.5 cm to the side, the swing of the arm. The speed follows the step, so that feet still do not slide (`legs.gd`). A half step before a doorway and a sharp turn (`_ahead`, `_on_the_spot`, `_comes_to_rest`). His limp is the most uneven, and now and then the peg drags. Your own steps the same way (`player.gd`, `head.gd::step`): bob and sound come from the same footfall.
-3. **Hands.** `arms.gd`: about 85 to 90 % of the way fast, a tiny rest, a slow correction; the time of two reaches differs by 12 % or so. The head goes first, the arm a moment later, the chest last.
-4. **Looks.** `alive.gd` and the gaze in `npc.gd`: quick moves with rests, following somebody in steps. Who speaks looks away as the line begins and back as it ends.
-5. **The camera.** `stage.gd::_look` is one even sine: make it a head's turn (fast start, 2 to 4 degrees too far on a turn over 40, settle; a very big one in two moves; a moving goal is followed late). `head.gd`: a slow drift while it is held, never the same twice, and a small start towards a loud noise. Your own body glides by even tweens in `guest.gd` (`_shoes_off`, 0.5 s), `hearth.gd` (to the fire, twice) and `main.gd` (into a hiding place and out): let it take steps. All of it times `Settings.now.shake`.
-6. **Gravity.** `npc.gd::fall()` is two eased tweens: make it a pole that tips (angular acceleration 3g / 2L x sin(angle): about 1.2 s for a grown man, most of the way in the last 0.4), a knock with a small bounce, arms and head a moment later. `knife.gd`: whoever is thrown back in the fight. `hearth.gd`: the bag that flies into the fire (`law.let_go` with a speed, not a tween). `guest.gd` and `supper.gd` give `add_drop` invented times: it is sqrt(2 x height / 9.8), as in `add_pour`. Already right: `loose.gd`, `weather.gd`, splinters, you.
-
-On the way, left over from round one: his hips are 26 cm in Mara's chair for two minutes (7, after `27b_the_telephone`, he stands at (0.75, -0.50)); Ruth's right elbow 12 cm in her own back (11, after `96_a_car`), his 16 cm in his (4, after `23_he_knows`). Smaller: Danny's crossed arms (10), your elbow in the wood basket (5), Ruth's bottle in her plate and his hand in his glass (4), feet through the floor while getting down and up (9), Danny's bag in his knee (1), the towel in Ruth's elbow (2).
-
-## When it is done
-
-1. Everything that falls: its speed on landing is what its height says (10 %).
-2. Steps: the time from step to step varies by 3 to 5 % (grown-ups), 5 to 8 % (children), and one step is like the one before more than like any other. Feet still do not slide.
-3. Reaches: the top speed comes in the first 45 % of the way. Two reaches of the same kind never take the same time.
-4. Looks: a head is still between two looks for at least 0.25 s, and no look moves at an even speed.
-5. Camera: with "camera movement" at 0 none of it is left; at 1 the head, held still, drifts less than 0.6 degrees.
-6. Everything of round one still holds.
-
-`--motion=<file>` with `tools/motion.mjs` writes down how people move (2 to 4); `--law` and `--pierce` watch over 6. Measure once, at the end.
+What goes through what (`--pierce`), against the version before: about the same. In their own body a little less in 2, 4, 6, 9 and 11, and more in 1 (259 to 320 s, mostly Danny's bag on his elbow). In the house less in 7 and 9, a little more in 1 and 6, and in 4 your own shoulder more in the back of your chair (nobody sees it). Repaired: his hips in Mara's chair (7), Ruth's elbow in her back while she has you by the hand (11, 4: mostly). Still there: his left elbow 9 cm in his own chest as he leans on the table (4, after `23_he_knows`), and the smaller ones of round one: Danny's crossed arms (10), your elbow in the wood basket (5), Ruth's bottle in her plate and his hand in his glass (4), feet through the floor while getting down and up (9), Danny's bag in his knee (1), the towel in Ruth's elbow (2).
 
 # Round one (done 2027-01-02)
 

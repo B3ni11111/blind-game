@@ -343,7 +343,7 @@ func _halves() -> void:
 		slice.get_meta("smell_source").gain = 6.0
 	var desk := Vector3(65.86, 0.735, 3.98)
 	get_tree().create_timer(0.3, false).timeout.connect(func(): _look(desk + Vector3(0, 0.12, 0), 0.4))
-	await _flies(slice, desk, 0.66, 0.34, Vector3(6.28, 1.9, 0.0))
+	await _flies(slice, desk, 0.34, Vector3(6.28, 1.9, 0.0))
 	_sfx("land_soft", desk, [slice], 0.0)
 	await _wait(0.35)
 	await _takes(danny, slice, true, 0.5)

@@ -712,11 +712,13 @@ func _you_jump(at: Vector3) -> void:
 	_look(at + Vector3(0.1, 0.35, 0), 0.3)
 	var tw := create_tween()
 	tw.tween_property(pl, "eye_height", eyes - 0.16, 0.16).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(pl, "eye_height", eyes + 0.42, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(pl, "eye_height", eyes - 0.2, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(pl, "eye_height", eyes, 0.35).set_trans(Tween.TRANS_SINE)
-	create_tween().tween_property(pl, "global_position", Vector3(lerpf(here.x, at.x, 0.7), here.y, lerpf(here.z, at.z, 0.7)), 0.5).set_delay(0.1)
-	await _wait(0.6)
+	tw.tween_property(pl, "eye_height", eyes + 0.28, Rhythm.falls(0.44)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pl, "eye_height", eyes, Rhythm.falls(0.28)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(pl, "eye_height", eyes - 0.2, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT) # (the knees take it)
+	tw.tween_property(pl, "eye_height", eyes, 0.4).set_trans(Tween.TRANS_SINE)
+	var air := Rhythm.falls(0.44) + Rhythm.falls(0.28)
+	create_tween().tween_property(pl, "global_position", Vector3(lerpf(here.x, at.x, 0.7), here.y, lerpf(here.z, at.z, 0.7)), air).set_delay(0.16)
+	await _wait(0.16 + air)
 	main._shock = 0.35
 	_splash(at, 8.5, 1.5, Color.WHITE)
 
@@ -728,7 +730,7 @@ func _splash(at: Vector3, far: float, hold: float, tint: Color) -> void:
 	for i in 22:
 		var a := randf() * TAU
 		var to := at + Vector3(cos(a), 0, sin(a)) * randf_range(0.4, 1.25)
-		main.live.add_drop(at + Vector3(cos(a), 0, sin(a)) * 0.2 + Vector3(0, randf_range(0.2, 0.75), 0), to, randf_range(0.3, 0.6))
+		main.live.add_drop(at + Vector3(cos(a), 0, sin(a)) * 0.2 + Vector3(0, randf_range(0.2, 0.75), 0), to, randf_range(0.0, 0.15))
 	main.scanner.scan(at + Vector3(0, 0.55, 0), far, hold)
 
 

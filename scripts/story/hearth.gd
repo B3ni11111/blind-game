@@ -215,7 +215,7 @@ func _onto_the_fire(log: Node3D, there: Vector3, turn: Vector3) -> void:
 		await _wait(0.21)
 	await _shot("28b2_it_is_hot")
 	_you_let_go()
-	await _flies(log, there, 0.26, 0.04, turn)
+	await _flies(log, there, 0.08, turn)
 	you.hold_at = {}
 	_shuffles(BY_THE_FIRE, 1.0)
 	_look(main.house.HEARTH + Vector3(0, 0.3, 0), 1.0)
@@ -223,7 +223,7 @@ func _onto_the_fire(log: Node3D, there: Vector3, turn: Vector3) -> void:
 
 func _shuffles(to: Vector3, seconds: float) -> void:
 	_sfx("cloth", main.player.global_position + Vector3(0, 0.3, 0), [], 0.0)
-	create_tween().tween_property(main.player, "global_position", to, seconds).set_trans(Tween.TRANS_SINE)
+	main.player.steps_to(to, seconds, true)
 
 
 ## Ruth finds words for it, and what she says is how it is. Heat is the light that you have; and what it
@@ -332,7 +332,7 @@ func _the_coin() -> void:
 	var tw := create_tween()
 	tw.tween_method(func(k: float):
 		coin.global_position = hand + Vector3(0, 0.07 - 0.05 * k + 0.5 * 4.0 * k * (1.0 - k), 0)
-		coin.rotation = Vector3(k * 38.0, 0, 0), 0.0, 1.0, 0.72)
+		coin.rotation = Vector3(k * 38.0, 0, 0), 0.0, 1.0, Rhythm.leaps(0.5))
 	await _wait(0.2)
 	toss.call(0.0, 0.3)
 	await _wait(0.14)
@@ -430,7 +430,7 @@ func _the_coin() -> void:
 	may_use = false
 	main.player.seated = true
 	cinema.bars(true, 0.8)
-	create_tween().tween_property(main.player, "global_position", BY_THE_FIRE, 0.6).set_trans(Tween.TRANS_SINE)
+	main.player.steps_to(BY_THE_FIRE, 0.85)
 	create_tween().tween_property(main.player, "eye_height", 0.98, 0.8).set_trans(Tween.TRANS_SINE)
 	await _look(main.house.HEARTH + Vector3(0, 0.25, 0), 1.0)
 	await _wait(1.2)
@@ -575,10 +575,7 @@ func _it_burns(bag: Node3D, burnt: bool) -> void:
 		await _wait(0.24)
 		_you_let_go()
 	_look(in_the_fire + Vector3(0, 0.25, 0), 0.5)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(bag, "global_position", in_the_fire + Vector3(0, -0.02, 0), 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tw.tween_property(bag, "rotation", Vector3(-1.2, 0.3, 0.2), 0.45)
-	await _wait(0.45)
+	await _flies(bag, in_the_fire + Vector3(0, -0.02, 0), 0.13, Vector3(-1.2, 0.3, 0.2))
 	father.hold_at = {}
 	_sfx("land_soft", in_the_fire, [bag], 4.0)
 	main.fire.throw_in(1.3)

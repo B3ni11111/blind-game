@@ -396,8 +396,8 @@ func _spilled(at: Vector3, times: int) -> void:
 	var floor_at := Vector3(at.x, 0.01, at.z)
 	for i in 7:
 		var to := floor_at + Vector3(randf_range(-0.16, 0.16), 0, randf_range(-0.16, 0.16))
-		main.live.add_drop(at + Vector3(randf_range(-0.03, 0.03), 0.08, randf_range(-0.03, 0.03)), to, 0.42 + 0.05 * i)
-		get_tree().create_timer(0.42 + 0.05 * i, false).timeout.connect(func(): _sfx("drop", to, [], 9.0))
+		main.live.add_drop(at + Vector3(randf_range(-0.03, 0.03), 0.08, randf_range(-0.03, 0.03)), to, 0.05 * i)
+		get_tree().create_timer(Rhythm.falls(at.y + 0.08 - to.y) + 0.05 * i, false).timeout.connect(func(): _sfx("drop", to, [], 9.0))
 	main.scanner.add_touch(floor_at, 0.4, 2.5)
 	await _wait(0.6)
 	hum.stop()

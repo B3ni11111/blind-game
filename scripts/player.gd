@@ -34,6 +34,10 @@ var led := PackedVector3Array() # someone leads you, or your legs do it: along t
 var led_speed := 1.0
 var eye_height := EYE_HEIGHT
 
+var _even := 1.0         # how long this step is: no two are alike
+var _own_steps := {}     # the few steps your legs take by themselves (`steps_to`)
+var _led_v := 0.0
+var cuts := 0            # how many times you were suddenly somewhere else
 var _step_phase := 0.0   # steps taken (fraction): a footfall each time it passes a whole number
 var _bob := 0.0          # 0 standing .. 1 walking (blends the head movement in and out)
 var _yaw_was := 0.0
@@ -152,6 +156,8 @@ func straighten() -> void: # (a cut)
 	_bent_was = Vector3.ZERO
 	_bent_v = Vector3.ZERO
 	_followed = 0.0
+	_own_steps = {}
+	cuts += 1
 	head.rests()
 
 
@@ -174,6 +180,9 @@ func _physics_process(delta: float) -> void:
 func _goes(delta: float) -> void:
 	_bend(delta)
 	_climb = 0.0
+	if not _own_steps.is_empty():
+		_take_steps(delta)
+		return
 	if not led.is_empty():
 		_be_led(delta)
 		return
@@ -237,18 +246,45 @@ func _against_people() -> void:
 			velocity += way * into * minf(1.0 + deep / o.NEARLY, 1.0)
 
 
+## To there in so many seconds, on your own feet: step by step, and not as if on wheels. `quiet`: nobody hears it.
+func steps_to(to: Vector3, seconds: float, quiet := false) -> void:
+	led = PackedVector3Array()
+	var far := ((to - global_position) * Vector3(1, 0, 1)).length()
+	_own_steps = {"from": global_position, "to": to, "k": 0.0, "t": maxf(seconds, 0.05), "n": maxi(1, roundi(far / 0.36)), "quiet": quiet}
+
+
+func _take_steps(delta: float) -> void:
+	var s := _own_steps
+	s.k = minf(s.k + delta / s.t, 1.0)
+	var all: float = smoothstep(0.0, 1.0, s.k) * s.n
+	var push := (floorf(all) + smoothstep(0.0, 1.0, all - floorf(all)))
+	var at: Vector3 = (s.from as Vector3).lerp(s.to, lerpf(all, push, 0.45) / s.n) # (a push, and another)
+	velocity = (at - global_position) / delta
+	running = false
+	global_position = at
+	if s.k >= 1.0:
+		_own_steps = {}
+		velocity = Vector3.ZERO
+
+
 ## Walking where you are taken: your own steps, your own head, not your own will.
 func _be_led(delta: float) -> void:
 	var to := led[0] - global_position
 	to.y = 0.0
-	var move := to.normalized() * led_speed * delta
-	velocity = to.normalized() * led_speed
+	var left := to.length()
+	for i in led.size() - 1:
+		left += ((led[i + 1] - led[i]) * Vector3(1, 0, 1)).length()
+	# (nobody is at full speed at once, or until the last)
+	_led_v = move_toward(maxf(_led_v, 0.3 * led_speed), led_speed * clampf(left / 0.3, 0.35, 1.0), 5.0 * delta)
+	var move := to.normalized() * _led_v * delta
+	velocity = to.normalized() * _led_v
 	running = false
 	if move.length() >= to.length():
 		move = to
 		led.remove_at(0)
 		if led.is_empty():
 			velocity = Vector3.ZERO
+			_led_v = 0.0
 	global_position += move
 
 
@@ -290,16 +326,19 @@ func _steps(delta: float) -> void:
 	if cut:
 		now = Vector3.ZERO
 	var v := now.length()
-	var moving := v > 0.25 and velocity != Vector3.ZERO and (is_on_floor() or not led.is_empty())
+	var moving := v > 0.25 and velocity != Vector3.ZERO and (is_on_floor() or not led.is_empty() or not _own_steps.is_empty())
 	_bob = move_toward(_bob, 1.0 if moving else 0.0, delta * (4.0 if moving else 3.0))
 	var steep := smoothstep(0.15, 0.6, absf(_climb))
-	var stride := lerpf(STEP_RUN if running else STEP_WALK, STEP_STAIRS * (1.5 if running else 1.0), steep)
+	var stride := lerpf(STEP_RUN if running else STEP_WALK, STEP_STAIRS * (1.5 if running else 1.0), steep) * _even
+	var heard: bool = not _own_steps.get("quiet", false) and not hidden
 	var before := floori(_step_phase)
 	if moving:
 		_step_phase += v * delta / stride
 		if floori(_step_phase) != before:
 			head.heel(running)
-			stepped.emit(global_position, running, false)
+			_even = 1.0 + (0.035 if steep > 0.5 else 0.06) * head.rhythm.next("step") # (a stair is as deep as it is)
+			if heard:
+				stepped.emit(global_position, running, false)
 	else: # the foot that is in the air goes back, or comes down beside the other one
 		var part := _step_phase - before
 		if part > 0.3:
@@ -307,7 +346,8 @@ func _steps(delta: float) -> void:
 			if _step_phase >= before + 1.0:
 				_step_phase = before + 1.0
 				head.heel(false, 0.5)
-				stepped.emit(global_position, false, true)
+				if heard:
+					stepped.emit(global_position, false, true)
 		else:
 			_step_phase = maxf(_step_phase - delta * 2.0, before)
 	var turn := angle_difference(_yaw_was, rotation.y) / delta
