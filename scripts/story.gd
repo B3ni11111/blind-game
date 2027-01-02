@@ -42,6 +42,7 @@ func _run(c: int) -> void:
 			9: await _the_axe()
 			10: await _the_smoke()
 			11: await _the_rain()
+		print("story: chapter %d done at t=%.1f" % [c, main._t])
 		c += 1
 		if only:
 			get_tree().quit()

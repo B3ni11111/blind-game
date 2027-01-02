@@ -206,7 +206,7 @@ func _acts() -> void:
 	var hammer: Node3D = house.find_child("Hammer", true, false)
 	mug.global_position = Vector3(3.2, 0, 2.0)
 	bottle.global_transform = Transform3D(Basis(), Vector3(-1.75, 0.451, 0.3))
-	hammer.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.6, 0.62, 0.3))
+	hammer.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.6, 0.78, 0.3)) # (high enough not to meet the table first)
 	await _frames(3)
 	law.let_go(hammer, Vector3(-5, 0.6, 0), "metal", true)
 	await _rest(hammer)

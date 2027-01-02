@@ -27,9 +27,14 @@
 
 - **2027-01-01 Real before pretty.** "Make it feel real" became eight things that can be measured (they are in `rules.md`, "The house" and "Your body"): nothing goes through anything, things have laws of their own, eyes on a neck, people with weight. Left out on purpose: motion capture, single fingers, cloth.
 
+- **2027-01-02 One piece of work, one conversation, one check.** In the long conversation every step carried 274,000 tokens along; about half of the usage went on reading code again, a third on tests. So: `whats-left.md` is cut into pieces, `tools/check.mjs` runs once at the end of each, and the user plays the game.
+
 ## Gotchas
 
 - **A joint is a turn and nothing else.** Setting `global_basis` from products of other bases, or `quaternion` / `rotation` on a node that already has a little scale, keeps the error, and next frame it is bigger: after a minute a hand was 700 times too long, then not a number. Write `basis` from a quaternion, or orthonormalized (`clear.gd::_bend`, `arms.gd::_bend`).
+- **Two tweens on one body.** A tween of the last act that still runs pulls somebody away in the next (Ruth jumped 0.65 m as the fight went down): kill it where the next act begins (`knife.gd::_round`).
+- A hand that works out its way from its own last answer swings up by itself on a fast screen (145 frames) and looks calm at 60: work it out from where the body is. `--fps=145` shows it.
+- One pose goes over into the next by doing the new one at once and letting the missing difference fade (`npc.gd::_goes_over`), not by standing halfway between two: halfway, a hand crosses the body.
 - What a body does to your eyes is worked out in physics ticks and shown in between; `physics_jitter_fix` is 0 for that reason.
 
 - Members typed as a base class lose script properties: type them with the preloaded script. `var x := untyped` is a parse error.

@@ -35,7 +35,7 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 - The mind in the picture: `fear.gd` (`startle`, `wander`) and `shaders/mind.gdshaderinc`. A new shader that draws dots includes it and adds `mind_move(where, TIME)` to the dot's view-space place
 - The song: `song.gd` (the record, paints rooms), `trip.gd` + `shaders/trip.gdshader` (the room lets go, free camera), `trails.gd` + `trails.glsl` (traces, mirrors)
 - Places: `house.gd` (palette, furniture, doors, room graph), `house_upstairs.gd`, `house_outside.gd`, `house_street.gd` (past the gate: the road of the last chapter), `house_school.gd` (x 60 to 76), `house_last.gd` (x 118 to 122), `props.gd`, `outline.gd`
-- `tools/`: `test.mjs` (runs a test quietly), `play.mjs` (what `play.bat` runs first: takes what is new on GitHub and brings `.play` up to the newest version that loads, with `check_load.gd` and `release.mjs`), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `lines.mjs` (which lines still wait for a voice), `gen_people.mjs`, `band.mjs` + `sound.mjs` (what plays behind the record), `gen_face.mjs`, `gen_tree.mjs`, `motion.mjs` / `poses.mjs` (how people move and stand, from a run without a window), the checks below
+- `tools/`: `check.mjs` (the one check of a finished piece), `test.mjs` (runs a test quietly), `play.mjs` (what `play.bat` runs first: takes what is new on GitHub and brings `.play` up to the newest version that loads, with `check_load.gd` and `release.mjs`), `gen_song.mjs` (the record and its five voices), `gen_mouths.mjs` (mouths and loudness of all recordings), `lines.mjs` (which lines still wait for a voice), `gen_people.mjs`, `band.mjs` + `sound.mjs` (what plays behind the record), `gen_face.mjs`, `gen_tree.mjs`, `motion.mjs` / `poses.mjs` (how people move and stand, from a run without a window), the checks below
 
 ## Echo materials
 
@@ -43,7 +43,13 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 
 ## Testing
 
-**Always through `node tools/test.mjs <seconds> [--headless] <flags>`**: silent, a small window in the corner, ends by itself (exit 124 = the time was up). While the user plays: only `--headless` (pictures need a window). Show finished scenes to the user as a picture sheet.
+**Test little.** The user plays the game and says what is off; tests after every feature ate a third of the usage.
+
+- While building: only see that what you changed loads (`--check-only`, last line of this section).
+- When a whole piece of work is finished, once, in the background: `node tools/check.mjs`. It plays every chapter on foot to its end, without a window, in about four minutes, and prints only what is wrong. After a repair: only that chapter (`node tools/check.mjs 4`).
+- Pictures: one sheet of a scene that is new, or when the user asks.
+
+Everything below is for hunting a fault that somebody has seen. Always through `node tools/test.mjs <seconds> [--headless] <flags>`: silent, a small window in the corner, ends by itself (exit 124 = the time was up). While the user plays: only `--headless` (pictures need a window).
 
 - `--story=<folder> --chapter=N [--from=<scene>] [--speed=3] [--only]`: a bot plays a chapter with the real keys and saves numbered pictures. `--walk`: it goes on its own feet instead of jumping from place to place, and prints `ERROR: the bot could not...` where a player would be stuck (at night it gets caught: it does not hide). `--again` (after being caught), `--caught`, `--pause`. Scenes to start from (any other word: from the beginning): 1 `orange fart bell blue bag knocks`; 2 `garden door stairs`; 4 `glass trick`; 5 `back`; 6 `match logs warm coin burn`; 7 `hear song trip petals tunnel far needle phone yes apple face`; 8 `two board keys dark three`; 9 `fight axe`; 10 `ruth`; 11 `road after`. The song runs in real time at any speed.
 - `--fps=145` (with `--headless`): exactly so many frames for every second of the game. Run what moves at 30, 60 and 145: hands that tremble only on a fast screen show like that.
@@ -63,4 +69,6 @@ A first-person horror story. You are Mara, eleven and blind, a guest for one nig
 - `docs/ideas.md`: brainstorming sandbox (don't act on it)
 - `docs/art/`: pictures worth keeping (`.gdignore`: Godot leaves the folder alone)
 - `docs/temporary/prototype-plan.md`: plan and checklist for Prototype 1 (done)
-- `docs/temporary/whats-left.md`: where the work stopped: the plan, the decisions, what could be better
+- `docs/temporary/whats-left.md`: where the work stopped, and what is left in pieces of one conversation each. **Start here**
+- `docs/temporary/realism.md`: piece 1, real movement: what round two builds and where, what round one did
+- `docs/temporary/taste-at-supper.md`: piece 4, the taste scene of chapter 4, half built
