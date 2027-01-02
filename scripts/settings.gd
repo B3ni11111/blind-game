@@ -27,6 +27,7 @@ static func setup(tree: SceneTree, keep := true) -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	tree.node_added.connect(_on_added)
+	tree.root.close_requested.connect(leave)
 	var f := ConfigFile.new()
 	if keep and f.load(FILE) == OK:
 		for k in START:
@@ -35,6 +36,12 @@ static func setup(tree: SceneTree, keep := true) -> void:
 				now[k] = v
 	for k in START:
 		_apply(k)
+
+
+## Out of the game, at once. A scene that is cut off in the middle leaves its waiting functions behind, and
+## the engine falls over them when it cleans up. Everything worth keeping is already written by then.
+static func leave() -> void:
+	OS.kill(OS.get_process_id())
 
 
 static func change(key: String, to: Variant) -> void:

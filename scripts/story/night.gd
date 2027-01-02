@@ -23,6 +23,7 @@ func _at_night() -> void:
 	main.keys.global_position = KEYS_AT
 	main.keys.rotation = Vector3.ZERO
 	_his_shelf()
+	_what_is_left()
 	danny.foot_sound = "step_soft" # (he is dry, and in his socks)
 	ruth.foot_sound = "step_soft"
 	_click_t = 9.0
@@ -38,7 +39,7 @@ func _at_night() -> void:
 		return
 	if from == "dark":
 		main.had_keys = true
-	if not main.again and not from in ["keys", "dark", "shoes", "knocks"]:
+	if not main.again and not from in ["keys", "dark", "shoes", "knocks", "left"]:
 		_under_the_board()
 		if not from in ["two", "board"]:
 			await _the_count()
@@ -85,6 +86,9 @@ func _at_night() -> void:
 			break
 		_seen.erase("exit")
 		voice.say("n_noshoes")
+	_looking = false # (from here on there is no time for that)
+	for n in LEFT:
+		_prop(n).remove_meta("tell")
 	await _three_o_clock()
 	_night = ""
 
@@ -109,6 +113,45 @@ func _his_shelf() -> void:
 	await _shot("73b_your_shoes")
 	_put_away("YourShoes") # (on your feet: you are quiet in them all the same)
 	await voice.say("n_myshoes")
+
+
+## Nobody sends you to these. Whoever lets a hand go along the wall finds them, and knows a little more of
+## who lives here. Each of them once.
+const LEFT := {"MarksDanny": "n_marks", "MarksRuth": "n_marks", "DogCollar": "n_collar", "RuthSchoolBag": "n_satchel"}
+var _said := {}
+var _looking := false
+
+func _what_is_left() -> void:
+	if from == "three":
+		return
+	_looking = true
+	for n in LEFT:
+		_prop(n).set_meta("tell", LEFT[n])
+	_prop("MarksDanny").set_meta("touch_tint", BLUE)
+	_prop("MarksRuth").set_meta("touch_tint", YELLOW)
+	for id in ["n_marks", "n_collar", "n_satchel"]:
+		if not _said.has(id):
+			_found_one(id)
+
+
+func _found_one(id: String) -> void:
+	await _until(func(): return _seen.has(id) or not _looking, 1.0e9)
+	if not _looking:
+		return
+	_said[id] = true
+	if id == "n_marks": # (his in blue, hers in yellow)
+		main.live.touch(_prop("MarksRuth"), 6.0, YELLOW)
+		main.live.touch(_prop("MarksDanny"), 6.0, BLUE)
+		_sfx("flick", _prop("MarksDanny").global_position, [], -6.0)
+	else:
+		var it := _prop("DogCollar" if id == "n_collar" else "RuthSchoolBag")
+		live_touch(it, 5.0)
+		_sfx("cloth", it.global_position, [it], -4.0)
+	for n in LEFT:
+		if LEFT[n] == id:
+			_prop(n).remove_meta("tell")
+	get_tree().create_timer(0.9, false).timeout.connect(func(): _shot("74_" + id))
+	await voice.say(id)
 
 
 ## She goes along the corridor to his room, and stays there with him until the front door opens.
@@ -360,6 +403,15 @@ func _bot_night() -> void:
 		for i in 9:
 			await _wait(1.5)
 			print("bot: hidden ", main._hide != null, ", he is at ", father.global_position.snappedf(0.01), " state ", main.stalker.state, " looked ", _has_looked, " ending [", main._ending, "]")
+		return
+	if from == "left": # (a test: what nobody sends you to)
+		for a in [["MarksDanny", Vector3(13.45, F, 0.15), 1.2], ["RuthSchoolBag", Vector3(14.4, F, 2.1), 0.3], ["DogCollar", Vector3(12.35, 0, 4.1), 1.6]]:
+			main.place_player(a[1] + Vector3(0, 0.05, 0), _prop(a[0]).global_position, true)
+			main.release_player()
+			await _look(_prop(a[0]).global_position + Vector3(0, 0.15 if a[0] == "RuthSchoolBag" else 0.0, 0), 0.4)
+			await _wait(0.3)
+			_press(KEY_E)
+			await _wait(6.0)
 		return
 	if from == "shoes":
 		await _bot_shoes()

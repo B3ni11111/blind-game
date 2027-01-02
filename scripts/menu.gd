@@ -86,7 +86,7 @@ func _ready() -> void:
 	Cinema.menu_button("Chapters", _main_box).pressed.connect(_show_chapters.bind(true))
 	_settings_button = Cinema.menu_button("Settings", _main_box)
 	_settings_button.pressed.connect(_open_settings)
-	Cinema.menu_button("Quit", _main_box).pressed.connect(get_tree().quit)
+	Cinema.menu_button("Quit", _main_box).pressed.connect(Settings.leave)
 	_chapter_box = Cinema.menu_box(self)
 	_chapter_box.visible = false
 	for i in CHAPTERS.size():

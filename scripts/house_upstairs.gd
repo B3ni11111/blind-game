@@ -166,6 +166,7 @@ func _back_hall() -> void:
 	h.box(Vector3(12.0, 1.7, 4.97), Vector3(1.0, 0.08, 0.04), House.SOLID, "CoatHookBoard")
 	h.paint(House.C_BLUEGREY)
 	h.box(Vector3(11.7, 1.3, 4.9), Vector3(0.4, 0.7, 0.1), House.SOLID, "Jacket")
+	Props.collar(h, "DogCollar", Vector3(12.38, 1.6, 4.935)).add_to_group("interactive")
 	h.plant(Vector3(10.4, 0, 4.7), 0.9)
 	# his boots stand here. He needs only the one: the other has never been worn
 	h.paint(House.C_BLACK)
@@ -278,6 +279,9 @@ func _upstairs_walls() -> void:
 	h.plant(Vector3(17.0, F, -0.3), 0.8)
 	for i in 3: # three pictures, and the nail the fourth one hung on (your hand finds them: story/guest.gd)
 		h.picture(Vector3(15.2 - i * 0.5, F + 1.22, 0.58), 0.32, 0.4, "z")
+	# by the door of the children's room: how tall they were, every birthday. Until last year
+	Props.notches(h, "MarksDanny", Vector3(13.4, F + 1.2, -0.597), [0.94, 1.0, 1.07, 1.13, 1.19, 1.25, 1.31].map(func(y): return F + y)).add_to_group("interactive")
+	Props.notches(h, "MarksRuth", Vector3(13.3, F + 1.3, -0.597), [0.9, 0.97, 1.04, 1.1, 1.16, 1.22, 1.29, 1.36, 1.43, 1.49, 1.54, 1.57, 1.59].map(func(y): return F + y)).add_to_group("interactive")
 	h.paint(House.C_METAL)
 	h.cyl(Vector3(13.68, F + 1.38, 0.575), 0.006, 0.05, House.SOLID, "Nail").rotation_degrees.x = 90
 
@@ -406,6 +410,9 @@ func _ruths_room() -> void:
 	House.Props.keys(h, "GateKey", Vector3(0, -30, 0)).remove_from_group("grabbable")
 	h.rug(Vector3(12.9, F, 2.75), 2.5, 2.0, House.C_RED)
 	h.picture(Vector3(10.22, F + 1.5, 2.2), 0.5, 0.4, "x")
+	var bag := Props.school_bag(h, "RuthSchoolBag", Vector3(15.24, F + 0.012, 2.1)) # packed, and not opened for a year
+	bag.rotation_degrees.y = -90.0
+	bag.add_to_group("interactive")
 	# paper stars, on threads
 	h.paint(House.C_BEIGE)
 	for i in 11:

@@ -1432,7 +1432,7 @@ func _touch_the_story() -> bool:
 			best = n
 	if best == null:
 		return false
-	live.touch(best, 1.2)
+	live.touch(best, 1.2, best.get_meta("touch_tint", Color.WHITE))
 	_tell(best.get_meta("tell"))
 	return true
 

@@ -295,6 +295,25 @@ static func school_bag(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
 	return b
 
 
+## Notches cut into the edge of a door frame, one over the other: how tall somebody was, every birthday.
+static func notches(h: Node3D, name: String, pos: Vector3, heights: Array) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable")
+	for y in heights:
+		add(b, h, box(Vector3(0.062, 0.007, 0.006)), h.C_WOOD, Vector3(0, y - pos.y, 0))
+	return b
+
+
+## A collar for a dog, hanging from its hook, with the little plate his name is on.
+static func collar(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
+	var b := body(h, name, pos, SOLID)
+	b.remove_from_group("grabbable")
+	add(b, h, torus(0.066, 0.009), h.C_DARKWOOD, Vector3.ZERO, Vector3(90, 0, 0))
+	add(b, h, box(Vector3(0.03, 0.024, 0.02)), h.C_METAL, Vector3(0.064, -0.01, 0))
+	add(b, h, cyl(0.015, 0.015, 0.003, 14), h.C_METAL, Vector3(0, -0.088, 0), Vector3(90, 0, 0))
+	return b
+
+
 ## A match, its head up; and what it is struck on.
 static func matchstick(h: Node3D, name: String, pos: Vector3) -> StaticBody3D:
 	var b := body(h, name, pos, SOLID)

@@ -66,3 +66,6 @@
 - **What is on disk is what the user plays**: `play.bat` brings `.play` up to date at every start (`tools/play.mjs`) if every script loads, and the menu shows the version. So never leave half-built work in the game's code when stopping.
 
 - **2027-01-02 The cake.** Taste is the one thing at his table that is not his: so it gets the big art moment, and he then takes exactly that. The order matters: her cake comes before the trick, so that his click is the second thing he takes that evening.
+- **2027-01-02 The fight is seen from the side.** He kneels behind the crown of her head, not beside her (`knife.gd::HIS_SIDE`): from the yard door one sees his hands, her throat and her hands on his wrists. Seen from behind it could be read as something else, and that must never happen.
+- **Closing the game** goes through `settings.gd::leave`, which ends the program at once. A scene cut off in the middle leaves waiting functions behind, and the engine crashed on them while cleaning up.
+- **Thin round posts carry no dots** (their strips are too narrow), but they do hide what is behind them: close by, such a post is a black wall. Make it square, and keep it away from where one stops.

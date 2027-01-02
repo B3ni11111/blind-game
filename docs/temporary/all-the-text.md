@@ -352,16 +352,20 @@ Only if you do something else, or wait:
 - **ruth**: I'll stay with Danny until you've got it open. If he stops humming, hide. `r_go`
 - **narrator**: One shoe. One knock. As long as he hums... he doesn't know. `n_hums`
 - **narrator**: Something was jingling, downstairs. Where the washing machine ran. `n_jingle`
-- **narrator**: The humming stopped. `n_stopped`
 - **narrator**: The keys. Now the front door. `n_keys`
+- **narrator**: The humming stopped. `n_stopped`
 - **narrator**: He had turned the house off. So that he could hear me. `n_off`
 - **father**: There you are. `f_there`
-- **father**: I hear everything in this house. `f_canhear`
+- **father**: Mara? `f_mara`
 
 Only if you do something else, or wait:
 
 - **narrator**: Mine. He had polished them. `n_myshoes`
+- **narrator**: Notches, in the door frame. One for every birthday. Somebody had stopped cutting them. `n_marks`
+- **narrator**: A dog's collar. The buckle was still closed. `n_collar`
+- **narrator**: Ruth's school bag. Her books were still in it. `n_satchel`
 - **narrator**: Not without my shoes. It was a long way, and it was raining. `n_noshoes`
+- **father**: I hear everything in this house. `f_canhear`
 - **father**: Found you. `f_foundyou`
 - **father**: Must be the pipes. `f_pipes`
 - **ruth**: Lower. It got lower. `r_closer`
