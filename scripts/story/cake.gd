@@ -182,7 +182,7 @@ func _the_best_thing() -> void:
 	feast.opens(DISH_AT)
 	_hush(0.85, 1.5)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	tw.tween_property(feast, "dark", 0.97, 1.3)
+	tw.tween_property(feast, "dark", 1.0, 1.3) # (all the way: then nothing else has to be drawn)
 	for i in 3:
 		main.taste.chew("cake", i / 2.0)
 		feast.bites()
@@ -310,7 +310,6 @@ func _the_knife(seat: Vector3) -> void:
 	await _lays(ruth, knife, KNIFE_HOME, 0.5)
 	knife.global_transform = KNIFE_HOME
 	_sfx("land_metal", KNIFE_HOME.origin, [knife], 6.0) # (you hear where)
-	voice.say("n_counter")
 	await _walk(ruth, [Vector3(12.3, 0, 0.05), Vector3(10.4, 0, 0.0), Vector3(4.6, 0, 0.0), Vector3(2.45, 0, -0.18)], 1.8)
 	await _walk_back(seat)
 

@@ -1,5 +1,5 @@
 extends Node3D
-## The best thing you ever ate (story/supper.gd). You see it where you have it, like every taste (taste.gd);
+## The best thing you ever ate (story/cake.gd). You see it where you have it, like every taste (taste.gd);
 ## but this one does not stay down there. Everything round you goes out, and
 ##   half an orange   comes out of your mouth, as big as a sun: rind, pith, pieces, every drop lit from
 ##                    behind (shaders/feast.gdshader). When it bursts, the white skins between the pieces are

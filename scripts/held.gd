@@ -92,6 +92,7 @@ var mouth: Vector3:              # (fire.gd looks for people a hand's breadth un
 var _from := Transform3D()       # where it was, seen from the hand, when the fingers closed
 var _k := 0.0
 var _settles := SETTLES
+var _fresh := false              # taken just now, and not yet put anywhere
 var _swing := Vector2.ZERO       # what hangs, swings
 var _swing_v := Vector2.ZERO
 var _was := Vector3.ZERO
@@ -108,6 +109,12 @@ var _layer := 1
 var _lands: Variant = null       # where it is being laid down (a Transform3D), from:
 var _leaves := Transform3D()
 var local := Transform3D()       # (lead) where it is, as they see it: the story moves this
+
+
+## The fingers close: where it is now, seen from the hand.
+func _closes() -> void:
+	_from = _hand().affine_inverse() * thing.global_transform
+	_settles = SETTLES + 0.09 * _from.basis.orthonormalized().get_rotation_quaternion().angle_to(turn.get_rotation_quaternion()) # (it is turned the right way up in the hand)
 
 
 ## How this thing is held.
@@ -181,8 +188,8 @@ func take(what: Node3D, person: Node3D, is_right: bool, opts := {}) -> void:
 		_from = thing.global_transform
 		local = opts.get("local", person.frame().affine_inverse() * thing.global_transform)
 	else:
-		_from = _hand().affine_inverse() * thing.global_transform
-		_settles = SETTLES + 0.09 * _from.basis.orthonormalized().get_rotation_quaternion().angle_to(turn.get_rotation_quaternion()) # (it is turned the right way up in the hand)
+		_closes()
+		_fresh = true
 	_k = 1.0 if opts.get("at_once", false) else 0.0
 	_was = thing.global_position
 	thing.set_meta("holder", self)
@@ -285,6 +292,10 @@ func point(p: Vector3) -> Vector3:
 func place(delta: float) -> void:
 	if not held or how.kind == "lead":
 		return
+	if _fresh: # (only now is the arm where it is in this frame: it was taken while they were still being moved)
+		_fresh = false
+		if _k < 1.0:
+			_closes()
 	_k = minf(1.0, _k + delta / _settles)
 	var h := _hand()
 	var to: Transform3D

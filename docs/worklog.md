@@ -64,3 +64,5 @@
 - An invisible wall on layer 3 (0b100) that stands when the nav mesh is baked blocks *his* way through the house: give it the layer afterwards (`main.gd`, the gate).
 - A headless run does compile shaders (`tools/check_shaders.gd`); it just draws nothing.
 - **What is on disk is what the user plays**: `play.bat` brings `.play` up to date at every start (`tools/play.mjs`) if every script loads, and the menu shows the version. So never leave half-built work in the game's code when stopping.
+
+- **2027-01-02 The cake.** Taste is the one thing at his table that is not his: so it gets the big art moment, and he then takes exactly that. The order matters: her cake comes before the trick, so that his click is the second thing he takes that evening.

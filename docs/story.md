@@ -73,7 +73,7 @@ T = tension, 0 to 10.
 | 1c | **The storeroom** | why he invites you: you can do the dark | find the bag, learn the knocks | a loud place is a bright place | 3 |
 | 2 | **The guest** (17:20) | wonder, then a door locked twice. The garden tells everything, if you listen | walk through the rain, give up your shoes, climb with the thunder | rain draws, thunder covers | 2 to 4 |
 | 3 | **Hide and seek** (18:10) | play, and then not | find Danny, hide, listen | you are the one listened for | 2 to 6 |
-| 4 | **Supper** (19:30) | who is afraid of whom | carry a full glass, show your trick, go when he calls | he clicks too | 4 to 8 |
+| 4 | **Supper** (19:30) | who is afraid of whom | carry a full glass, eat what is there, taste the cake and hand it over, show your trick, go when he calls | the cake is hers and he eats all of it; Ruth and the knife; he clicks too | 4 to 8 |
 | 5 | **The wood** (20:05) | you help him, and he is good company. For one minute you hold an axe behind his back | jump into a puddle, say "clear", carry, hold the axe, give it back | his back "as wide as a door" | 3 to 7 |
 | 6 | **The fire** (20:20) | the first real no, and who pays for it. After this nobody can pretend | light the match, put on a log, win a coin from him, hold the bag. Burn it, or write N-O | heat glows, and stays on what it touched | 3 to 9 |
 | 7 | **Her records** (21:40) | what there is to save: laughing, their mother, a song in every colour there is. Then the needle, the telephone, and "Tonight." | cool her face, share the apple, choose a record, turn it up, write M-O-M, say good night to him, lift the telephone, say yes | music is colour, it goes round your head, and it takes your click | 1 to 7 |

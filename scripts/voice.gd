@@ -295,7 +295,6 @@ const LINES := {
 	"f_pass": ["father", "Pass it here."],
 	"f_hurt": ["father", "And put that away, Ruth. Somebody could get hurt."],
 	"n_toolong": ["narrator", "She held it a little too long. All of us heard it."],
-	"n_counter": ["narrator", "On the counter, straight down the hall. I always remember where a thing is put."],
 	"n_ate": ["narrator", "He ate all of it. Then he scraped the dish, and hummed what she had been humming."],
 	"d_mom": ["danny", "Mom doesn't live with us anymore."],
 	"f_mara": ["father", "Mara?"],

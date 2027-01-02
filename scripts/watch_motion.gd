@@ -193,7 +193,7 @@ func _keep_the_law(dt: float, shot: String) -> void:
 		var was: Vector3 = _smelt.get(s, Vector3.INF)
 		if s.smell and is_instance_valid(s.of):
 			_smelt[s] = s.of.global_position
-		if s.smell and s.haze.visible and (not is_instance_valid(s.of) or minf(s.of.global_position.distance_to(s.pos), was.distance_to(s.pos)) > 0.05):
+		if s.smell and s.haze.visible and (not is_instance_valid(s.of) or minf(s.of.global_position.distance_to(s.pos), was.distance_to(s.pos)) > (0.25 if is_instance_valid(s.of) and s.of.global_position.y < -5.0 else 0.05)): # (just eaten: the hand still moved after this last looked)
 			_tell("smell", s.of.name if is_instance_valid(s.of) else "nothing", shot, "%.1f m away from what smells" % (s.of.global_position.distance_to(s.pos) if is_instance_valid(s.of) else 0.0))
 	for p in get_tree().get_nodes_in_group("puffs"):
 		if p._streams and not p._going and not p.has_meta("smoke") and (p.of == null or not is_instance_valid(p.of) or p.of.global_position.y < -5.0):
