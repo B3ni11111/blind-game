@@ -394,7 +394,12 @@ func _his_back(axe: Node3D, basket: Node3D) -> void:
 	main.weather.thunder(0.6, 1)
 	await _wait(0.5)
 	await _shot("26da_nobody_would_have_seen")
-	await _wait(1.55)
+	may_use = true
+	var asked := int(_seen.get("use", 0))
+	await _wait_event("use", "E     LIFT IT", 99.0, Callable(), 5.5) # (or do not)
+	may_use = false
+	if int(_seen.get("use", 0)) > asked:
+		await _you_lift_it(axe)
 	voice.say("n_minute")
 	await _wait(4.6)
 	# he has not turned round once
@@ -415,6 +420,31 @@ func _his_back(axe: Node3D, basket: Node3D) -> void:
 	await _takes(father, axe, true, 0.45, {"kind": "bar", "at": Vector3(0, 0.6, 0), "along": Vector3.UP, "edge": Vector3.RIGHT})
 	_sfx("cloth", axe.global_position, [], 2.0)
 	await _wait(0.5)
+
+
+## Nobody would have seen it. But he has heard your sleeves, and his hands stop. He does not even turn round.
+func _you_lift_it(axe: Node3D) -> void:
+	if not axe.has_meta("holder"):
+		return
+	var it = axe.get_meta("holder")
+	var low: Transform3D = it.local
+	var high := _axe_is(Vector3(-0.17, 0.66, -0.28), Vector3(0.4, 0.78, -0.42), Vector3(-1.0, 0.2, -0.5)) # (so that you have the blade before you, over his back)
+	var goes := func(from: Transform3D, to: Transform3D, seconds: float):
+		_sfx("cloth", main.player.camera.global_position + Vector3(0, -0.3, 0), [axe], 3.0)
+		create_tween().tween_method(func(k: float): it.local = from.interpolate_with(to, k), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE)
+	goes.call(low, high, 1.2)
+	await _wait(0.45)
+	father.life.act_out([{"t": 30.0, "lean": 1.5}])
+	await _wait(1.6)
+	await _shot("26db_up")
+	await voice.say("f_heavy")
+	await _wait(0.5)
+	goes.call(high, low, 1.0)
+	await _wait(0.9)
+	father.life.act_out([{"t": 0.9, "lean": 1.5, "r": BASKET + Vector3(0.12, 0.26, 0.03), "hit": ["log", -9.0, "r"]}, {"t": 30.0, "lean": 1.5}])
+	await _wait(0.8)
+	await voice.say("n_lifted")
+	await _wait(0.4)
 
 
 ## He lets the block have it, with one hand. It stays there until somebody needs it.

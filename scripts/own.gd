@@ -102,7 +102,7 @@ func tick(now: float, _fade: float, tremble: float) -> void:
 	_mat.live.set_shader_parameter("tremble", tremble)
 
 
-func set_voice(_level: float, _behind: bool) -> void:
+func set_voice(_level: float, _behind: float) -> void:
 	pass
 
 

@@ -149,6 +149,8 @@ const LINES := {
 	"n_rest": ["narrator", "I left out the end of that sentence."],
 	"f_hold": ["father", "Hold this a minute. Careful. It's sharp."],
 	"n_back": ["narrator", "He turned his back on me. It was as wide as a door."],
+	"f_heavy": ["father", "Heavy, isn't it."],
+	"n_lifted": ["narrator", "I only wanted to know how heavy it was."],
 	"n_minute": ["narrator", "I have thought about that minute more than about all the others."],
 	"f_steady": ["father", "You don't shake. ... Danny shakes."],
 	"f_side": ["father", "You take that side."],

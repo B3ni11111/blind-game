@@ -42,7 +42,7 @@ void vertex() {
 	float cam_d = distance(cam, at);
 	float nv = dot(out_now, (cam - at) / max(cam_d, 1e-3));
 	// from further off the dots would melt together: fewer of them, further apart
-	float want = cam_d * 0.0031;
+	float want = cam_d * (cd.y < 0.5 || cd.y > 2.5 && cd.y < 3.5 ? 0.0024 : 0.0031); // (a face has more to tell than a coat)
 	bool on = fade > 0.001 && nv >= -0.08 && cd.x < (sp * sp) / (want * want);
 	v_col = vec3(0.0);
 	if (on) { // (only now: where the echo found it, and whether it did)

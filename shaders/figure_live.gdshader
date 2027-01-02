@@ -76,13 +76,14 @@ void vertex() {
 	float cam_d = distance(cam, p);
 	vec3 to_cam = (cam - p) / max(cam_d, 1e-3);
 	float nv = dot(n, to_cam);
-	float want = cam_d * 0.00404 / abs(PROJECTION_MATRIX[1][1]); // (closer through a narrow lens, too)
+	bool flesh = cd.y < 0.5 || cd.y > 2.5 && cd.y < 3.5;
+	float want = cam_d * (flesh ? 0.003 : 0.00404) / abs(PROJECTION_MATRIX[1][1]); // (closer through a narrow lens, too; and a face has more to tell than a coat)
 	float share = (sp * sp) / (want * want);
 	// Half of the dots face away, and from further off there are more of them than it takes: none of what follows is for those.
 	if (nv <= -0.08 || cd.x >= share * (hand_k > 0.003 ? 4.0 : 1.0)) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	} else {
-		float open = mix(0.05, 1.5, cd.z) * (cd.y > 1.5 && cd.y < 2.5 ? 0.75 : 1.0) * shown(cd.y);
+		float open = (flesh ? mix(0.3, 1.35, cd.z) : mix(0.05, 1.5, cd.z)) * (cd.y > 1.5 && cd.y < 2.5 ? 0.75 : 1.0) * shown(cd.y); // (a face: soft, no black holes in it)
 		bool wood = cd.y > 3.5 && cd.y < 4.5;
 		vec3 tint = wood ? vec3(1.0, 0.07, 0.04) : vec3(0.92, 0.95, 1.0);
 		tint = mix(tint, vec3(0.62, 0.72, 0.16), clamp(cd.w * smell * 1.3, 0.0, 0.85)) * wash;
@@ -93,16 +94,18 @@ void vertex() {
 			felt = touch_k * (shade * open + 0.3 * (1.0 - 0.6 * horror) * pow(1.0 - max(nv, 0.0), 4.0)) * (1.2 + 0.5 * horror);
 			felt *= 1.0 - smoothstep(touch_far * 0.45, touch_far, distance(p, touch_at));
 		}
-		// their own voice: sharp too, and strongest at the lips
+		// their own voice: sharp too, and strongest at the lips. (On the skin the dots run into each other a little.)
+		float said = 0.0;
 		if (voice > 0.004) {
 			vec3 lv = mouth + blow * 0.075 + vec3(0.0, -0.02, 0.0) - p;
 			float ld = length(lv);
 			float near = 1.0 / (1.0 + ld * ld * 95.0);
-			felt = max(felt, voice * near * (0.06 + 1.5 * pow(max(dot(n, lv / max(ld, 0.001)), 0.0), 1.1)) * open);
+			said = voice * near * (0.06 + 1.5 * pow(max(dot(n, lv / max(ld, 0.001)), 0.0), 1.1)) * open;
+			if (flesh) said *= 1.05 / (1.0 + 1.25 * said); // (a face is never burnt out: you see its shape to the lips)
 		}
-		// sound: soft, and fewer dots
+		// sound: soft, and fewer dots (of a face all of them)
 		float heard = 0.0;
-		if (fract(cd.x * 7.31) < 0.6) {
+		if (cd.x < min(share, 1.0) * (flesh ? 1.0 : 0.6)) {
 			for (int k = 0; k < 14; k++) {
 				if (amb[k].w <= 0.004) continue;
 				vec3 av = amb[k].xyz - p;
@@ -111,7 +114,9 @@ void vertex() {
 				float fall = 1.0 - ad / amb_r[k];
 				heard += amb[k].w * fall * fall * (0.1 + 0.9 * pow(max(dot(n, av / max(ad, 0.01)), 0.0), 1.2));
 			}
-			heard = min(heard * 1.5, 0.65 + 0.7 * loud) * open * (0.72 + 0.28 * sin(now * (1.2 + cd.x * 2.6) + cd.x * 50.0));
+			heard = min(heard * 1.5, 0.65 + 0.7 * loud) * open * mix(1.0, 0.72 + 0.28 * sin(now * (1.2 + cd.x * 2.6) + cd.x * 50.0), flesh ? 0.3 : 1.0);
+			// a face is read by its shadows, and they are soft: under the brows, beside the nose, under the lip
+			if (flesh) heard *= 0.32 + 0.85 * pow(max(dot(n, normalize(to_cam * 0.8 + vec3(0.0, 0.8, 0.0))), 0.0), 1.5);
 		}
 		// rain: a spark wherever a drop hits
 		if (rain > 0.001) {
@@ -167,6 +172,7 @@ void vertex() {
 			}
 			p += (face ? 0.1 : 1.0) * big * (off * (1.0 - mine) * (0.4 + 1.8 * fract(cd.x * 17.0))) + (face ? 0.0012 : 0.003) * big * vec3(sin(TIME * 0.7 + cd.x * 41.0), sin(TIME * 0.5 + cd.x * 67.0), cos(TIME * 0.6 + cd.x * 29.0));
 			felt = 0.0;
+			said = 0.0;
 			heard = 0.0;
 		}
 		if (fire_k > 0.003 && cd.y < 6.5) { // the side of them that faces a fire
@@ -183,15 +189,23 @@ void vertex() {
 				painted += vec3(0.62, 0.13, 0.035) * s * (0.85 + 0.15 * sin(now * 2.2 + cd.x * 20.0));
 			}
 		}
+		float sharp = said > felt && flesh ? 0.85 : 0.0;
+		felt = max(felt, said);
 		float lit = max(painted.r, max(painted.g, painted.b));
 		bool on = nv > -0.08 && cd.x < (burnt ? share * 4.0 : share) && max(max(felt, heard), lit) > 0.004;
 		bool her_face = ghost > 0.5 && (cd.y < 0.5 || cd.y > 2.5 && cd.y < 3.5 || cd.y > 6.5);
 		if (her_face && MODEL_MATRIX[3].y < 1.0 && MODEL_MATRIX[3].y > hem && abs(MODEL_MATRIX[3].x) < 0.2) on = false; // (her legs)
-		v_soft = burnt || ghost > 0.5 ? (her_face ? 1.0 : 0.3) : (max(heard, lit * 0.6) > felt ? 1.0 : 0.0);
-		v_col = (heard > felt ? mix(tint, tint * vec3(0.56, 0.72, 1.05), 0.85 - 0.75 * loud) * heard * gain : tint * felt * gain) + painted;
+		float by_ear = smoothstep(-0.45, 0.45, (max(heard, lit * 0.6) - felt) / max(max(heard, lit * 0.6) + felt, 0.001)); // (what is heard of them and what is seen run into each other: no seam)
+		v_soft = burnt || ghost > 0.5 ? (her_face ? 1.0 : 0.3) : mix(sharp, 1.0, by_ear);
+		v_col = mix(tint, tint * vec3(0.56, 0.72, 1.05), (0.85 - 0.75 * loud) * smoothstep(-0.45, 0.45, (heard - felt) / max(heard + felt, 0.001)) * (flesh ? 1.0 - 0.75 * min(voice * 3.0, 1.0) : 1.0)) * max(heard, felt) * gain + painted;
 		v_col *= through(cam_d);
 		vec4 vc = VIEW_MATRIX * vec4(p, 1.0);
-		float size = max(0.0021 * (0.45 + 0.55 * sp / 0.012), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);
+		float size = max(min(0.0021 * (0.45 + 0.55 * sp / 0.012), flesh ? sp * 0.55 : 1.0), -vc.z * 0.00125) * (1.0 + v_soft * 0.9);
+		if (flesh && sp < 0.0031 && ghost <= 0.5 && !burnt) { // a face: its dots just run into each other, and the same light lies on more of it
+			float wide = mix(size, max(size, max(sp, want) * 1.08), v_soft);
+			v_col *= mix(1.0, min(1.0, 1.4 * size * size / (wide * wide)), v_soft);
+			size = wide;
+		}
 		if (finest < 1.0) {
 			size = min(size, cam_d * finest);
 			v_col *= smoothstep(0.06, 0.2, cam_d);

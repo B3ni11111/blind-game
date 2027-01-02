@@ -1107,7 +1107,9 @@ func _bot_walks(to: Vector3) -> void:
 			var t := 0.0
 			var tries := 0
 			var by: Node3D = null
-			for p in NavigationServer3D.map_get_path(main.stalker._map, here, to, true):
+			var path := NavigationServer3D.map_get_path(main.stalker._map, here, to, true)
+			for k in path.size():
+				var p := path[k]
 				while Vector2(p.x - pl.global_position.x, p.z - pl.global_position.z).length() > 0.16 and t < 45.0 and still < 2.5 and not (pl.seated or pl.frozen):
 					pl.autopilot = pl.global_basis.inverse() * Vector3(p.x - pl.global_position.x, 0, p.z - pl.global_position.z).normalized()
 					await get_tree().physics_frame
@@ -1125,6 +1127,8 @@ func _bot_walks(to: Vector3) -> void:
 						tries += 1
 						still = 0.0
 						await _bot_goes_round(p, 0.5 * tries * (1.0 if tries % 2 else -1.0))
+						if k < path.size() - 1: # (this point may lie in the very thing: on to the next one)
+							break
 			pl.autopilot = Vector3.ZERO
 			if main._ending != "":
 				print("NOTE: the bot was caught on its way to ", to.snappedf(0.01))

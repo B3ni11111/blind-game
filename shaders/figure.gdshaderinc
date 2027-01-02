@@ -2,7 +2,8 @@
 // (models/*.body). Every dot is moved here, on the graphics card, by up to three bones.
 // The instance transform carries no transform but the dot itself:
 //   column 0: normal, column 1: bone numbers, column 2: weight 1, weight 2, spacing / 12 mm,
-//   column 3: position.  INSTANCE_CUSTOM: random, kind, how open it is (1 = not in a fold), dirt.
+//   column 3: position.  INSTANCE_CUSTOM: its number (0..1: what is left of them when those above
+//   some number are left out lies evenly; hair: random), kind, how open it is (1 = not in a fold), dirt.
 // Kinds: 0 skin, 1 cloth, 2 hair, 3 eye, 4 the wooden leg, 5 trim, 6 shoe, 7 teeth.
 uniform vec4 bones[102];       // 34 bones at most, three rows each: from the sculpture to the world
 uniform float tremble = 0.0;   // fear: the dots shake (0..1)

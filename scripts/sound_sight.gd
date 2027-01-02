@@ -20,6 +20,8 @@ const SmellShader := preload("res://shaders/smell.gdshader")
 const Dots := preload("res://scripts/dots.gd")
 const Outline := preload("res://scripts/outline.gd")
 const LAYER := 12               # visual layer (rendered only in blind mode)
+const GLOW_UP := 13.0           # the light of a voice: there in a quarter of a second
+const GLOW_DOWN := 5.0          # ...and gone in a little more than half a one
 const ENV_RATE := 40.0          # loudness envelope samples per second
 const FLASHES := 36             # things that show for a moment, at once
 const FLOOR_BORNE := 0.2        # footsteps carried by the floor itself from another storey
@@ -69,6 +71,7 @@ var _stench: Array = []       # people you can smell
 var _flashes: Array = []      # each {show: MultiMeshInstance3D, mat, of, born}
 var _grains := {}             # what has flashed -> its grains, in its own space
 var _clock := 0.0
+var _lit := {}                # person -> how much light their voice gives now (_glow)
 var _samples_cache := {} # "mesh instance id:kind" -> PackedVector3Array (local)
 var _quad: QuadMesh
 var _listener_room := ""
@@ -399,7 +402,7 @@ func _process(delta: float) -> void:
 			_listener_room = r
 	var k := minf(1.0, delta * 6.0)
 	var lights: Array = [] # [level, pos, radius]
-	var heard := {}        # person -> [how loud they are to you, how open the mouth is, behind a wall]
+	var heard := {}        # person -> [how loud they are to you, how open the mouth is, behind a wall, how far their voice lights the room]
 	for p in _stench:
 		var d := listener.global_position.distance_to(p.head.global_position)
 		var k_smell := clampf(1.15 - d / SMELL_RANGE, 0.0, 1.0) * (1.0 if occlusion(p.head.global_position) > 0.9 else 0.0)
@@ -427,15 +430,19 @@ func _process(delta: float) -> void:
 		if s.mat:
 			s.mat.set_shader_parameter("level", seen)
 		if s.person:
-			var h: Array = heard.get_or_add(s.person, [0.0, 0.0, false])
+			var h: Array = heard.get_or_add(s.person, [0.0, 0.0, false, 0.0])
 			h[0] = maxf(h[0], seen)
 			h[2] = s.occ < 0.85
 			if s.player.playing:
 				h[1] = maxf(h[1], _env_now(s) * s.mouth)
-		if s.light > 0.0 and seen > 0.01:
+			if s.light > 0.0:
+				h[3] = maxf(h[3], s.light)
+		elif s.light > 0.0 and seen > 0.01:
 			lights.append([seen, s.pos, s.light])
 	for p in heard:
-		p.figure.set_voice(heard[p][0], heard[p][2])
+		_glow(p, heard[p], delta)
+		if heard[p][3] > 0.0 and _lit[p][1] > 0.01:
+			lights.append([_lit[p][1], p.figure.mouth, heard[p][3]])
 		p.figure.breathe_out(heard[p][1])
 		p.talking = lerpf(p.talking, heard[p][1], minf(1.0, delta * 24.0))
 	for p in _pulses:
@@ -448,6 +455,17 @@ func _process(delta: float) -> void:
 	if not extra.is_empty() and extra[0] > 0.01:
 		lights.append(extra)
 	_push_lights(lights)
+
+
+## The light of a voice. The mouth follows every syllable, but the light does not: it comes up softly when
+## somebody begins to speak, stays between the words, and goes down the same way. Never on and off like a lamp.
+func _glow(p: Node, h: Array, delta: float) -> void:
+	var l: Array = _lit.get_or_add(p, [0.0, 0.0, float(h[2])]) # [on its way, what shows, how much of a wall is between]
+	var pace := 1.0 - exp(-delta * (GLOW_UP if h[0] > l[0] else GLOW_DOWN))
+	l[0] = lerpf(l[0], h[0], pace)
+	l[1] = lerpf(l[1], l[0], 1.0 - exp(-delta * (GLOW_UP if l[0] > l[1] else GLOW_DOWN)))
+	l[2] = move_toward(l[2], float(h[2]), delta * 4.0)
+	p.figure.set_voice(l[1] if l[1] > 0.004 else 0.0, l[2])
 
 
 ## The loudness of a source over time. A mouth says a different line each time: voice.gd puts

@@ -57,7 +57,8 @@ What you **hear** follows the same numbers: quieter, and **duller** (muffled) th
 - **Build changes the silhouette and the weight of the step.** Bigger or heavier people have a different outline and heavier steps. Everyone has a real human silhouette (that is how you read them).
 - **The bad person's steps come through the floor.** Each one makes the dots jump, the more the closer he is (up to about 8 m), and the peg harder than the shoe.
 - **Colour on a step means you know the person.** "I know your steps."
-- **Mouths move** when people talk, and a voice lights its face.
+- **Mouths move** when people talk, and a voice lights its face. The light comes up softly when somebody begins, stays between the words, and goes down the same way: never on and off like a lamp.
+- **A face is simple.** You are blind: of a face you know the shape. So its dots may lie close together, but there is little on it: a brow, a nose, a mouth, a round chin, eyes without pupils, soft shadows. Every detail more makes it strange.
 
 ## 3. The echo (the tongue click)
 

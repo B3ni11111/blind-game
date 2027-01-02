@@ -376,11 +376,11 @@ func set_ambient(pos: Array[Vector4], radius: PackedFloat32Array, lo: PackedVect
 	_mat.live.set_shader_parameter("amb_hi", hi)
 
 
-## How loud their voice is to you now (0..1). `behind`: there is a wall between you.
-func set_voice(level: float, behind: bool) -> void:
+## How loud their voice is to you now (0..1). `behind` (0..1): how much of a wall is between you.
+func set_voice(level: float, behind: float) -> void:
 	_mat.heard.set_shader_parameter("voice", level)
-	_mat.heard.set_shader_parameter("behind", 1.0 if behind else 0.0)
-	_mat.live.set_shader_parameter("voice", 0.0 if behind else level)
+	_mat.heard.set_shader_parameter("behind", behind)
+	_mat.live.set_shader_parameter("voice", level * (1.0 - behind))
 
 
 ## How hard they breathe out right now (0..1): with a mouth like that, you see it.

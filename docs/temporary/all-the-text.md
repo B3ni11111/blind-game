@@ -211,6 +211,8 @@ Only if you do something else, or wait:
 Only if you do something else, or wait:
 
 - **father**: No, you're not. I can hear where that came from. `f_notclear`
+- **father**: Heavy, isn't it. `f_heavy`
+- **narrator**: I only wanted to know how heavy it was. `n_lifted`
 
 ## 6. The fire
 
@@ -230,7 +232,7 @@ Only if you do something else, or wait:
 - **father**: Heads. `f_heads`
 - **danny**: He's always right. I've checked. `d_always`
 - **father**: Now you. Nobody help her. `f_now`
-- **father**: Warm. `f_warm1`
+- **father**: There. By your foot. `f_foot`
 - **father**: Two steps from the bookcase. Am I right? `f_steps`
 - **father**: Keep it. You earned it. `f_keep`
 - **narrator**: He was as good as I was. I had never met anybody who was as good as I was. `n_same`
@@ -250,10 +252,10 @@ Only if you do something else, or wait:
 Only if you do something else, or wait:
 
 - **father**: That's the table. Go round it. `f_table`
+- **father**: Warm. `f_warm1`
 - **father**: Warmer. `f_warm2`
 - **father**: Cold. `f_far1`
 - **father**: Colder. `f_far2`
-- **father**: There. By your foot. `f_foot`
 - **narrator**: He had asked so nicely. `n_nicely`
 
 ## 7. Her room
@@ -365,7 +367,7 @@ Only if you do something else, or wait:
 - **narrator**: The keys. Now the front door. `n_keys`
 - **narrator**: He had turned the house off. So that he could hear me. `n_off`
 - **father**: There you are. `f_there`
-- **father**: Mara? `f_mara`
+- **father**: I hear everything in this house. `f_canhear`
 
 Only if you do something else, or wait:
 
@@ -374,7 +376,6 @@ Only if you do something else, or wait:
 - **narrator**: A dog's collar. The buckle was still closed. `n_collar`
 - **narrator**: Ruth's school bag. Her books were still in it. `n_satchel`
 - **narrator**: Not without my shoes. It was a long way, and it was raining. `n_noshoes`
-- **father**: I hear everything in this house. `f_canhear`
 - **father**: Found you. `f_foundyou`
 - **father**: Must be the pipes. `f_pipes`
 - **ruth**: Lower. It got lower. `r_closer`

@@ -48,10 +48,10 @@ Each one is a conversation of its own: read this page, the note and the code it 
 Claude's view after building it; none of this has been asked for.
 
 1. **Let somebody play it.** Two or three people who know nothing about it, watched without help: where they are lost, when they are bored, what frightens them. Claude cannot listen to it.
-2. **More doing with the senses.** Many tasks are one key press. Better: find something by ear, follow a smell, keep still while he listens, choose between seeing the room and keeping quiet.
+2. **More doing with the senses.** Many tasks are one key press. Better: find something by ear, follow a smell, keep still while he listens, choose between seeing the room and keeping quiet. Since 2027-01-02: the coin you look for with "warm" and "cold" (6), and a choice nobody asks you to make: behind his back you can lift his axe (5).
 3. **Make the click cost something.** Built small 2027-01-02: in the wardrobe of chapter 3 a click brings him straight to you ("Danny doesn't make that noise"); without one he looks first. Test: `--from=click`.
 4. **Silence.** Before the bad moments take sounds away, so that the player longs to see anything at all. Fewer words from the narrator where a sound already says it.
-5. **The people up close.** Mara has a new head since 2027-01-02: a child of eleven, with plaits (`tools/gen_people.mjs`). Free motion-capture recordings could make them more human (check the licence, ask before downloading).
+5. **The people up close.** Done 2027-01-02: the faces they had, with closer and softer dots, no pupils (the designer wants them simple: `rules.md`, "A face is simple"), and hair that grows out of the head (Ruth, Mara). Free motion-capture recordings could make them more human (check the licence, ask before downloading).
 6. **The story files** are one chain of classes. One script per chapter with a shared helper would break less.
 7. **Speed: done** 2027-01-02. The heavy scenes take half the time they took, with the same look, and nothing stands still at the record or at the first sound of a thing: `speed.md`.
 

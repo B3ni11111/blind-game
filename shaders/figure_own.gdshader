@@ -54,7 +54,7 @@ void vertex() {
 		col = mix(col, vec3(1.0, 0.07, 0.045) * mine * (0.12 + 0.75 * key + 0.3 * edge) * open, red);
 		// what is heard
 		float heard = 0.0;
-		if (mine > 0.01 && fract(cd.x * 7.31) < 0.6) {
+		if (mine > 0.01 && cd.x < min(share, 1.0) * 0.6) {
 			for (int k = 0; k < 14; k++) {
 				if (amb[k].w <= 0.004) continue;
 				vec3 av = amb[k].xyz - p;
